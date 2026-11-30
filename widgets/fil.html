@@ -57,7 +57,7 @@
   .media.video::after { content:"▶"; position:absolute; width:56px; height:56px; border-radius:50%; background:rgba(29,155,240,.9); color:#fff;
     display:flex; align-items:center; justify-content:center; font-size:22px; bottom:14px; right:14px; }
   .media.img { padding:0; aspect-ratio:auto; background:none; }
-  .media img { width:100%; display:block; }
+  .media img, .media video { width:100%; display:block; max-height:560px; object-fit:cover; background:#000; }
   .actions { display:flex; justify-content:space-between; max-width:425px; margin-top:12px; color:var(--muted); font-size:13px; }
   .actions span { display:flex; align-items:center; gap:4px; }
   .actions svg { width:18.75px; height:18.75px; }
@@ -206,15 +206,26 @@ const SVG = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v13M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',
 };
 
+// URL de téléchargement d'une pièce jointe Grist (jeton de lecture renouvelé avant expiration).
+const typesPJ = {};   // id de pièce jointe -> true si vidéo (déterminé à la première lecture)
 async function urlImage(att) {
   try {
-    const id = Array.isArray(att) ? att.find(x => typeof x === "number") : null;
+    const id = Array.isArray(att) ? att.find(x => typeof x === "number") : (typeof att === "number" ? att : null);
     if (!id) return null;
     if (!jeton || Date.now() > jetonExp) {
       jeton = await grist.docApi.getAccessToken({readOnly: true});
       jetonExp = Date.now() + (jeton.ttlMsecs || 60000) - 5000;
     }
-    return `${jeton.baseUrl}/attachments/${id}/download?auth=${jeton.token}`;
+    const url = `${jeton.baseUrl}/attachments/${id}/download?auth=${jeton.token}`;
+    if (!(id in typesPJ)) {
+      typesPJ[id] = false;
+      try {
+        const r = await fetch(url, {method: "HEAD"});
+        const ct = r.headers.get("content-type") || "", cd = r.headers.get("content-disposition") || "";
+        typesPJ[id] = /^video\//.test(ct) || /\.(mp4|webm|mov|m4v)\b/i.test(cd);
+      } catch (e) {}
+    }
+    return {url, video: typesPJ[id]};
   } catch (e) { return null; }
 }
 
@@ -254,10 +265,19 @@ function tendances(pubs) {
   $("tendances").innerHTML = top.map(([c, t, n]) => `<div class="tendance"><small>${esc(c)}</small><b>${esc(t)}</b><small>${esc(n)}</small></div>`).join("");
 }
 
-function htmlMedia(p, img) {
+// Média joint dans Grist (colonne Image, type Pièces jointes) : image ou vidéo.
+// Une pièce jointe est lue comme vidéo si son nom se termine par .mp4/.webm/.mov,
+// ou si la colonne Media commence par « [Vidéo ». Sans pièce jointe, la colonne Media
+// sert de description (cadre gris).
+function htmlMedia(p, att) {
   const m = String(p[COL.media] || "");
-  return img ? `<div class="media img"><img src="${esc(img)}" alt=""></div>`
-    : m ? `<div class="media${/vid[ée]o/i.test(m) ? " video" : ""}">${esc(m)}</div>` : "";
+  if (att) {
+    const video = att.video || /^\s*\[vid[ée]o/i.test(m);
+    return video
+      ? `<div class="media img"><video src="${esc(att.url)}" muted loop playsinline autoplay preload="metadata" controls></video></div>`
+      : `<div class="media img"><img src="${esc(att.url)}" alt="" loading="lazy"></div>`;
+  }
+  return m ? `<div class="media${/vid[ée]o/i.test(m) ? " video" : ""}">${esc(m)}</div>` : "";
 }
 function htmlCitee(q) {
   return `<div class="citee"><div class="ligne1"><span class="av" style="background:${esc(q[COL.couleur] || "#607d8b")}">${esc(initiales(q[COL.auteur]))}</span><span class="nom">${esc(q[COL.auteur])}</span>${q[COL.certifie] ? SVG.certif : ""}

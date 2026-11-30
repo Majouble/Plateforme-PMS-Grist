@@ -41,7 +41,7 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 | Cible | Choix | TOUS, ACAD, 73, 74 (pour l'animation, non affiché aux joueurs) |
 | Statut | Choix | **Brouillon, Prêt, Publié, Retenu** (orthographe exacte) |
 | **Publie_le** | **Date et heure** (Europe/Paris) | colonne à **ajouter**, vide au départ |
-| Image | Pièces jointes | colonne **facultative** à ajouter : une vraie image remplace alors le cadre gris |
+| Image | Pièces jointes | colonne **facultative** à ajouter : une image (PNG, JPG) ou une **vidéo** (MP4, WebM) jointe remplace le cadre gris. Les vidéos se lancent en boucle, sans le son, comme sur un vrai fil |
 
 **Parametres**
 | Colonne | Type |
