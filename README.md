@@ -22,19 +22,20 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 
 ### 1. Créer le document et importer les tables
 1. Créer un document Grist vide.
-2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres ; 93 posts et 126 commentaires). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
+2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres ; 116 posts, 126 commentaires et 4 notes de la communauté). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
 3. Régler les types de colonnes :
 
 **Publications**
 | Colonne | Type | Remarque |
 |---|---|---|
 | Code | Texte | identifiant stable du post (P001…, C001… pour les commentaires) |
-| Reponse_a | Texte | vide pour un post ; pour un **commentaire**, le Code du post commenté |
+| Reponse_a | Texte | vide pour un post ; pour un **commentaire** ou une **note de la communauté**, le Code du post concerné |
+| Cite | Texte | Code d'un post cité : avec un Texte, c'est une **citation** (le post d'origine apparaît dans un cadre) ; sans Texte, c'est un **repost** (« X a reposté ») |
 | H_plus | Numérique | minutes après T0 (14h00 = 0). **Négatif** = post antérieur au début de l'exercice (bruit ambiant de la matinée) |
 | Categorie | Choix | Inject, Bruit (le bruit ambiant peut être masqué dans la régie) |
 | Vues | Numérique | facultatif : nombre de vues affiché sous le post (estimé sinon) |
 | Auteur, Identifiant, Texte, Media, Couleur, Inject_chrono, Notes_animation | Texte | `Media` = description d'une photo ou vidéo fictive |
-| Type_compte | Choix | Média, Particulier, Parent, Témoin, Élu, Syndicat, Rumeur, Sponsorisé (affiché comme une publicité) |
+| Type_compte | Choix | Média, Particulier, Parent, Témoin, Élu, Syndicat, Rumeur, Institution, Sponsorisé (affiché comme une publicité), **Note** (note de la communauté) |
 | Certifie | Booléen (case) | affiche le ✔ bleu |
 | Likes, Partages, Reponses | Numérique | |
 | Cible | Choix | TOUS, ACAD, 73, 74 (pour l'animation, non affiché aux joueurs) |
@@ -105,6 +106,12 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 - Un commentaire dont le post n'est pas encore publié reste invisible jusqu'à la publication du post.
 - Le compteur de réponses affiche le plus grand des deux nombres : la colonne `Reponses` (volume simulé) ou le nombre de commentaires réellement publiés.
 - Pour improviser un commentaire en direct : ajouter une ligne avec `Reponse_a` = Code du post, puis **Publier** dans la régie. La case « masquer les commentaires » allège la liste de la régie.
+
+## Notes de la communauté, citations et reposts
+
+- **Note de la communauté** : une ligne avec `Type_compte` = Note et `Reponse_a` = Code du post. À sa publication, l'encadré « Des lecteurs ont ajouté du contexte » apparaît sous le post visé. Le filage en contient 4, publiées 14 à 22 minutes après les rumeurs qu'elles corrigent.
+- **Citation** : une ligne avec `Cite` = Code du post cité et un Texte. **Repost** : même chose sans Texte.
+- Une citation, un repost ou une note dont le post d'origine n'est pas encore publié reste invisible jusqu'à sa publication.
 
 ## Dépannage
 
