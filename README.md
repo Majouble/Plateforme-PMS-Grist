@@ -22,7 +22,7 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 
 ### 1. Créer le document et importer les tables
 1. Créer un document Grist vide.
-2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres ; 137 posts, 141 commentaires et 4 notes de la communauté). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
+2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres ; 149 posts, 152 commentaires et 4 notes de la communauté). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
 3. Régler les types de colonnes :
 
 **Publications**
