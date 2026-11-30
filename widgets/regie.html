@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Régie presse (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; font-size:14px; color:#1f2933; background:#f7f8fa; }
+  .barre { position:sticky; top:0; z-index:5; background:#1f2933; color:#fff; padding:10px 14px; display:flex; flex-wrap:wrap; gap:14px; align-items:center; }
+  .horloge { font-size:26px; font-weight:700; font-variant-numeric:tabular-nums; }
+  .etat { padding:3px 10px; border-radius:999px; font-weight:700; font-size:12px; }
+  .etat.auto { background:#2e7d32; } .etat.pause { background:#f9a825; color:#000; } .etat.manuel { background:#607d8b; } .etat.off { background:#c62828; }
+  button { border:1px solid #cbd2d9; background:#fff; border-radius:6px; padding:5px 10px; cursor:pointer; font-size:13px; }
+  button:hover { background:#eef2f6; }
+  .barre button { background:#323f4b; color:#fff; border-color:#52606d; }
+  .barre button:hover { background:#3e4c59; }
+  .groupe { display:flex; gap:4px; align-items:center; }
+  .info { color:#9aa5b1; font-size:12px; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.08em; color:#616e7c; margin:16px 14px 6px; }
+  table { width:calc(100% - 28px); margin:0 14px; border-collapse:collapse; background:#fff; }
+  td, th { border-bottom:1px solid #e4e7eb; padding:6px 8px; text-align:left; vertical-align:top; }
+  th { font-size:12px; color:#616e7c; font-weight:600; }
+  td.t { white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td.txt { max-width:520px; }
+  .auteur { font-weight:600; }
+  tr.imminent td { background:#fff8e1; }
+  tr.retenu td { color:#9aa5b1; text-decoration:line-through; }
+  tr.brouillon td { color:#9aa5b1; }
+  .msg { margin:8px 14px; color:#c62828; }
+</style>
+</head>
+<body>
+<div class="barre">
+  <div><div class="info">Heure scénario</div><div class="horloge" id="horloge">--:--</div></div>
+  <span class="etat" id="etat">…</span>
+  <div class="groupe"><button id="btnPause">⏸ Pause</button><button id="btnAuto">Auto</button></div>
+  <div class="groupe"><span class="info">Décalage</span>
+    <button data-d="-5">−5</button><button data-d="-1">−1</button>
+    <b id="decalage">0 min</b>
+    <button data-d="1">+1</button><button data-d="5">+5</button></div>
+  <button id="btnStart" title="Fixe le début de l'exercice (T0) à maintenant">▶ T0 = maintenant</button>
+  <span class="info" id="infoDebut"></span>
+</div>
+<div class="msg" id="msg"></div>
+<h2>À venir</h2>
+<table><thead><tr><th>Heure</th><th>Dans</th><th>Compte</th><th>Texte</th><th>Cible</th><th></th></tr></thead><tbody id="aVenir"></tbody></table>
+<h2>Publiées</h2>
+<table><thead><tr><th>Publiée à</th><th>Compte</th><th>Texte</th><th>Engagement</th><th></th></tr></thead><tbody id="publiees"></tbody></table>
+
+<script>
+// Widget « Régie » pour Grist. Accès requis : accès complet au document.
+// Toutes les 5 secondes, publie les lignes « Prêt » dont l'heure est atteinte :
+//   heure de publication = Debut + (H_plus + Decalage_min) minutes
+// Ne publie rien si Auto est décoché ou si Pause est coché (table Parametres).
+const T0_SCENARIO = 14 * 60;          // 14h00 = H+0 dans le chronogramme
+const TABLE = "Publications", PARAM = "Parametres";
+const PERIODE_MS = 5000, ENGAGEMENT_MS = 60000;
+
+let P = null, dernierEngagement = Date.now(), occupe = false;
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const hhmm = m => { m = Math.round(m); const h = Math.floor(m / 60), mm = ((m % 60) + 60) % 60; return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); };
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const court = (s, n = 140) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n) + "…" : s; };
+
+function lignes(t) {          // convertit le format colonnes de fetchTable en liste d'objets
+  return (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+}
+async function agir(actions) {
+  try { await grist.docApi.applyUserActions(actions); $("msg").textContent = ""; }
+  catch (e) { $("msg").textContent = "Erreur d'écriture : " + e.message; }
+}
+function echeance(r) {         // date (ms) de publication prévue
+  const debut = toSec(P.Debut);
+  if (debut == null || r.H_plus == null || r.H_plus === "") return null;
+  return (debut + (Number(r.H_plus) + Number(P.Decalage_min || 0)) * 60) * 1000;
+}
+
+async function cycle() {
+  if (occupe) return; occupe = true;
+  try {
+    const params = lignes(await grist.docApi.fetchTable(PARAM));
+    if (!params.length) { $("msg").textContent = "La table Parametres est vide : ajoutez une ligne."; return; }
+    P = params[0];
+    const pubs = lignes(await grist.docApi.fetchTable(TABLE));
+    const maintenant = Date.now();
+
+    // 1. Publication automatique
+    if (P.Auto && !P.Pause && toSec(P.Debut) != null) {
+      const dus = pubs.filter(r => r.Statut === "Prêt" && echeance(r) != null && echeance(r) <= maintenant);
+      if (dus.length) {
+        await agir([["BulkUpdateRecord", TABLE, dus.map(r => r.id),
+          {Statut: dus.map(() => "Publié"), Publie_le: dus.map(() => maintenant / 1000)}]]);
+        dus.forEach(r => { r.Statut = "Publié"; r.Publie_le = maintenant / 1000; });
+      }
+    }
+    // 2. Engagement qui monte sur les publications des 30 dernières minutes
+    if (P.Engagement_auto && !P.Pause && maintenant - dernierEngagement >= ENGAGEMENT_MS) {
+      dernierEngagement = maintenant;
+      const recents = pubs.filter(r => r.Statut === "Publié" && toSec(r.Publie_le) && maintenant - toSec(r.Publie_le) * 1000 < 30 * 60000);
+      if (recents.length) {
+        const f = (v, a, b) => Math.round((Number(v) || 0) * (1 + a + Math.random() * (b - a)) + Math.random() * 5);
+        const nv = recents.map(r => ({L: f(r.Likes, .04, .15), P: f(r.Partages, .03, .12), R: f(r.Reponses, .02, .10)}));
+        await agir([["BulkUpdateRecord", TABLE, recents.map(r => r.id),
+          {Likes: nv.map(x => x.L), Partages: nv.map(x => x.P), Reponses: nv.map(x => x.R)}]]);
+        recents.forEach((r, i) => { r.Likes = nv[i].L; r.Partages = nv[i].P; r.Reponses = nv[i].R; });
+      }
+    }
+    afficher(pubs, maintenant);
+  } catch (e) {
+    $("msg").textContent = "Erreur : " + e.message;
+  } finally { occupe = false; }
+}
+
+function afficher(pubs, maintenant) {
+  const debut = toSec(P.Debut), dec = Number(P.Decalage_min || 0);
+  $("horloge").textContent = debut == null ? "--:--" : hhmm(T0_SCENARIO + (maintenant / 1000 - debut) / 60 - dec);
+  $("decalage").textContent = (dec > 0 ? "+" : "") + dec + " min";
+  $("infoDebut").textContent = debut == null ? "Début non défini" : "T0 réel : " + new Date(debut * 1000).toLocaleString("fr-FR", {weekday: "short", hour: "2-digit", minute: "2-digit"});
+  const etat = $("etat");
+  if (debut == null) { etat.className = "etat off"; etat.textContent = "PAS DE T0"; }
+  else if (P.Pause) { etat.className = "etat pause"; etat.textContent = "PAUSE"; }
+  else if (P.Auto) { etat.className = "etat auto"; etat.textContent = "AUTO"; }
+  else { etat.className = "etat manuel"; etat.textContent = "MANUEL"; }
+  $("btnPause").textContent = P.Pause ? "▶ Reprendre" : "⏸ Pause";
+  $("btnAuto").textContent = P.Auto ? "Passer en manuel" : "Passer en auto";
+
+  const aVenir = pubs.filter(r => r.Statut !== "Publié").sort((a, b) => (Number(a.H_plus) || 0) - (Number(b.H_plus) || 0));
+  $("aVenir").innerHTML = aVenir.map(r => {
+    const e = echeance(r), reste = e == null ? null : (e - maintenant) / 60000;
+    const cls = r.Statut === "Retenu" ? "retenu" : r.Statut === "Brouillon" ? "brouillon" : reste != null && reste <= 2 ? "imminent" : "";
+    const dans = r.Statut !== "Prêt" ? esc(r.Statut) : reste == null ? "" : reste <= 0 ? "maintenant" : reste < 1 ? "< 1 min" : Math.ceil(reste) + " min";
+    return `<tr class="${cls}"><td class="t">${hhmm(T0_SCENARIO + (Number(r.H_plus) || 0))}<br><span class="info">H+${esc(r.H_plus)}</span></td>
+      <td class="t">${dans}</td><td class="auteur">${esc(r.Auteur)}<br><span class="info">${esc(r.Identifiant)}</span></td>
+      <td class="txt">${esc(court(r.Texte))}</td><td>${esc(r.Cible)}</td>
+      <td class="t"><button data-pub="${r.id}">Publier</button>
+      ${r.Statut === "Retenu" ? `<button data-stat="${r.id}" data-v="Prêt">Rétablir</button>` : `<button data-stat="${r.id}" data-v="Retenu">Retenir</button>`}</td></tr>`;
+  }).join("") || '<tr><td colspan="6" class="info">Rien à venir.</td></tr>';
+
+  const publiees = pubs.filter(r => r.Statut === "Publié").sort((a, b) => (toSec(b.Publie_le) || 0) - (toSec(a.Publie_le) || 0));
+  $("publiees").innerHTML = publiees.map(r => `<tr><td class="t">${toSec(r.Publie_le) ? new Date(toSec(r.Publie_le) * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) : ""}</td>
+      <td class="auteur">${esc(r.Auteur)}</td><td class="txt">${esc(court(r.Texte))}</td>
+      <td class="t">♥ ${r.Likes || 0} · 🔁 ${r.Partages || 0} · 💬 ${r.Reponses || 0}</td>
+      <td><button data-stat="${r.id}" data-v="Prêt" title="Retire la publication du fil">Dépublier</button></td></tr>`).join("")
+    || '<tr><td colspan="5" class="info">Aucune publication.</td></tr>';
+}
+
+// Boutons
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if (!b || !P) return;
+  if (b.dataset.pub) await agir([["UpdateRecord", TABLE, Number(b.dataset.pub), {Statut: "Publié", Publie_le: Date.now() / 1000}]]);
+  else if (b.dataset.stat) await agir([["UpdateRecord", TABLE, Number(b.dataset.stat), {Statut: b.dataset.v}]]);
+  else if (b.dataset.d) await agir([["UpdateRecord", PARAM, P.id, {Decalage_min: Number(P.Decalage_min || 0) + Number(b.dataset.d)}]]);
+  else if (b.id === "btnPause") await agir([["UpdateRecord", PARAM, P.id, {Pause: !P.Pause}]]);
+  else if (b.id === "btnAuto") await agir([["UpdateRecord", PARAM, P.id, {Auto: !P.Auto}]]);
+  else if (b.id === "btnStart") await agir([["UpdateRecord", PARAM, P.id, {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0}]]);
+  else return;
+  cycle();
+});
+
+grist.ready({requiredAccess: "full"});
+grist.onRecords(() => cycle());     // réagit aux modifications faites dans les tables
+setInterval(cycle, PERIODE_MS);
+cycle();
+</script>
+</body>
+</html>

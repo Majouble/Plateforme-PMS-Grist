@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fil d'actualité (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<style>
+  :root { --bg:#f4f6f8; --card:#fff; --txt:#0f1419; --muted:#536471; --line:#e6ecf0; --accent:#1d72b8; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
+  .exercice { position:sticky; top:0; z-index:10; background:#c62828; color:#fff; text-align:center;
+    font-weight:700; letter-spacing:.15em; padding:4px; font-size:12px; }
+  header { position:sticky; top:22px; z-index:9; background:rgba(255,255,255,.95); backdrop-filter:blur(4px);
+    border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; padding:10px 16px; }
+  .logo { font-weight:800; font-size:22px; color:var(--accent); display:flex; align-items:center; gap:8px; }
+  .logo span.dot { width:26px; height:26px; border-radius:50%; background:var(--accent); display:inline-flex;
+    align-items:center; justify-content:center; color:#fff; font-size:15px; }
+  #son { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; font-size:13px; }
+  #son.on { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { max-width:640px; margin:0 auto; background:var(--card); min-height:100vh; border-left:1px solid var(--line); border-right:1px solid var(--line); }
+  .post { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); }
+  .post.nouveau { animation: flash 6s ease-out; }
+  @keyframes flash { from { background:#fff6d6; } to { background:#fff; } }
+  .avatar { flex:0 0 44px; height:44px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+  .corps { flex:1; min-width:0; }
+  .entete { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; font-size:15px; }
+  .nom { font-weight:700; }
+  .certif { color:var(--accent); font-size:14px; }
+  .handle, .heure { color:var(--muted); }
+  .badge { font-size:11px; border-radius:4px; padding:1px 6px; margin-left:4px; background:#eef3f7; color:var(--muted); }
+  .badge.Média { background:#fde8e8; color:#b71c1c; }
+  .texte { margin-top:4px; font-size:15px; line-height:1.4; white-space:pre-wrap; word-wrap:break-word; }
+  .media { margin-top:10px; border:1px solid var(--line); border-radius:14px; background:#dfe5ea; color:#455a64;
+    min-height:150px; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; font-size:14px; overflow:hidden; }
+  .media img { max-width:100%; border-radius:12px; display:block; }
+  .media.img { padding:0; background:none; min-height:0; }
+  .stats { display:flex; gap:28px; margin-top:10px; color:var(--muted); font-size:13px; }
+  .vide { padding:60px 20px; text-align:center; color:var(--muted); }
+  .compteur { color:var(--muted); font-size:13px; }
+</style>
+</head>
+<body>
+<div class="exercice">EXERCICE · EXERCICE · EXERCICE · RÉSEAU FICTIF</div>
+<header>
+  <div class="logo"><span class="dot">❄</span><span id="nomReseau">Nuée</span></div>
+  <div><span class="compteur" id="compteur"></span> <button id="son" title="Le navigateur exige un clic pour autoriser le son">🔕 Activer le son</button></div>
+</header>
+<main id="fil"><div class="vide">Aucune publication pour le moment.</div></main>
+
+<script>
+// Widget « Fil d'actualité » pour Grist. Accès requis : lecture de la table.
+// Affiche les lignes de la table Publications dont le Statut vaut « Publié ».
+// Le masquage des lignes non publiées est assuré par la règle d'accès Grist (voir LISEZMOI).
+const NOM_RESEAU = "Nuée";            // nom du réseau fictif affiché en en-tête
+const COL = {                         // noms des colonnes Grist
+  statut: "Statut", publieLe: "Publie_le", auteur: "Auteur", identifiant: "Identifiant",
+  type: "Type_compte", certifie: "Certifie", couleur: "Couleur", texte: "Texte",
+  media: "Media", image: "Image", likes: "Likes", partages: "Partages", reponses: "Reponses"
+};
+
+document.getElementById("nomReseau").textContent = NOM_RESEAU;
+let dejaVus = null;          // ids déjà affichés (null = premier affichage)
+let sonActif = false, audioCtx = null, derniers = [];
+let jeton = null, jetonExp = 0;
+
+function toMs(v) {
+  if (v == null || v === "") return null;
+  if (v instanceof Date) return v.getTime();
+  if (typeof v === "number") return v * 1000;            // Grist : secondes depuis epoch
+  if (Array.isArray(v) && v[0] === "D") return v[1] * 1000;
+  const t = Date.parse(v); return isNaN(t) ? null : t;
+}
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function nb(n) { n = Number(n) || 0; return n >= 10000 ? (n/1000).toFixed(0)+" k" : n >= 1000 ? (n/1000).toFixed(1).replace(".", ",")+" k" : String(n); }
+function quand(ms) {
+  if (!ms) return "";
+  const d = Math.max(0, Math.round((Date.now() - ms) / 60000));
+  if (d < 1) return "à l'instant";
+  if (d < 60) return d + " min";
+  return new Date(ms).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+}
+function initiales(nom) { return (String(nom || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).map(m => m[0]).join("").slice(0, 2) || "?").toUpperCase(); }
+
+async function urlImage(att) {
+  try {
+    const id = Array.isArray(att) ? att.find(x => typeof x === "number") : null;
+    if (!id) return null;
+    if (!jeton || Date.now() > jetonExp) {
+      jeton = await grist.docApi.getAccessToken({readOnly: true});
+      jetonExp = Date.now() + (jeton.ttlMsecs || 60000) - 5000;
+    }
+    return `${jeton.baseUrl}/attachments/${id}/download?auth=${jeton.token}`;
+  } catch (e) { return null; }
+}
+
+function bip() {
+  if (!sonActif || !audioCtx) return;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = "sine"; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
+  o.start(); o.stop(audioCtx.currentTime + 0.4);
+}
+document.getElementById("son").onclick = (e) => {
+  sonActif = !sonActif;
+  if (sonActif && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  e.target.classList.toggle("on", sonActif);
+  e.target.textContent = sonActif ? "🔔 Son activé" : "🔕 Activer le son";
+  if (sonActif) bip();
+};
+
+async function afficher(recs) {
+  derniers = recs;
+  const pubs = recs.filter(r => r[COL.statut] === "Publié")
+    .map(r => ({...r, _t: toMs(r[COL.publieLe]) || 0}))
+    .sort((a, b) => b._t - a._t || b.id - a.id);
+  const fil = document.getElementById("fil");
+  document.getElementById("compteur").textContent = pubs.length ? pubs.length + " publication" + (pubs.length > 1 ? "s" : "") : "";
+  if (!pubs.length) { fil.innerHTML = '<div class="vide">Aucune publication pour le moment.</div>'; dejaVus = new Set(); return; }
+  const nouveaux = dejaVus ? pubs.filter(p => !dejaVus.has(p.id)) : [];
+  const html = [];
+  for (const p of pubs) {
+    const img = p[COL.image] ? await urlImage(p[COL.image]) : null;
+    const media = img ? `<div class="media img"><img src="${esc(img)}" alt=""></div>`
+      : p[COL.media] ? `<div class="media">${esc(p[COL.media])}</div>` : "";
+    const estNouveau = nouveaux.some(n => n.id === p.id);
+    html.push(`<article class="post${estNouveau ? " nouveau" : ""}">
+      <div class="avatar" style="background:${esc(p[COL.couleur] || "#607d8b")}">${esc(initiales(p[COL.auteur]))}</div>
+      <div class="corps">
+        <div class="entete"><span class="nom">${esc(p[COL.auteur])}</span>${p[COL.certifie] ? '<span class="certif" title="Compte certifié">✔</span>' : ""}
+          <span class="handle">${esc(p[COL.identifiant])}</span><span class="heure">· <span data-t="${p._t}">${quand(p._t)}</span></span>
+          ${p[COL.type] ? `<span class="badge ${esc(p[COL.type])}">${esc(p[COL.type])}</span>` : ""}</div>
+        <div class="texte">${esc(p[COL.texte])}</div>
+        ${media}
+        <div class="stats"><span>💬 ${nb(p[COL.reponses])}</span><span>🔁 ${nb(p[COL.partages])}</span><span>♥ ${nb(p[COL.likes])}</span></div>
+      </div></article>`);
+  }
+  fil.innerHTML = html.join("");
+  if (nouveaux.length) bip();
+  dejaVus = new Set(pubs.map(p => p.id));
+}
+
+// Rafraîchit les durées relatives (« 3 min ») chaque minute.
+setInterval(() => document.querySelectorAll("[data-t]").forEach(s => s.textContent = quand(Number(s.dataset.t))), 30000);
+
+grist.ready({requiredAccess: "read table"});
+grist.onRecords(recs => afficher(recs));
+</script>
+</body>
+</html>
