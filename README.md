@@ -22,12 +22,14 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 
 ### 1. Créer le document et importer les tables
 1. Créer un document Grist vide.
-2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
+2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres ; 93 posts et 126 commentaires). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
 3. Régler les types de colonnes :
 
 **Publications**
 | Colonne | Type | Remarque |
 |---|---|---|
+| Code | Texte | identifiant stable du post (P001…, C001… pour les commentaires) |
+| Reponse_a | Texte | vide pour un post ; pour un **commentaire**, le Code du post commenté |
 | H_plus | Numérique | minutes après T0 (14h00 = 0). **Négatif** = post antérieur au début de l'exercice (bruit ambiant de la matinée) |
 | Categorie | Choix | Inject, Bruit (le bruit ambiant peut être masqué dans la régie) |
 | Vues | Numérique | facultatif : nombre de vues affiché sous le post (estimé sinon) |
@@ -94,6 +96,15 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 Au clic sur **T0 = maintenant**, tout le bruit ambiant antérieur (H_plus négatif) part d'un coup, horodaté à son heure prévue : les joueurs découvrent un fil déjà vivant (« il y a 2 h », « il y a 45 min »). Pendant l'exercice, le bruit continue de tomber entre les injects.
 
 Côté joueurs, le fil reprend la mise en page d'un fil social classique (menu à gauche, onglets « Pour vous » / « Abonnements », tendances calculées à partir des hashtags publiés). Il se met à jour seul, sans recharger. Les nouveaux posts s'affichent en surbrillance, avec une pastille « Voir N nouveaux posts » si le joueur a défilé vers le bas. Le bouton **Activer les alertes sonores** fait sonner chaque arrivée (le navigateur exige ce premier clic).
+
+## Commentaires
+
+Un commentaire est une ligne comme les autres de `Publications`, avec dans `Reponse_a` le Code du post commenté. Il suit donc le même circuit : statut, heure `H_plus`, publication automatique par la régie, règle d'accès.
+
+- Dans le fil, chaque post affiche ses deux derniers commentaires publiés, reliés par un filet, puis « Afficher les N réponses ». Un clic sur un post ouvre la vue détaillée avec tous les commentaires ; la flèche ← ramène au fil.
+- Un commentaire dont le post n'est pas encore publié reste invisible jusqu'à la publication du post.
+- Le compteur de réponses affiche le plus grand des deux nombres : la colonne `Reponses` (volume simulé) ou le nombre de commentaires réellement publiés.
+- Pour improviser un commentaire en direct : ajouter une ligne avec `Reponse_a` = Code du post, puis **Publier** dans la régie. La case « masquer les commentaires » allège la liste de la régie.
 
 ## Dépannage
 

@@ -44,7 +44,7 @@
   <span class="info" id="infoDebut"></span>
 </div>
 <div class="msg" id="msg"></div>
-<h2>À venir <label style="text-transform:none;letter-spacing:0;font-weight:400;margin-left:12px"><input type="checkbox" id="chkBruit"> masquer le bruit ambiant</label></h2>
+<h2>À venir <label style="text-transform:none;letter-spacing:0;font-weight:400;margin-left:12px"><input type="checkbox" id="chkBruit"> masquer le bruit ambiant</label> <label style="text-transform:none;letter-spacing:0;font-weight:400;margin-left:12px"><input type="checkbox" id="chkRep"> masquer les commentaires</label></h2>
 <table><thead><tr><th>Heure</th><th>Dans</th><th>Compte</th><th>Texte</th><th>Cible</th><th></th></tr></thead><tbody id="aVenir"></tbody></table>
 <h2>Publiées</h2>
 <table><thead><tr><th>Publiée à</th><th>Compte</th><th>Texte</th><th>Engagement</th><th></th></tr></thead><tbody id="publiees"></tbody></table>
@@ -58,7 +58,7 @@ const T0_SCENARIO = 14 * 60;          // 14h00 = H+0 dans le chronogramme
 const TABLE = "Publications", PARAM = "Parametres";
 const PERIODE_MS = 5000, ENGAGEMENT_MS = 60000;
 
-let P = null, dernierEngagement = Date.now(), occupe = false, masquerBruit = false;
+let P = null, dernierEngagement = Date.now(), occupe = false, masquerBruit = false, masquerRep = false;
 // Statuts tolérants : accents, majuscules et encodage abîmé (« PubliÃ© ») sont acceptés.
 const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z]/g, "").toLowerCase();
 const st = r => { const n = norm(r.Statut); return n.startsWith("publi") ? "publie" : n.startsWith("pr") ? "pret" : n.startsWith("ret") ? "retenu" : "brouillon"; };
@@ -133,13 +133,13 @@ function afficher(pubs, maintenant) {
   $("btnPause").textContent = P.Pause ? "▶ Reprendre" : "⏸ Pause";
   $("btnAuto").textContent = P.Auto ? "Passer en manuel" : "Passer en auto";
 
-  const aVenir = pubs.filter(r => st(r) !== "publie" && !(masquerBruit && norm(r.Categorie) === "bruit")).sort((a, b) => (Number(a.H_plus) || 0) - (Number(b.H_plus) || 0));
+  const aVenir = pubs.filter(r => st(r) !== "publie" && !(masquerBruit && norm(r.Categorie) === "bruit") && !(masquerRep && String(r.Reponse_a ?? "").trim())).sort((a, b) => (Number(a.H_plus) || 0) - (Number(b.H_plus) || 0));
   $("aVenir").innerHTML = aVenir.map(r => {
     const e = echeance(r), reste = e == null ? null : (e - maintenant) / 60000;
     const cls = st(r) === "retenu" ? "retenu" : st(r) === "brouillon" ? "brouillon" : reste != null && reste <= 2 ? "imminent" : "";
     const dans = st(r) !== "pret" ? esc(r.Statut) : reste == null ? "" : reste <= 0 ? "maintenant" : reste < 1 ? "< 1 min" : Math.ceil(reste) + " min";
     return `<tr class="${cls}"><td class="t">${hhmm(T0_SCENARIO + (Number(r.H_plus) || 0))}<br><span class="info">H+${esc(r.H_plus)}</span></td>
-      <td class="t">${dans}</td><td class="auteur">${esc(r.Auteur)}<br><span class="info">${esc(r.Identifiant)}${norm(r.Categorie) === "bruit" ? " · bruit" : ""}</span></td>
+      <td class="t">${dans}</td><td class="auteur">${esc(r.Auteur)}<br><span class="info">${esc(r.Identifiant)}${norm(r.Categorie) === "bruit" ? " · bruit" : ""}${String(r.Reponse_a ?? "").trim() ? " · ↳ réponse à " + esc(r.Reponse_a) : ""}</span></td>
       <td class="txt">${esc(court(r.Texte))}</td><td>${esc(r.Cible)}</td>
       <td class="t"><button data-pub="${r.id}">Publier</button>
       ${st(r) === "retenu" ? `<button data-stat="${r.id}" data-v="Prêt">Rétablir</button>` : `<button data-stat="${r.id}" data-v="Retenu">Retenir</button>`}</td></tr>`;
@@ -147,7 +147,7 @@ function afficher(pubs, maintenant) {
 
   const publiees = pubs.filter(r => st(r) === "publie").sort((a, b) => (toSec(b.Publie_le) || 0) - (toSec(a.Publie_le) || 0));
   $("publiees").innerHTML = publiees.map(r => `<tr><td class="t">${toSec(r.Publie_le) ? new Date(toSec(r.Publie_le) * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) : ""}</td>
-      <td class="auteur">${esc(r.Auteur)}</td><td class="txt">${esc(court(r.Texte))}</td>
+      <td class="auteur">${esc(r.Auteur)}${String(r.Reponse_a ?? "").trim() ? `<br><span class="info">↳ ${esc(r.Reponse_a)}</span>` : ""}</td><td class="txt">${esc(court(r.Texte))}</td>
       <td class="t">♥ ${r.Likes || 0} · 🔁 ${r.Partages || 0} · 💬 ${r.Reponses || 0}</td>
       <td><button data-stat="${r.id}" data-v="Prêt" title="Retire la publication du fil">Dépublier</button></td></tr>`).join("")
     || '<tr><td colspan="5" class="info">Aucune publication.</td></tr>';
@@ -167,6 +167,7 @@ document.addEventListener("click", async ev => {
 });
 
 document.getElementById("chkBruit").onchange = e => { masquerBruit = e.target.checked; cycle(); };
+document.getElementById("chkRep").onchange = e => { masquerRep = e.target.checked; cycle(); };
 grist.ready({requiredAccess: "full"});
 grist.onRecords(() => cycle());     // réagit aux modifications faites dans les tables
 setInterval(cycle, PERIODE_MS);

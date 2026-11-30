@@ -62,6 +62,26 @@
   .actions span { display:flex; align-items:center; gap:4px; }
   .actions svg { width:18.75px; height:18.75px; }
   .actions .rt:hover { color:var(--rt); } .actions .like:hover { color:var(--like); } .actions .rep:hover, .actions .vues:hover { color:var(--accent); }
+  .post { cursor:pointer; }
+  .post.fil:has(+ .reponses-apercu) { border-bottom:0; padding-bottom:4px; }
+  .gauche { display:flex; flex-direction:column; align-items:center; }
+  .filet { flex:1; width:2px; background:#cfd9de; margin-top:4px; }
+  .reponses-apercu { border-bottom:1px solid var(--line); }
+  .reponses-apercu .post { border-bottom:0; padding-top:4px; padding-left:16px; }
+  .reponses-apercu .post .av, .post.repdetail .av { width:32px; height:32px; flex-basis:32px; font-size:13px; }
+  .reponses-apercu .post .actions { margin-top:6px; }
+  .voirplus { padding:4px 16px 14px 68px; color:var(--accent); cursor:pointer; }
+  .voirplus:hover { text-decoration:underline; }
+  .enreponse { color:var(--muted); font-size:14px; }
+  .post.detail { cursor:default; flex-wrap:wrap; }
+  .post.detail .texte { font-size:17px; line-height:24px; margin-top:10px; }
+  .post.detail .horo { color:var(--muted); margin:14px 0 0; padding-bottom:12px; border-bottom:1px solid var(--line); }
+  .post.detail .actions { max-width:none; padding:4px 0; }
+  .titre-detail { display:none; align-items:center; gap:28px; padding:12px 16px; font-size:20px; }
+  .titre-detail #retour { cursor:pointer; font-size:20px; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .titre-detail #retour:hover { background:#e7e7e8; }
+  body.detail .onglets, body.detail .composer { display:none; }
+  body.detail .titre-detail { display:flex; }
   .sponso { color:var(--muted); font-size:13px; margin-top:8px; display:flex; align-items:center; gap:4px; }
   .vide, .diag { padding:40px 24px; text-align:center; color:var(--muted); line-height:1.5; }
   .diag { color:#b71c1c; background:#fff4f4; border-bottom:1px solid #f3c9c9; text-align:left; }
@@ -103,6 +123,7 @@
   <main>
     <div class="entete">
       <div class="onglets"><div class="actif" data-onglet="tous">Pour vous</div><div data-onglet="abos">Abonnements</div></div>
+      <div class="titre-detail"><span id="retour">←</span><b>Post</b></div>
     </div>
     <div class="nouveaux" id="nouveaux">↑ Voir les nouveaux posts</div>
     <div id="diag"></div>
@@ -125,7 +146,8 @@
 // est assuré par la règle d'accès Grist (voir README). Ajouter ?debug=1 à l'URL pour un diagnostic.
 const COL = { statut:"Statut", publieLe:"Publie_le", auteur:"Auteur", identifiant:"Identifiant", type:"Type_compte",
   certifie:"Certifie", couleur:"Couleur", texte:"Texte", media:"Media", image:"Image",
-  likes:"Likes", partages:"Partages", reponses:"Reponses", vues:"Vues" };
+  likes:"Likes", partages:"Partages", reponses:"Reponses", vues:"Vues",
+  code:"Code", reponseA:"Reponse_a" };
 const DEBUG = /[?&]debug=1/.test(location.search);
 const TENDANCES_FIXES = [["Sport · Tendance", "Derby savoyard"], ["Divertissement · Tendance", "#MarchéDeNoël"], ["Tendance en France", "#Téléthon"]];
 
@@ -218,49 +240,103 @@ function tendances(pubs) {
   $("tendances").innerHTML = top.map(([c, t, n]) => `<div class="tendance"><small>${esc(c)}</small><b>${esc(t)}</b><small>${esc(n)}</small></div>`).join("");
 }
 
+function htmlMedia(p, img) {
+  const m = String(p[COL.media] || "");
+  return img ? `<div class="media img"><img src="${esc(img)}" alt=""></div>`
+    : m ? `<div class="media${/vid[ée]o/i.test(m) ? " video" : ""}">${esc(m)}</div>` : "";
+}
+// mode : "fil" (post du fil), "rep" (réponse affichée sous un post), "detail" (post ouvert)
+async function htmlPost(p, mode, opts = {}) {
+  const sponso = norm(p[COL.type]).startsWith("sponso");
+  const img = p[COL.image] ? await urlImage(p[COL.image]) : null;
+  const nbRep = Math.max(Number(p[COL.reponses]) || 0, (opts.reponses || []).length);
+  const parent = opts.parent;
+  let sous = "";
+  if (mode === "fil" && opts.reponses && opts.reponses.length) {
+    const apercu = opts.reponses.slice(-2);
+    for (const r of apercu) sous += await htmlPost(r, "rep");
+    if (opts.reponses.length > apercu.length) sous += `<div class="voirplus" data-ouvrir="${p.id}">Afficher les ${opts.reponses.length} réponses</div>`;
+  }
+  return `<article class="post ${mode}${opts.flash && opts.flash.has(p.id) ? " flash" : ""}" ${mode !== "detail" ? `data-ouvrir="${mode === "rep" ? opts.parentId || "" : p.id}"` : ""}>
+    <div class="gauche"><div class="av" style="background:${esc(p[COL.couleur] || "#607d8b")}">${esc(initiales(p[COL.auteur]))}</div>${mode === "fil" && sous ? '<div class="filet"></div>' : ""}</div>
+    <div class="corps">
+      <div class="ligne1"><span class="nom">${esc(p[COL.auteur])}</span>${p[COL.certifie] ? SVG.certif : ""}
+        <span class="handle">${esc(p[COL.identifiant])}</span>${sponso || mode === "detail" ? "" : `<span class="temps">· <span data-t="${p._t}">${quand(p._t)}</span></span>`}<span class="plus">···</span></div>
+      ${parent ? `<div class="enreponse">En réponse à <a>${esc(parent[COL.identifiant])}</a></div>` : ""}
+      <div class="texte">${enrichir(p[COL.texte])}</div>
+      ${htmlMedia(p, img)}
+      ${mode === "detail" ? `<div class="horo">${new Date(p._t || Date.now()).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})} · ${new Date(p._t || Date.now()).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"})} · <b>${nb(vuesDe(p))}</b> vues</div>` : ""}
+      <div class="actions">
+        <span class="rep">${SVG.rep}${nb(nbRep)}</span><span class="rt">${SVG.rt}${nb(p[COL.partages])}</span>
+        <span class="like">${SVG.like}${nb(p[COL.likes])}</span><span class="vues">${SVG.vues}${nb(vuesDe(p))}</span><span>${SVG.share}</span>
+      </div>
+      ${sponso ? '<div class="sponso">↗ Sponsorisé</div>' : ""}
+    </div></article>${sous ? `<div class="reponses-apercu">${sous}</div>` : ""}`;
+}
+
+let ouvert = null;   // id du post ouvert (vue « fil de discussion »), sinon null
+
 async function afficher(recs) {
   derniers = recs;
   const toutes = recs.filter(r => estPublie(r[COL.statut])).map(r => ({...r, _t: toMs(r[COL.publieLe]) || 0}));
-  toutes.sort((a, b) => b._t - a._t || b.id - a.id);
-  const pubs = onglet === "abos" ? toutes.filter(p => p[COL.certifie]) : toutes;
+  // Posts et réponses : une réponse porte dans Reponse_a le Code de son post.
+  const parCode = {}; toutes.forEach(p => { if (p[COL.code]) parCode[String(p[COL.code]).trim()] = p; });
+  const reponsesDe = {}, racines = [];
+  for (const p of toutes) {
+    const ref = String(p[COL.reponseA] ?? "").trim();
+    if (!ref) { racines.push(p); continue; }
+    if (!parCode[ref]) continue;                       // post parent pas encore publié : on attend
+    (reponsesDe[parCode[ref].id] = reponsesDe[parCode[ref].id] || []).push(p);
+    p._parent = parCode[ref];
+  }
+  Object.values(reponsesDe).forEach(l => l.sort((a, b) => a._t - b._t || a.id - b.id));
+  racines.sort((a, b) => b._t - a._t || b.id - a.id);
+  const pubs = onglet === "abos" ? racines.filter(p => p[COL.certifie]) : racines;
   if (DEBUG) {
     const st = {}; recs.forEach(r => { const k = JSON.stringify(r[COL.statut]); st[k] = (st[k] || 0) + 1; });
-    $("diag").innerHTML = `<div class="debug">Lignes reçues : ${recs.length} · publiées : ${toutes.length}\nStatuts : ${esc(JSON.stringify(st))}\nColonnes : ${esc(Object.keys(recs[0] || {}).join(", "))}</div>`;
+    $("diag").innerHTML = `<div class="debug">Lignes reçues : ${recs.length} · publiées : ${toutes.length} (posts : ${racines.length}, réponses : ${toutes.length - racines.length})\nStatuts : ${esc(JSON.stringify(st))}\nColonnes : ${esc(Object.keys(recs[0] || {}).join(", "))}</div>`;
   }
   tendances(toutes);
+  const visibles = new Set(toutes.filter(p => !p[COL.reponseA] || p._parent).map(p => p.id));
+  const nouveaux = dejaVus ? [...visibles].filter(id => !dejaVus.has(id)) : [];
+  const flash = new Set(nouveaux);
   const fil = $("fil");
-  if (!pubs.length) { fil.innerHTML = '<div class="vide">Aucun post pour le moment.</div>'; if (!dejaVus) dejaVus = new Set(); return; }
-  const nouveaux = dejaVus ? toutes.filter(p => !dejaVus.has(p.id)) : [];
-  const html = [];
-  for (const p of pubs) {
-    const sponso = norm(p[COL.type]).startsWith("sponso");
-    const img = p[COL.image] ? await urlImage(p[COL.image]) : null;
-    const m = String(p[COL.media] || "");
-    const media = img ? `<div class="media img"><img src="${esc(img)}" alt=""></div>`
-      : m ? `<div class="media${/vid[ée]o/i.test(m) ? " video" : ""}">${esc(m)}</div>` : "";
-    html.push(`<article class="post${nouveaux.some(n => n.id === p.id) ? " flash" : ""}">
-      <div class="av" style="background:${esc(p[COL.couleur] || "#607d8b")}">${esc(initiales(p[COL.auteur]))}</div>
-      <div class="corps">
-        <div class="ligne1"><span class="nom">${esc(p[COL.auteur])}</span>${p[COL.certifie] ? SVG.certif : ""}
-          <span class="handle">${esc(p[COL.identifiant])}</span>${sponso ? "" : `<span class="temps">· <span data-t="${p._t}">${quand(p._t)}</span></span>`}<span class="plus">···</span></div>
-        <div class="texte">${enrichir(p[COL.texte])}</div>
-        ${media}
-        <div class="actions">
-          <span class="rep">${SVG.rep}${nb(p[COL.reponses])}</span><span class="rt">${SVG.rt}${nb(p[COL.partages])}</span>
-          <span class="like">${SVG.like}${nb(p[COL.likes])}</span><span class="vues">${SVG.vues}${nb(vuesDe(p))}</span><span>${SVG.share}</span>
-        </div>
-        ${sponso ? '<div class="sponso">↗ Sponsorisé</div>' : ""}
-      </div></article>`);
+  document.body.classList.toggle("detail", !!ouvert);
+  if (ouvert) {
+    const p = toutes.find(x => x.id === ouvert);
+    if (!p) { ouvert = null; return afficher(recs); }
+    let h = await htmlPost(p, "detail", {reponses: reponsesDe[p.id], parent: p._parent});
+    for (const r of reponsesDe[p.id] || []) h += await htmlPost(r, "repdetail", {flash, parent: p});
+    if (!(reponsesDe[p.id] || []).length) h += '<div class="vide">Aucune réponse pour le moment.</div>';
+    fil.innerHTML = h;
+  } else if (!pubs.length) {
+    fil.innerHTML = '<div class="vide">Aucun post pour le moment.</div>';
+  } else {
+    const html = [];
+    for (const p of pubs) html.push(await htmlPost(p, "fil", {reponses: reponsesDe[p.id], flash, parentId: p.id}));
+    fil.innerHTML = html.join("");
+    // les réponses en aperçu ouvrent le post parent
+    fil.querySelectorAll(".reponses-apercu .post").forEach((el, i) => {
+      const prev = el.closest(".reponses-apercu").previousElementSibling; if (prev) el.dataset.ouvrir = prev.dataset.ouvrir;
+    });
   }
-  fil.innerHTML = html.join("");
   if (nouveaux.length) {
-    bip();
-    if (window.scrollY > 60) { enAttente += nouveaux.length; $("nouveaux").style.display = "block"; $("nouveaux").textContent = `↑ Voir ${enAttente} nouveau${enAttente > 1 ? "x" : ""} post${enAttente > 1 ? "s" : ""}`; }
+    if (toutes.some(p => flash.has(p.id) && !p[COL.reponseA])) bip();
+    if (window.scrollY > 60 && !ouvert) { enAttente += nouveaux.length; $("nouveaux").style.display = "block"; $("nouveaux").textContent = `↑ Voir ${enAttente} nouveau${enAttente > 1 ? "x" : ""} post${enAttente > 1 ? "s" : ""}`; }
     else enAttente = 0;
     majNotif();
   }
-  dejaVus = new Set(toutes.map(p => p.id));
+  dejaVus = visibles;
 }
+
+// Ouvrir un post (fil de discussion) / revenir au fil
+document.addEventListener("click", e => {
+  if (e.target.closest("#retour")) { ouvert = null; afficher(derniers).then(() => window.scrollTo(0, posFil)); return; }
+  const el = e.target.closest("[data-ouvrir]");
+  if (!el || !el.dataset.ouvrir) return;
+  posFil = window.scrollY; ouvert = Number(el.dataset.ouvrir); afficher(derniers); window.scrollTo(0, 0);
+});
+let posFil = 0;
 
 setInterval(() => document.querySelectorAll("[data-t]").forEach(s => s.textContent = quand(Number(s.dataset.t))), 20000);
 
