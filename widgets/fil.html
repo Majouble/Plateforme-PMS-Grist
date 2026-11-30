@@ -3,84 +3,172 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fil d'actualité (exercice)</title>
+<title>Nuée · Accueil (exercice)</title>
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <style>
-  :root { --bg:#f4f6f8; --card:#fff; --txt:#0f1419; --muted:#536471; --line:#e6ecf0; --accent:#1d72b8; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--txt); }
-  .exercice { position:sticky; top:0; z-index:10; background:#c62828; color:#fff; text-align:center;
-    font-weight:700; letter-spacing:.15em; padding:4px; font-size:12px; }
-  header { position:sticky; top:22px; z-index:9; background:rgba(255,255,255,.95); backdrop-filter:blur(4px);
-    border-bottom:1px solid var(--line); display:flex; align-items:center; justify-content:space-between; padding:10px 16px; }
-  .logo { font-weight:800; font-size:22px; color:var(--accent); display:flex; align-items:center; gap:8px; }
-  .logo span.dot { width:26px; height:26px; border-radius:50%; background:var(--accent); display:inline-flex;
-    align-items:center; justify-content:center; color:#fff; font-size:15px; }
-  #son { border:1px solid var(--line); background:#fff; border-radius:999px; padding:6px 12px; cursor:pointer; font-size:13px; }
-  #son.on { background:var(--accent); color:#fff; border-color:var(--accent); }
-  main { max-width:640px; margin:0 auto; background:var(--card); min-height:100vh; border-left:1px solid var(--line); border-right:1px solid var(--line); }
-  .post { display:flex; gap:12px; padding:14px 16px; border-bottom:1px solid var(--line); }
-  .post.nouveau { animation: flash 6s ease-out; }
-  @keyframes flash { from { background:#fff6d6; } to { background:#fff; } }
-  .avatar { flex:0 0 44px; height:44px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:18px; }
+  :root { --bg:#fff; --txt:#0f1419; --muted:#536471; --line:#eff3f4; --hover:#f7f9f9; --accent:#1d9bf0; --like:#f91880; --rt:#00ba7c; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--txt);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:15px; }
+  a { color:var(--accent); text-decoration:none; }
+  .exercice { position:fixed; top:0; left:0; right:0; z-index:50; background:#c62828; color:#fff; text-align:center;
+    font-weight:700; letter-spacing:.2em; font-size:11px; padding:3px; }
+  .app { display:flex; justify-content:center; padding-top:21px; min-height:100vh; }
+  /* Colonne gauche */
+  nav { width:255px; flex:0 0 255px; position:sticky; top:21px; height:calc(100vh - 21px); padding:4px 12px; display:flex; flex-direction:column; }
+  .logo { width:52px; height:52px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:28px; color:var(--txt); }
+  .menu a { display:flex; align-items:center; gap:18px; padding:12px; border-radius:999px; color:var(--txt); font-size:20px; width:max-content; cursor:default; }
+  .menu a:hover { background:#e7e7e8; }
+  .menu a.actif { font-weight:700; }
+  .menu svg { width:26px; height:26px; }
+  .menu .pastille { position:relative; }
+  .menu .pastille b { position:absolute; top:-6px; left:14px; background:var(--accent); color:#fff; font-size:11px; border-radius:999px; padding:1px 5px; min-width:18px; text-align:center; }
+  .publier { margin-top:16px; width:90%; background:var(--txt); color:#fff; border:0; border-radius:999px; padding:15px; font-size:17px; font-weight:700; cursor:not-allowed; opacity:.9; }
+  .moi { margin-top:auto; display:flex; gap:10px; align-items:center; padding:12px; border-radius:999px; }
+  .moi .av { width:40px; height:40px; }
+  /* Colonne centrale */
+  main { width:600px; flex:0 0 600px; border-left:1px solid var(--line); border-right:1px solid var(--line); min-height:100vh; }
+  .entete { position:sticky; top:21px; z-index:10; background:rgba(255,255,255,.85); backdrop-filter:blur(12px); border-bottom:1px solid var(--line); }
+  .onglets { display:flex; }
+  .onglets div { flex:1; text-align:center; padding:16px 0; color:var(--muted); font-weight:500; cursor:pointer; position:relative; }
+  .onglets div:hover { background:rgba(15,20,25,.1); }
+  .onglets div.actif { color:var(--txt); font-weight:700; }
+  .onglets div.actif::after { content:""; position:absolute; bottom:0; left:50%; transform:translateX(-50%); width:56px; height:4px; border-radius:2px; background:var(--accent); }
+  .composer { display:flex; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .composer .zone { flex:1; color:var(--muted); font-size:20px; padding:12px 0; }
+  .nouveaux { display:none; position:sticky; top:80px; z-index:20; margin:8px auto 0; width:max-content; background:var(--accent); color:#fff;
+    border-radius:999px; padding:8px 18px; font-weight:700; box-shadow:0 2px 8px rgba(0,0,0,.25); cursor:pointer; }
+  .post { display:flex; gap:12px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .post:hover { background:var(--hover); }
+  .post.flash { animation:flash 5s ease-out; }
+  @keyframes flash { from { background:#e8f5fd; } to { background:transparent; } }
+  .av { flex:0 0 40px; width:40px; height:40px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; }
   .corps { flex:1; min-width:0; }
-  .entete { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px; font-size:15px; }
-  .nom { font-weight:700; }
-  .certif { color:var(--accent); font-size:14px; }
-  .handle, .heure { color:var(--muted); }
-  .badge { font-size:11px; border-radius:4px; padding:1px 6px; margin-left:4px; background:#eef3f7; color:var(--muted); }
-  .badge.Média { background:#fde8e8; color:#b71c1c; }
-  .texte { margin-top:4px; font-size:15px; line-height:1.4; white-space:pre-wrap; word-wrap:break-word; }
-  .media { margin-top:10px; border:1px solid var(--line); border-radius:14px; background:#dfe5ea; color:#455a64;
-    min-height:150px; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; font-size:14px; overflow:hidden; }
-  .media img { max-width:100%; border-radius:12px; display:block; }
-  .media.img { padding:0; background:none; min-height:0; }
-  .stats { display:flex; gap:28px; margin-top:10px; color:var(--muted); font-size:13px; }
-  .vide { padding:60px 20px; text-align:center; color:var(--muted); }
-  .compteur { color:var(--muted); font-size:13px; }
+  .ligne1 { display:flex; align-items:center; gap:4px; white-space:nowrap; overflow:hidden; }
+  .nom { font-weight:700; overflow:hidden; text-overflow:ellipsis; }
+  .certif { width:18px; height:18px; flex:0 0 18px; }
+  .handle, .temps { color:var(--muted); }
+  .handle { overflow:hidden; text-overflow:ellipsis; }
+  .plus { margin-left:auto; color:var(--muted); }
+  .texte { margin-top:2px; line-height:20px; white-space:pre-wrap; word-wrap:break-word; }
+  .media { margin-top:12px; border:1px solid #cfd9de; border-radius:16px; overflow:hidden; aspect-ratio:16/9;
+    background:linear-gradient(135deg,#c9d3da,#e6ecf0); display:flex; align-items:center; justify-content:center;
+    color:#3c4a55; font-size:14px; text-align:center; padding:20px; position:relative; }
+  .media.video::after { content:"▶"; position:absolute; width:56px; height:56px; border-radius:50%; background:rgba(29,155,240,.9); color:#fff;
+    display:flex; align-items:center; justify-content:center; font-size:22px; bottom:14px; right:14px; }
+  .media.img { padding:0; aspect-ratio:auto; background:none; }
+  .media img { width:100%; display:block; }
+  .actions { display:flex; justify-content:space-between; max-width:425px; margin-top:12px; color:var(--muted); font-size:13px; }
+  .actions span { display:flex; align-items:center; gap:4px; }
+  .actions svg { width:18.75px; height:18.75px; }
+  .actions .rt:hover { color:var(--rt); } .actions .like:hover { color:var(--like); } .actions .rep:hover, .actions .vues:hover { color:var(--accent); }
+  .sponso { color:var(--muted); font-size:13px; margin-top:8px; display:flex; align-items:center; gap:4px; }
+  .vide, .diag { padding:40px 24px; text-align:center; color:var(--muted); line-height:1.5; }
+  .diag { color:#b71c1c; background:#fff4f4; border-bottom:1px solid #f3c9c9; text-align:left; }
+  .debug { font:12px monospace; color:var(--muted); padding:8px 16px; border-bottom:1px solid var(--line); white-space:pre-wrap; }
+  /* Colonne droite */
+  aside { width:350px; flex:0 0 350px; padding:6px 0 0 28px; position:sticky; top:21px; height:calc(100vh - 21px); overflow:auto; }
+  .recherche { background:#eff3f4; border-radius:999px; padding:12px 20px; color:var(--muted); display:flex; gap:12px; align-items:center; }
+  .bloc { border:1px solid var(--line); border-radius:16px; margin-top:16px; overflow:hidden; }
+  .bloc h2 { font-size:20px; margin:0; padding:12px 16px; font-weight:800; }
+  .tendance { padding:12px 16px; }
+  .tendance:hover { background:var(--hover); }
+  .tendance small { color:var(--muted); font-size:13px; display:block; }
+  .tendance b { display:block; margin:2px 0; }
+  #son { margin:16px 0 0; border:1px solid #cfd9de; background:#fff; border-radius:999px; padding:8px 16px; font-weight:700; cursor:pointer; }
+  #son.on { background:var(--txt); color:#fff; border-color:var(--txt); }
+  .pied { color:var(--muted); font-size:13px; padding:12px 4px; line-height:1.6; }
+  @media (max-width:1250px) { aside { display:none; } }
+  @media (max-width:900px) { nav { width:80px; flex-basis:80px; } .menu a span, .publier, .moi .id { display:none; } }
+  @media (max-width:700px) { nav { display:none; } main { width:100%; flex:1; } }
 </style>
 </head>
 <body>
-<div class="exercice">EXERCICE · EXERCICE · EXERCICE · RÉSEAU FICTIF</div>
-<header>
-  <div class="logo"><span class="dot">❄</span><span id="nomReseau">Nuée</span></div>
-  <div><span class="compteur" id="compteur"></span> <button id="son" title="Le navigateur exige un clic pour autoriser le son">🔕 Activer le son</button></div>
-</header>
-<main id="fil"><div class="vide">Aucune publication pour le moment.</div></main>
+<div class="exercice">EXERCICE · EXERCICE · EXERCICE · RÉSEAU SOCIAL FICTIF</div>
+<div class="app">
+  <nav>
+    <div class="logo">❄</div>
+    <div class="menu">
+      <a class="actif"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 1.7 1 9.3V22h7.5v-7h7v7H23V9.3L12 1.7z"/></svg><span>Accueil</span></a>
+      <a><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 6 6"/></svg><span>Explorer</span></a>
+      <a><span class="pastille"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg><b id="notif" hidden>0</b></span><span>Notifications</span></a>
+      <a><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 6 10 7 10-7"/></svg><span>Messages</span></a>
+      <a><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span>Signets</span></a>
+      <a><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>Profil</span></a>
+    </div>
+    <button class="publier" title="Lecture seule pendant l'exercice">Poster</button>
+    <div class="moi"><div class="av" style="background:#1d9bf0">C</div><div class="id"><b>Cellule de crise</b><br><span class="handle">@cellule_crise</span></div></div>
+  </nav>
+
+  <main>
+    <div class="entete">
+      <div class="onglets"><div class="actif" data-onglet="tous">Pour vous</div><div data-onglet="abos">Abonnements</div></div>
+    </div>
+    <div class="nouveaux" id="nouveaux">↑ Voir les nouveaux posts</div>
+    <div id="diag"></div>
+    <div class="composer"><div class="av" style="background:#1d9bf0">C</div><div class="zone">Quoi de neuf ?!</div></div>
+    <div id="fil"><div class="vide">Chargement du fil…</div></div>
+  </main>
+
+  <aside>
+    <div class="recherche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 6 6"/></svg>Rechercher</div>
+    <button id="son" title="Le navigateur exige un clic pour autoriser le son">🔕 Activer les alertes sonores</button>
+    <div class="bloc"><h2>Tendances pour vous</h2><div id="tendances"></div></div>
+    <div class="pied">Nuée est un réseau social fictif créé pour un exercice de gestion de crise. Tous les comptes et contenus sont simulés.</div>
+  </aside>
+</div>
 
 <script>
-// Widget « Fil d'actualité » pour Grist. Accès requis : lecture de la table.
-// Affiche les lignes de la table Publications dont le Statut vaut « Publié ».
-// Le masquage des lignes non publiées est assuré par la règle d'accès Grist (voir LISEZMOI).
-const NOM_RESEAU = "Nuée";            // nom du réseau fictif affiché en en-tête
-const COL = {                         // noms des colonnes Grist
-  statut: "Statut", publieLe: "Publie_le", auteur: "Auteur", identifiant: "Identifiant",
-  type: "Type_compte", certifie: "Certifie", couleur: "Couleur", texte: "Texte",
-  media: "Media", image: "Image", likes: "Likes", partages: "Partages", reponses: "Reponses"
-};
+// Widget « Fil d'actualité » (format fil social) pour Grist.
+// Accès à accorder dans Grist : « Lecture de la table » (panneau du widget → Accès → Accepter).
+// Affiche les lignes dont le Statut est « Publié ». Le masquage des autres lignes pour les joueurs
+// est assuré par la règle d'accès Grist (voir README). Ajouter ?debug=1 à l'URL pour un diagnostic.
+const COL = { statut:"Statut", publieLe:"Publie_le", auteur:"Auteur", identifiant:"Identifiant", type:"Type_compte",
+  certifie:"Certifie", couleur:"Couleur", texte:"Texte", media:"Media", image:"Image",
+  likes:"Likes", partages:"Partages", reponses:"Reponses", vues:"Vues" };
+const DEBUG = /[?&]debug=1/.test(location.search);
+const TENDANCES_FIXES = [["Sport · Tendance", "Derby savoyard"], ["Divertissement · Tendance", "#MarchéDeNoël"], ["Tendance en France", "#Téléthon"]];
 
-document.getElementById("nomReseau").textContent = NOM_RESEAU;
-let dejaVus = null;          // ids déjà affichés (null = premier affichage)
-let sonActif = false, audioCtx = null, derniers = [];
-let jeton = null, jetonExp = 0;
+// Statuts tolérants : accents, majuscules et encodage abîmé (« PubliÃ© ») sont acceptés.
+const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z]/g, "").toLowerCase();
+const estPublie = s => norm(s).startsWith("publi");
+
+let dejaVus = null, recu = false, onglet = "tous", derniers = [];
+let sonActif = false, audioCtx = null, jeton = null, jetonExp = 0, enAttente = 0;
+const $ = id => document.getElementById(id);
 
 function toMs(v) {
   if (v == null || v === "") return null;
   if (v instanceof Date) return v.getTime();
-  if (typeof v === "number") return v * 1000;            // Grist : secondes depuis epoch
+  if (typeof v === "number") return v * 1000;
   if (Array.isArray(v) && v[0] === "D") return v[1] * 1000;
   const t = Date.parse(v); return isNaN(t) ? null : t;
 }
-function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
-function nb(n) { n = Number(n) || 0; return n >= 10000 ? (n/1000).toFixed(0)+" k" : n >= 1000 ? (n/1000).toFixed(1).replace(".", ",")+" k" : String(n); }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function nb(n) { n = Number(n) || 0; if (n >= 1e6) return (n/1e6).toFixed(1).replace(".", ",") + " M"; if (n >= 1e4) return Math.round(n/1e3) + " k"; if (n >= 1e3) return (n/1e3).toFixed(1).replace(".", ",") + " k"; return n ? String(n) : ""; }
 function quand(ms) {
   if (!ms) return "";
-  const d = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  if (d < 1) return "à l'instant";
-  if (d < 60) return d + " min";
-  return new Date(ms).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return Math.max(1, Math.round(s)) + " s";
+  if (s < 3600) return Math.floor(s / 60) + " min";
+  if (s < 86400) return Math.floor(s / 3600) + " h";
+  return new Date(ms).toLocaleDateString("fr-FR", {day:"numeric", month:"short"});
 }
-function initiales(nom) { return (String(nom || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).map(m => m[0]).join("").slice(0, 2) || "?").toUpperCase(); }
+const initiales = nom => (String(nom || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).map(m => m[0]).join("").slice(0, 2) || "?").toUpperCase();
+// Hashtags et mentions colorés, comme sur un vrai fil.
+const enrichir = t => esc(t).replace(/(^|[\s(])([#@][\p{L}\p{N}_]+)/gu, '$1<a>$2</a>');
+function vuesDe(p) {   // Colonne Vues si présente, sinon estimation stable à partir de l'engagement
+  if (p[COL.vues]) return Number(p[COL.vues]);
+  return (Number(p[COL.likes]) || 0) * 28 + (Number(p[COL.partages]) || 0) * 11 + (p.id * 37) % 90 + 40;
+}
+const SVG = {
+  certif: '<svg class="certif" viewBox="0 0 22 22"><path fill="#1d9bf0" d="M20.4 11c0-1.4-.8-2.6-2-3.2.4-1.3.2-2.7-.8-3.7s-2.4-1.2-3.7-.8C13.3 2.1 12.2 1.3 11 1.3S8.6 2.1 8 3.3c-1.3-.4-2.7-.2-3.7.8s-1.2 2.4-.8 3.7C2.4 8.4 1.6 9.6 1.6 11s.8 2.6 1.9 3.2c-.4 1.3-.2 2.7.8 3.7s2.4 1.2 3.7.8c.6 1.2 1.8 2 3.1 2s2.6-.8 3.2-2c1.3.4 2.7.2 3.7-.8s1.2-2.4.8-3.7c1.1-.6 1.6-1.8 1.6-3.2z"/><path fill="#fff" d="m9.6 14.8-3.3-3.3 1.3-1.3 2 2 4.8-5 1.3 1.3z"/></svg>',
+  rep: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12a8 7 0 1 1 3.5 5.8L4 19.5l1-3.6A7 7 0 0 1 4 12z"/></svg>',
+  rt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 9V7a2 2 0 0 1 2-2h11m0 0-3-3m3 3-3 3M20 15v2a2 2 0 0 1-2 2H7m0 0 3 3m-3-3 3-3"/></svg>',
+  like: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 20s-8-4.6-8-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.8C20 15.4 12 20 12 20z"/></svg>',
+  vues: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V12M10 20V5M15 20v-6M20 20V9"/></svg>',
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v13M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',
+};
 
 async function urlImage(att) {
   try {
@@ -96,57 +184,96 @@ async function urlImage(att) {
 
 function bip() {
   if (!sonActif || !audioCtx) return;
-  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-  o.type = "sine"; o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination);
-  g.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-  g.gain.exponentialRampToValueAtTime(0.3, audioCtx.currentTime + 0.02);
-  g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.35);
-  o.start(); o.stop(audioCtx.currentTime + 0.4);
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime;
+  o.type = "sine"; o.frequency.setValueAtTime(1046, t); o.frequency.setValueAtTime(1318, t + 0.08);
+  o.connect(g); g.connect(audioCtx.destination);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3);
+  o.start(t); o.stop(t + 0.32);
 }
-document.getElementById("son").onclick = (e) => {
+$("son").onclick = e => {
   sonActif = !sonActif;
   if (sonActif && !audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
   e.target.classList.toggle("on", sonActif);
-  e.target.textContent = sonActif ? "🔔 Son activé" : "🔕 Activer le son";
+  e.target.textContent = sonActif ? "🔔 Alertes sonores activées" : "🔕 Activer les alertes sonores";
   if (sonActif) bip();
 };
+document.querySelectorAll(".onglets div").forEach(d => d.onclick = () => {
+  document.querySelectorAll(".onglets div").forEach(x => x.classList.toggle("actif", x === d));
+  onglet = d.dataset.onglet; afficher(derniers);
+});
+$("nouveaux").onclick = () => { window.scrollTo({top: 0, behavior: "smooth"}); };
+window.addEventListener("scroll", () => { if (window.scrollY < 60) { $("nouveaux").style.display = "none"; enAttente = 0; majNotif(); } });
+function majNotif() { const n = $("notif"); n.hidden = !enAttente; n.textContent = enAttente; }
+
+function tendances(pubs) {
+  const compte = {};
+  const recents = pubs.filter(p => Date.now() - p._t < 3 * 3600e3);
+  for (const p of recents) {
+    const poids = 1 + (Number(p[COL.partages]) || 0) + (Number(p[COL.reponses]) || 0);
+    for (const m of String(p[COL.texte] || "").match(/#[\p{L}\p{N}_]+/gu) || []) compte[m] = (compte[m] || 0) + poids;
+  }
+  const top = Object.entries(compte).sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([tag, n]) => [`Tendance · Auvergne-Rhône-Alpes`, tag, nb(n * 12 + 200) + " posts"]);
+  for (const [cat, tag] of TENDANCES_FIXES) if (top.length < 6) top.push([cat, tag, ""]);
+  $("tendances").innerHTML = top.map(([c, t, n]) => `<div class="tendance"><small>${esc(c)}</small><b>${esc(t)}</b><small>${esc(n)}</small></div>`).join("");
+}
 
 async function afficher(recs) {
   derniers = recs;
-  const pubs = recs.filter(r => r[COL.statut] === "Publié")
-    .map(r => ({...r, _t: toMs(r[COL.publieLe]) || 0}))
-    .sort((a, b) => b._t - a._t || b.id - a.id);
-  const fil = document.getElementById("fil");
-  document.getElementById("compteur").textContent = pubs.length ? pubs.length + " publication" + (pubs.length > 1 ? "s" : "") : "";
-  if (!pubs.length) { fil.innerHTML = '<div class="vide">Aucune publication pour le moment.</div>'; dejaVus = new Set(); return; }
-  const nouveaux = dejaVus ? pubs.filter(p => !dejaVus.has(p.id)) : [];
+  const toutes = recs.filter(r => estPublie(r[COL.statut])).map(r => ({...r, _t: toMs(r[COL.publieLe]) || 0}));
+  toutes.sort((a, b) => b._t - a._t || b.id - a.id);
+  const pubs = onglet === "abos" ? toutes.filter(p => p[COL.certifie]) : toutes;
+  if (DEBUG) {
+    const st = {}; recs.forEach(r => { const k = JSON.stringify(r[COL.statut]); st[k] = (st[k] || 0) + 1; });
+    $("diag").innerHTML = `<div class="debug">Lignes reçues : ${recs.length} · publiées : ${toutes.length}\nStatuts : ${esc(JSON.stringify(st))}\nColonnes : ${esc(Object.keys(recs[0] || {}).join(", "))}</div>`;
+  }
+  tendances(toutes);
+  const fil = $("fil");
+  if (!pubs.length) { fil.innerHTML = '<div class="vide">Aucun post pour le moment.</div>'; if (!dejaVus) dejaVus = new Set(); return; }
+  const nouveaux = dejaVus ? toutes.filter(p => !dejaVus.has(p.id)) : [];
   const html = [];
   for (const p of pubs) {
+    const sponso = norm(p[COL.type]).startsWith("sponso");
     const img = p[COL.image] ? await urlImage(p[COL.image]) : null;
+    const m = String(p[COL.media] || "");
     const media = img ? `<div class="media img"><img src="${esc(img)}" alt=""></div>`
-      : p[COL.media] ? `<div class="media">${esc(p[COL.media])}</div>` : "";
-    const estNouveau = nouveaux.some(n => n.id === p.id);
-    html.push(`<article class="post${estNouveau ? " nouveau" : ""}">
-      <div class="avatar" style="background:${esc(p[COL.couleur] || "#607d8b")}">${esc(initiales(p[COL.auteur]))}</div>
+      : m ? `<div class="media${/vid[ée]o/i.test(m) ? " video" : ""}">${esc(m)}</div>` : "";
+    html.push(`<article class="post${nouveaux.some(n => n.id === p.id) ? " flash" : ""}">
+      <div class="av" style="background:${esc(p[COL.couleur] || "#607d8b")}">${esc(initiales(p[COL.auteur]))}</div>
       <div class="corps">
-        <div class="entete"><span class="nom">${esc(p[COL.auteur])}</span>${p[COL.certifie] ? '<span class="certif" title="Compte certifié">✔</span>' : ""}
-          <span class="handle">${esc(p[COL.identifiant])}</span><span class="heure">· <span data-t="${p._t}">${quand(p._t)}</span></span>
-          ${p[COL.type] ? `<span class="badge ${esc(p[COL.type])}">${esc(p[COL.type])}</span>` : ""}</div>
-        <div class="texte">${esc(p[COL.texte])}</div>
+        <div class="ligne1"><span class="nom">${esc(p[COL.auteur])}</span>${p[COL.certifie] ? SVG.certif : ""}
+          <span class="handle">${esc(p[COL.identifiant])}</span>${sponso ? "" : `<span class="temps">· <span data-t="${p._t}">${quand(p._t)}</span></span>`}<span class="plus">···</span></div>
+        <div class="texte">${enrichir(p[COL.texte])}</div>
         ${media}
-        <div class="stats"><span>💬 ${nb(p[COL.reponses])}</span><span>🔁 ${nb(p[COL.partages])}</span><span>♥ ${nb(p[COL.likes])}</span></div>
+        <div class="actions">
+          <span class="rep">${SVG.rep}${nb(p[COL.reponses])}</span><span class="rt">${SVG.rt}${nb(p[COL.partages])}</span>
+          <span class="like">${SVG.like}${nb(p[COL.likes])}</span><span class="vues">${SVG.vues}${nb(vuesDe(p))}</span><span>${SVG.share}</span>
+        </div>
+        ${sponso ? '<div class="sponso">↗ Sponsorisé</div>' : ""}
       </div></article>`);
   }
   fil.innerHTML = html.join("");
-  if (nouveaux.length) bip();
-  dejaVus = new Set(pubs.map(p => p.id));
+  if (nouveaux.length) {
+    bip();
+    if (window.scrollY > 60) { enAttente += nouveaux.length; $("nouveaux").style.display = "block"; $("nouveaux").textContent = `↑ Voir ${enAttente} nouveau${enAttente > 1 ? "x" : ""} post${enAttente > 1 ? "s" : ""}`; }
+    else enAttente = 0;
+    majNotif();
+  }
+  dejaVus = new Set(toutes.map(p => p.id));
 }
 
-// Rafraîchit les durées relatives (« 3 min ») chaque minute.
-setInterval(() => document.querySelectorAll("[data-t]").forEach(s => s.textContent = quand(Number(s.dataset.t))), 30000);
+setInterval(() => document.querySelectorAll("[data-t]").forEach(s => s.textContent = quand(Number(s.dataset.t))), 20000);
+
+// Si Grist n'envoie rien, c'est presque toujours que l'accès du widget n'a pas été accordé.
+setTimeout(() => {
+  if (!recu) $("diag").innerHTML = `<div class="diag"><b>Le fil ne reçoit aucune donnée de Grist.</b><br>
+    Dans Grist, ouvrez le panneau de droite du widget (Créateur ou propriétaire du document) :<br>
+    1. <b>Accès</b> : choisir « Lecture de la table » puis cliquer sur <b>Accepter</b> ;<br>
+    2. <b>Données source</b> : la table doit être <code>Publications</code>, sans filtre ni lien (« Sélectionner par » vide).</div>`;
+}, 5000);
 
 grist.ready({requiredAccess: "read table"});
-grist.onRecords(recs => afficher(recs));
+grist.onRecords(recs => { recu = true; if (!DEBUG) $("diag").innerHTML = ""; afficher(recs); });
 </script>
 </body>
 </html>

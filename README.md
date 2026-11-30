@@ -28,9 +28,11 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 **Publications**
 | Colonne | Type | Remarque |
 |---|---|---|
-| H_plus | Numérique | minutes après T0 (14h00 = 0) |
+| H_plus | Numérique | minutes après T0 (14h00 = 0). **Négatif** = post antérieur au début de l'exercice (bruit ambiant de la matinée) |
+| Categorie | Choix | Inject, Bruit (le bruit ambiant peut être masqué dans la régie) |
+| Vues | Numérique | facultatif : nombre de vues affiché sous le post (estimé sinon) |
 | Auteur, Identifiant, Texte, Media, Couleur, Inject_chrono, Notes_animation | Texte | `Media` = description d'une photo ou vidéo fictive |
-| Type_compte | Choix | Média, Particulier, Parent, Témoin, Élu, Syndicat, Rumeur |
+| Type_compte | Choix | Média, Particulier, Parent, Témoin, Élu, Syndicat, Rumeur, Sponsorisé (affiché comme une publicité) |
 | Certifie | Booléen (case) | affiche le ✔ bleu |
 | Likes, Partages, Reponses | Numérique | |
 | Cible | Choix | TOUS, ACAD, 73, 74 (pour l'animation, non affiché aux joueurs) |
@@ -89,7 +91,15 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 4. **Engagement auto** (si coché) : chaque minute, les likes, partages et réponses des publications de moins de 30 minutes augmentent de quelques pourcents, pour donner l'impression d'un emballement.
 5. **L'onglet Régie doit rester ouvert** sur un poste pendant tout l'exercice : c'est lui qui publie. Mettre le poste sur secteur et désactiver la veille.
 
-Côté joueurs, le fil se met à jour seul, sans recharger. Les nouvelles publications clignotent en jaune. Le bouton **Activer le son** fait sonner chaque arrivée (le navigateur exige ce premier clic).
+Au clic sur **T0 = maintenant**, tout le bruit ambiant antérieur (H_plus négatif) part d'un coup, horodaté à son heure prévue : les joueurs découvrent un fil déjà vivant (« il y a 2 h », « il y a 45 min »). Pendant l'exercice, le bruit continue de tomber entre les injects.
+
+Côté joueurs, le fil reprend la mise en page d'un fil social classique (menu à gauche, onglets « Pour vous » / « Abonnements », tendances calculées à partir des hashtags publiés). Il se met à jour seul, sans recharger. Les nouveaux posts s'affichent en surbrillance, avec une pastille « Voir N nouveaux posts » si le joueur a défilé vers le bas. Le bouton **Activer les alertes sonores** fait sonner chaque arrivée (le navigateur exige ce premier clic).
+
+## Dépannage
+
+- **Le fil joueur reste vide alors que la régie publie** : presque toujours, l'accès du widget n'a pas été accordé. Panneau de droite du widget → **Accès** → « Lecture de la table » → **Accepter** (régie : « Accès complet au document »). Après 5 secondes sans données, le fil affiche lui-même ce rappel. Vérifier aussi que la source du widget est bien la table `Publications`, sans filtre ni « Sélectionner par ».
+- **Diagnostic** : ajouter `?debug=1` à l'URL du widget (`…/widgets/fil.html?debug=1`). Le fil affiche le nombre de lignes reçues, les statuts trouvés et les noms de colonnes.
+- **Accents cassés** : réimporter depuis le fichier `.xlsx`. Les widgets tolèrent un statut abîmé (« PubliÃ© » est reconnu comme « Publié »).
 
 ## Points de vigilance
 - **Noms fictifs** : tous les comptes sont inventés (Alpes Info 24, L'Écho des Alpes, Radio Cimes, InfoAlerte France…). Les lieux et établissements suivent le chrono v3 (La Plagne, RD221, Mâcot, collège La Garenne, école Laurent Molliex) ; les personnes restent fictives. Les médias restent fictifs pour ne pas attribuer de fausses publications à de vrais médias, et les comptes institutionnels sont marqués « exercice ».
