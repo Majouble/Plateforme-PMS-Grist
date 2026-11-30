@@ -16,7 +16,7 @@ Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'
 
 Ce dépôt ne contient que le code. Les données de l'exercice (filage, réponses) restent uniquement dans le document Grist.
 
-Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and deployment → Source : Deploy from a branch → Branch : `main`, dossier `/ (root)` → Save**. Les widgets sont alors servis à `https://majouble.github.io/plateforme-pms-grist/widgets/`.
+Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and deployment → Source : Deploy from a branch → Branch : `main`, dossier `/ (root)` → Save**. Les widgets sont alors servis à `https://majouble.github.io/Plateforme-PMS-Grist/widgets/`.
 
 ## Installation (environ 30 minutes)
 
@@ -50,8 +50,8 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 1. **Ajouter → Ajouter une page → Personnalisé**, table `Publications`.
 2. Dans le panneau de droite, choisir **Créateur de widget personnalisé** (Custom Widget builder), coller tout le contenu de `widgets/fil.html` dans l'onglet **HTML**, laisser l'onglet JS vide, puis **Prévisualiser** et **Enregistrer**.
    **Recommandé** : utiliser la version hébergée sur GitHub Pages. Dans le panneau du widget, choisir « Saisir une URL personnalisée » et coller :
-   `https://majouble.github.io/plateforme-pms-grist/widgets/fil.html`
-   (régie : `https://majouble.github.io/plateforme-pms-grist/widgets/regie.html`). Une mise à jour du code sur `main` est alors prise en compte au prochain rechargement de Grist.
+   `https://majouble.github.io/Plateforme-PMS-Grist/widgets/fil.html`
+   (régie : `https://majouble.github.io/Plateforme-PMS-Grist/widgets/regie.html`). Une mise à jour du code sur `main` est alors prise en compte au prochain rechargement de Grist.
 3. Accès du widget : **Lecture de la table**.
 4. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
 
