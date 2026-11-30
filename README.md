@@ -12,6 +12,12 @@ Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que
 
 Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'est pas versionné dans ce dépôt public : il est conservé à part par l'équipe d'animation. Colonnes attendues : voir ci-dessous.
 
+## Hébergement
+
+Ce dépôt ne contient que le code. Les données de l'exercice (filage, réponses) restent uniquement dans le document Grist.
+
+Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and deployment → Source : Deploy from a branch → Branch : `main`, dossier `/ (root)` → Save**. Les widgets sont alors servis à `https://majouble.github.io/plateforme-pms-grist/widgets/`.
+
 ## Installation (environ 30 minutes)
 
 ### 1. Créer le document et importer les tables
@@ -43,7 +49,9 @@ Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'
 ### 2. Page « Fil » (joueurs)
 1. **Ajouter → Ajouter une page → Personnalisé**, table `Publications`.
 2. Dans le panneau de droite, choisir **Créateur de widget personnalisé** (Custom Widget builder), coller tout le contenu de `widgets/fil.html` dans l'onglet **HTML**, laisser l'onglet JS vide, puis **Prévisualiser** et **Enregistrer**.
-   *Alternative* : héberger le fichier (GitHub Pages, serveur interne) et utiliser « Saisir une URL personnalisée ».
+   **Recommandé** : utiliser la version hébergée sur GitHub Pages. Dans le panneau du widget, choisir « Saisir une URL personnalisée » et coller :
+   `https://majouble.github.io/plateforme-pms-grist/widgets/fil.html`
+   (régie : `https://majouble.github.io/plateforme-pms-grist/widgets/regie.html`). Une mise à jour du code sur `main` est alors prise en compte au prochain rechargement de Grist.
 3. Accès du widget : **Lecture de la table**.
 4. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
 
