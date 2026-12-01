@@ -17,6 +17,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/feuille-de-route.html` | Nouvelle feuille de route avec la messagerie intégrée : injects mail et téléphone distingués, envoi par la messagerie avec les documents de l'inject, réponses des cellules à traiter sur place (même sur un inject ancien), réaction de la cellule. Remplace `animateur.html` quand la messagerie est installée. |
 | `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie entre cellules (Rectorat, DSDEN 73, DSDEN 74, animation), accès par lien personnel, étanche par règles d'accès. Voir « Messagerie entre cellules ». |
 | `widgets/composants/pieces-jointes.js` | Composant pièces jointes de la messagerie (envoi, empreinte, lecture avec la clé du lien). |
+| `widgets/composants/entete.js` | Ligne d'en-tête : nom développé de MAESTRO et numéro de version (constante `VERSION`, à incrémenter à chaque mise à jour publiée). |
 | `widgets/composants/retours.js` | Retour visuel des boutons : effet d'appui, bouton atténué pendant l'enregistrement, bandeau « ✓ … » de confirmation (rouge en cas d'échec). Ne change pas le comportement des widgets. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
