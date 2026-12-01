@@ -70,7 +70,7 @@
     <div id="msgEtat"></div>
     <div class="ligne" style="margin-top:10px"><button class="noir" id="btnMsg">Installer ce qui manque</button><button id="btnMsgMaj">Actualiser</button></div>
     <h3 style="margin:16px 0 4px;font-size:15px">Comptes et liens</h3>
-    <p class="aide" style="margin-top:0">Une ligne par cellule joueuse (lien seul) et une par formateur non propriétaire (ANIM, e-mail de connexion, et son code en nom, ex. ANI 3). « Nouveau lien » invalide l'ancien immédiatement.</p>
+    <p class="aide" style="margin-top:0">Chaque compte ne voit que sa propre ligne (le widget y lit sa cellule et la clé de son lien, utile pour ouvrir les pièces jointes). Une ligne par cellule joueuse (lien seul) et une par formateur non propriétaire (ANIM, e-mail de connexion, et son code en nom, ex. ANI 3). « Nouveau lien » invalide l'ancien immédiatement.</p>
     <div id="msgComptes"></div>
     <div class="ligne" style="margin-top:8px"><select id="cCel" aria-label="Cellule"><option value="74">74 · DSDEN 74</option><option value="73">73 · DSDEN 73</option><option value="ACAD">ACAD · Rectorat</option><option value="ANIM">ANIM · animation</option></select><input id="cNom" placeholder="nom (ex. ANI 3)" style="width:150px" aria-label="Nom"><input id="cEmail" placeholder="e-mail de connexion (formateurs)" style="flex:1 1 240px" aria-label="E-mail"><button id="btnCompte">Ajouter</button></div>
   </div>
@@ -334,9 +334,21 @@ $("btnPagesMaj").onclick = etatPages;
 // à tout ce qui n'est pas l'équipe : seul le fil Nuée publié reste lisible par tous.
 const CELLULE_JOUEUSE = 'user.Compte.Cellule in ["ACAD", "73", "74"]';
 const HORS_EQUIPE = 'user.Access != OWNER and user.Compte.Cellule != "ANIM" and user.Membre.Cellule != "ANIM"';
+// Pièces jointes (méthode reprise de PRISME) : le widget envoie le fichier par l'API, qui passe par une autre session
+// que celle du lien ; Grist refuserait alors de le placer dans une cellule. Le widget écrit donc « numéro:empreinte:nom »
+// dans PJ_envoi, et la colonne PJ (formule) ne retient que les pièces dont l'empreinte SHA-1 correspond au fichier
+// enregistré par Grist : il faut avoir eu le fichier en main pour le joindre.
+const FORMULE_PJ = `ids = []
+for x in ($PJ_envoi or "").split():
+  n, _, reste = x.partition(':')
+  h = reste.split(':')[0]
+  a = _grist_Attachments.lookupOne(id=int(n)) if n.isdigit() else None
+  if a and len(h) >= 40 and (a.fileIdent or '').startswith(h) and a.id not in ids:
+    ids.append(a.id)
+return ids`;
 const MSG_TABLES = {
   Messages: [["Heure", "DateTime:Europe/Paris"], ["De_cellule", "Text"], ["De_nom", "Text"], ["A_cellule", "Text"], ["A_nom", "Text"], ["Objet", "Text"], ["Texte", "Text"],
-             ["Inject", "Numeric"], ["Fil", "Numeric"], ["Envoye_par", "Text"], ["Traite", "Bool"]],
+             ["Inject", "Numeric"], ["Fil", "Numeric"], ["Envoye_par", "Text"], ["Traite", "Bool"], ["PJ_envoi", "Text"], ["PJ", "Attachments", FORMULE_PJ]],
   Comptes: [["Cellule", "Choice"], ["Nom", "Text"], ["Email", "Text"], ["Cle", "Text"]],
 };
 const MSG_ATTRIBUTS = [
@@ -350,7 +362,6 @@ const MSG_REGLES = [
   {table: "Messages", cols: "*", formule: HORS_EQUIPE + ' and newRec.De_cellule != user.Compte.Cellule', perms: "-C", texte: "Personne n'écrit au nom d'une autre cellule"},
   {table: "Messages", cols: "*", formule: HORS_EQUIPE, perms: "-UD", texte: "Un message envoyé ne se modifie pas et ne se supprime pas (sauf équipe)"},
   {table: "Messages", cols: "*", formule: CELLULE_JOUEUSE, perms: "+CR", texte: "Une cellule lit et écrit ses messages"},
-  {table: "Comptes", cols: ["Email", "Cle"], formule: 'user.Access != OWNER', perms: "-RU", texte: "Comptes : e-mails et clés visibles des propriétaires seulement"},
   {table: "Comptes", cols: "*", formule: 'user.Access != OWNER', perms: "-CUD", texte: "Comptes : modifiables par les propriétaires seulement"},
   {table: "Comptes", cols: "*", formule: 'user.Access != OWNER and rec.id != user.Compte.id and rec.id != user.Membre.id', perms: "-R", texte: "Comptes : chacun ne voit que sa propre ligne"},
   {table: "Comptes", cols: "*", formule: 'user.Access != OWNER', perms: "+R", texte: "Comptes : sa propre ligne reste lisible (le widget y lit la cellule)"},
@@ -438,8 +449,9 @@ $("btnMsg").onclick = async () => {
     const crees = [];
     for (const [t, cols] of Object.entries(MSG_TABLES)) {
       const ex = await colonnesDe(t);
-      if (!ex) { await agir([["AddTable", t, cols.map(([id, type]) => ({id, type, isFormula: false}))]]); crees.push(t); log(`Messagerie : table ${t} créée.`); }
-      else { const m = cols.filter(([id]) => !ex.has(id)); if (m.length) { await agir(m.map(([id, type]) => ["AddColumn", t, id, {type, isFormula: false}])); log(`Messagerie : ${m.length} colonne(s) ajoutée(s) à ${t}.`); } }
+      const spec = ([id, type, formule]) => formule ? {type, isFormula: true, formula: formule} : {type, isFormula: false};
+      if (!ex) { await agir([["AddTable", t, cols.map(c => ({id: c[0], ...spec(c)}))]]); crees.push(t); log(`Messagerie : table ${t} créée.`); }
+      else { const m = cols.filter(([id]) => !ex.has(id)); if (m.length) { await agir(m.map(c => ["AddColumn", t, c[0], spec(c)])); log(`Messagerie : ${m.length} colonne(s) ajoutée(s) à ${t}.`); } }
     }
     const cols = await lire("_grist_Tables_column") || [], tabs = await lire("_grist_Tables") || [];
     const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));

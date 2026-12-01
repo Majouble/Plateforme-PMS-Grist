@@ -1,0 +1,133 @@
+// MAESTRO · composant « pièces jointes » pour les widgets Grist (méthode reprise de PRISME).
+//
+// Définit : window.PiecesJointes = { creerZone, afficher, CHAMP_LIEN }
+//   creerZone(conteneur, {surChangement}) → { valeur(), occupee(), vider() } : choix et envoi immédiat des fichiers.
+//   afficher(conteneur, message, cleLien) : liste des pièces d'un message, ouverture ou téléchargement.
+// Utilise : grist.docApi.getAccessToken (jeton non limité à la lecture : un jeton « lecture seule » ferait traiter
+//   un propriétaire comme simple lecteur), l'API REST du document (/attachments), crypto.subtle (SHA-1).
+//
+// Principe :
+// - Envoi : le fichier part tout de suite en POST {baseUrl}/attachments?auth={jeton}. Cet envoi passe par une autre
+//   session que celle du lien personnel, et Grist refuserait de placer la pièce dans une cellule. Le widget écrit donc
+//   « numéro:empreinte:nom » dans la colonne texte PJ_envoi ; la colonne PJ (formule) ne garde que les numéros dont
+//   l'empreinte SHA-1 correspond au fichier enregistré par Grist. Deviner un numéro ne suffit pas.
+// - Lecture : GET /attachments/<n>/download avec le jeton ET la clé du lien (&cle_=…), car le jeton ne la porte pas.
+//   Grist ne sert une pièce qu'à qui peut lire une cellule qui la cite : l'étanchéité des messages s'applique.
+// - Sécurité : SVG, HTML, XML et JavaScript sont refusés à l'envoi. À la lecture, seuls les types qui ne peuvent pas
+//   exécuter de script s'ouvrent dans un onglet (adresse blob:, le jeton n'apparaît jamais) ; le reste est téléchargé.
+(function () {
+  const CHAMP_LIEN = "cle";                         // nom de la clé de lien (?cle_=…) utilisé par les règles d'accès
+  const ACCEPTES = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.eml,.msg,.zip";
+  const REFUSES = /\.(svg|svgz|html?|xhtml|xml|js|mjs)$/i;
+  const TYPES_REFUSES = /svg|html|xml|javascript/i;
+  const AFFICHABLES = {jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", gif: "image/gif", webp: "image/webp", avif: "image/avif", bmp: "image/bmp", pdf: "application/pdf", txt: "text/plain"};
+  const PHOTO_MAX_OCTETS = 1.5 * 1024 * 1024, PHOTO_MAX_PX = 2048, TAILLE_MAX = 20 * 1024 * 1024;
+
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const extension = nom => (String(nom).match(/\.([a-z0-9]+)$/i) || [, ""])[1].toLowerCase();
+  const taille = o => o < 1024 * 1024 ? Math.max(1, Math.round(o / 1024)) + " ko" : (o / 1024 / 1024).toFixed(1).replace(".", ",") + " Mo";
+
+  let jetonCache = null;
+  async function jeton() {
+    if (jetonCache && jetonCache.expire > Date.now() + 30000) return jetonCache;
+    const j = await grist.docApi.getAccessToken({readOnly: false});
+    jetonCache = {token: j.token, baseUrl: j.baseUrl, expire: Date.now() + (j.ttlMsecs || 60000)};
+    return jetonCache;
+  }
+  async function empreinte(fichier) {
+    const h = await crypto.subtle.digest("SHA-1", await fichier.arrayBuffer());
+    return Array.from(new Uint8Array(h), o => o.toString(16).padStart(2, "0")).join("");
+  }
+  async function reduirePhoto(fichier) {          // photo de plus de 1,5 Mo : redessinée à 2 048 px au plus, JPEG 0,85
+    if (!/^image\/(jpeg|png|webp)$/.test(fichier.type) || fichier.size <= PHOTO_MAX_OCTETS) return fichier;
+    try {
+      const img = await createImageBitmap(fichier), k = Math.min(1, PHOTO_MAX_PX / Math.max(img.width, img.height));
+      const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+      return blob ? new File([blob], fichier.name.replace(/\.[^.]+$/, "") + ".jpg", {type: "image/jpeg"}) : fichier;
+    } catch (e) { return fichier; }
+  }
+  async function envoyerFichier(fichier) {
+    const j = await jeton(), fd = new FormData();
+    fd.append("upload", fichier, fichier.name);
+    const r = await fetch(`${j.baseUrl}/attachments?auth=${encodeURIComponent(j.token)}`, {method: "POST", body: fd, headers: {"X-Requested-With": "XMLHttpRequest"}});
+    if (!r.ok) throw new Error(`envoi refusé (${r.status})`);
+    const ids = await r.json(); return ids[0];
+  }
+
+  // ---------- zone d'envoi ----------
+  function creerZone(conteneur, options = {}) {
+    let pieces = [];                                // {nom, taille, etat: "envoi"|"ok"|"erreur", id, h, message}
+    conteneur.innerHTML = `<div class="pj-zone"><button type="button" class="pj-ajout">📎 Joindre des fichiers ou des photos</button>
+      <input type="file" multiple accept="${ACCEPTES}" hidden aria-label="Choisir des fichiers"><div class="pj-liste"></div></div>`;
+    const entree = conteneur.querySelector("input"), liste = conteneur.querySelector(".pj-liste");
+    const dessiner = () => {
+      liste.innerHTML = pieces.map((p, i) => `<span class="pj-puce${p.etat === "erreur" ? " pj-ko" : ""}">${p.etat === "envoi" ? "⏳" : p.etat === "ok" ? "📎" : "⚠"} ${esc(p.nom)} <span class="pj-taille">${p.etat === "erreur" ? esc(p.message) : taille(p.taille)}</span>
+        <button type="button" data-pj-retirer="${i}" aria-label="Retirer ${esc(p.nom)}">✕</button></span>`).join("");
+      options.surChangement && options.surChangement();
+    };
+    conteneur.querySelector(".pj-ajout").onclick = () => entree.click();
+    liste.addEventListener("click", e => { const b = e.target.closest("[data-pj-retirer]"); if (b) { pieces.splice(Number(b.dataset.pjRetirer), 1); dessiner(); } });
+    entree.onchange = async () => {
+      const choisis = [...entree.files]; entree.value = "";
+      for (const f0 of choisis) {
+        const p = {nom: f0.name, taille: f0.size, etat: "envoi"}; pieces.push(p); dessiner();
+        try {
+          if (REFUSES.test(f0.name) || TYPES_REFUSES.test(f0.type)) throw new Error("type refusé (peut contenir du code)");
+          const f = await reduirePhoto(f0);
+          if (f.size > TAILLE_MAX) throw new Error("fichier trop lourd (20 Mo au plus)");
+          p.nom = f.name; p.taille = f.size; p.h = await empreinte(f); p.id = await envoyerFichier(f); p.etat = "ok";
+        } catch (e) { p.etat = "erreur"; p.message = e.message; }
+        dessiner();
+      }
+    };
+    return {
+      valeur: () => pieces.filter(p => p.etat === "ok").map(p => `${p.id}:${p.h}:${encodeURIComponent(p.nom)}`).join(" "),
+      occupee: () => pieces.some(p => p.etat === "envoi"),
+      vider: () => { pieces = []; dessiner(); },
+    };
+  }
+
+  // ---------- lecture ----------
+  const cacheBlob = new Map();                      // id → Promise<{url, type}>
+  function noms(envoi) {
+    const m = new Map();
+    for (const x of String(envoi || "").split(/\s+/)) { const [n, , nom] = x.split(":"); if (n && nom) { try { m.set(Number(n), decodeURIComponent(nom)); } catch (e) {} } }
+    return m;
+  }
+  function idsDe(valeur) { return Array.isArray(valeur) ? valeur.filter(v => typeof v === "number") : []; }   // ["L", 1, 2] → [1, 2]
+  async function charger(id, nom, cleLien) {
+    if (!cacheBlob.has(id)) cacheBlob.set(id, (async () => {
+      const j = await jeton();
+      const r = await fetch(`${j.baseUrl}/attachments/${id}/download?auth=${encodeURIComponent(j.token)}${cleLien ? `&${CHAMP_LIEN}_=${encodeURIComponent(cleLien)}` : ""}`);
+      if (!r.ok) { cacheBlob.delete(id); throw new Error(`pièce inaccessible (${r.status})`); }
+      const brut = await r.blob(), sur = AFFICHABLES[extension(nom)];
+      const blob = sur ? new Blob([brut], {type: sur}) : new Blob([brut], {type: "application/octet-stream"});
+      return {url: URL.createObjectURL(blob), affichable: !!sur, image: !!sur && sur.startsWith("image/")};
+    })());
+    return cacheBlob.get(id);
+  }
+  function afficher(conteneur, message, cleLien) {
+    const ids = idsDe(message.PJ), n = noms(message.PJ_envoi);
+    if (!ids.length) { conteneur.innerHTML = ""; return; }
+    conteneur.dataset.pjCle = cleLien || "";
+    conteneur.innerHTML = ids.map(id => { const nom = n.get(id) || `pièce ${id}`, img = (AFFICHABLES[extension(nom)] || "").startsWith("image/");
+      return `<span class="pj-lue">${img ? `<img alt="" data-pj-vignette="${id}" hidden>` : ""}<button type="button" data-pj-ouvrir="${id}" data-pj-nom="${esc(nom)}">📎 ${esc(nom)}</button></span>`; }).join("");
+    conteneur.querySelectorAll("[data-pj-vignette]").forEach(im => {
+      const id = Number(im.dataset.pjVignette);
+      charger(id, n.get(id) || "", cleLien).then(o => { im.src = o.url; im.hidden = false; }).catch(() => {});
+    });
+  }
+  document.addEventListener("click", async e => {
+    const b = e.target.closest("[data-pj-ouvrir]"); if (!b) return;
+    const id = Number(b.dataset.pjOuvrir), nom = b.dataset.pjNom, cle = b.closest("[data-pj-cle]")?.dataset.pjCle || "";
+    try {
+      const o = await charger(id, nom, cle);
+      if (o.affichable) window.open(o.url, "_blank", "noopener");
+      else { const a = document.createElement("a"); a.href = o.url; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); }
+    } catch (err) { b.textContent = "⚠ " + err.message; }
+  });
+
+  window.PiecesJointes = {creerZone, afficher, CHAMP_LIEN};
+})();

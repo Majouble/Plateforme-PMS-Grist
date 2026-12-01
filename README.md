@@ -14,6 +14,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie entre cellules (Rectorat, DSDEN 73, DSDEN 74, animation), accès par lien personnel, étanche par règles d'accès. Voir « Messagerie entre cellules ». |
+| `widgets/composants/pieces-jointes.js` | Composant pièces jointes de la messagerie (envoi, empreinte, lecture avec la clé du lien). |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
 Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'est pas versionné dans ce dépôt public : il est conservé à part par l'équipe d'animation. Colonnes attendues : voir ci-dessous.
@@ -138,7 +139,7 @@ Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules o
 
 **Accès par lien personnel (link key).** Chaque cellule joueuse entre par un lien qui porte sa clé (`…/p/N?cle_=…`), sans compte Grist. La clé suit la personne d'une page à l'autre du document. « Nouveau lien » dans la page Admin régénère la clé : l'ancien lien cesse aussitôt de fonctionner. Les formateurs se connectent avec leur compte et sont déclarés en `ANIM` avec leur e-mail ; les propriétaires sont toujours de l'équipe.
 
-**Étanchéité.** Elle ne dépend pas du widget : les règles d'accès (mémo `MAESTRO-MSG`) ne transmettent à une cellule que ses messages. Elles s'ajoutent aux règles existantes sans les modifier et ferment le document par défaut : **hors équipe, aucun accès**, sauf le fil Nuée publié (lisible par tous, comme avant). Une cellule voit en plus ses messages, l'heure scénario et sa propre ligne de `Comptes` (sans clé ni e-mail). Elle ne voit ni les injects, ni les échéances, ni les remontées ; elle ne modifie ni ne supprime un message, n'écrit pas au nom d'une autre cellule, ne touche ni à la structure ni aux autres tables.
+**Étanchéité.** Elle ne dépend pas du widget : les règles d'accès (mémo `MAESTRO-MSG`) ne transmettent à une cellule que ses messages. Elles s'ajoutent aux règles existantes sans les modifier et ferment le document par défaut : **hors équipe, aucun accès**, sauf le fil Nuée publié (lisible par tous, comme avant). Une cellule voit en plus ses messages et leurs pièces jointes, l'heure scénario et sa propre ligne de `Comptes` (dont la clé de son lien). Elle ne voit ni les injects, ni les échéances, ni les remontées ; elle ne modifie ni ne supprime un message, n'écrit pas au nom d'une autre cellule, ne touche ni à la structure ni aux autres tables.
 
 **Conséquences à connaître.**
 - Grist ne laisse rien écrire à un lecteur, même avec un lien : **l'accès public du document doit passer à Éditeur**. Les règles ci-dessus rendent cet accès inoffensif (testé : un visiteur sans clé ou avec une fausse clé ne voit que le fil Nuée).
@@ -146,13 +147,15 @@ Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules o
 - Les pages créées par l'import (Publications, Parametres) restent visibles des cellules, en lecture et filtrées. On peut les retirer (les données restent dans « Données brutes »).
 
 Installation :
-1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages` et `Comptes`, attributs utilisateur `Compte` et `Membre`, 17 règles, page Messagerie). Grist recharge la page.
+1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages` et `Comptes`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 16 règles, page Messagerie). Grist recharge la page.
 2. Ajouter une ligne par cellule (74, 73, ACAD : un lien est créé) et une par formateur non propriétaire (ANIM, nom `ANI 3`, e-mail de connexion).
 3. Passer l'accès public à **Éditeur**, puis ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.
 
 Un propriétaire peut prévisualiser l'écran d'une cellule avec `messagerie.html?cellule=74` dans l'URL du widget (l'étanchéité ne s'applique pas à lui). Dans la vue animation, `?ani=ANI%203` fixe le code de l'animateur pour un propriétaire.
 
-Limites de cette version : pas de pièce jointe ; l'état « lu » d'une cellule est gardé sur chaque poste ; la feuille de route et la page Direction ne sont pas encore reliées à la messagerie (l'envoi des injects se fait depuis la vue animation, bouton « Injects à envoyer »).
+**Pièces jointes** (méthode reprise de PRISME, composant `widgets/composants/pieces-jointes.js`) : photos, PDF, documents Office et OpenDocument, texte, CSV, courriels, zip ; SVG, HTML, XML et JavaScript refusés. Une photo de plus de 1,5 Mo est réduite (2 048 px, JPEG). Les fichiers restent dans le document Grist (colonne `PJ`, type Pièces jointes). Comme l'envoi par l'API ne porte pas la clé du lien, le widget écrit « numéro:empreinte:nom » dans `PJ_envoi` et la colonne `PJ` (formule) ne retient que les pièces dont l'empreinte SHA-1 correspond : on ne peut pas citer la pièce d'une autre cellule en devinant son numéro. À la lecture, le widget ajoute la clé du lien au téléchargement ; Grist ne sert une pièce qu'à qui peut lire le message qui la cite. Seuls les images, PDF et textes s'ouvrent dans un onglet (adresse `blob:`) ; le reste se télécharge. Testé : la 73 et un lien sans clé reçoivent un refus sur les pièces de la 74 ; une fausse empreinte ne joint rien.
+
+Limites de cette version : l'état « lu » d'une cellule est gardé sur chaque poste ; la feuille de route et la page Direction ne sont pas encore reliées à la messagerie (l'envoi des injects se fait depuis la vue animation, bouton « Injects à envoyer »).
 
 ## Le jour J
 1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides, sauf les injects de régulation qui restent en « Réserve » (et gardent leur `H_plus`) ; `Echeances.Etat` vide.

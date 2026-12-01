@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAESTRO · Messagerie (exercice)</title>
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="composants/pieces-jointes.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -63,6 +64,13 @@
   .choix input { margin:0; }
   .aideBloc { margin-top:8px; padding:8px 10px; border-radius:6px; font-size:13px; }
   .inj { padding:10px 0; border-top:1px solid #ECEEF1; display:flex; gap:10px; align-items:flex-start; }
+  .pj-zone { display:flex; flex-direction:column; gap:6px; } .pj-ajout { align-self:flex-start; min-height:34px; font-size:14px; }
+  .pj-liste { display:flex; gap:6px; flex-wrap:wrap; }
+  .pj-puce { display:inline-flex; gap:6px; align-items:center; border:1px solid #C5CAD3; border-radius:999px; padding:2px 4px 2px 10px; font-size:13px; background:#fff; }
+  .pj-puce button { min-height:26px; padding:0 8px; border:0; background:none; } .pj-puce.pj-ko { border-color:#C8102E; color:#8E0C21; } .pj-taille { color:#555B66; }
+  .pj { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; } .pj:empty { display:none; }
+  .pj-lue { display:inline-flex; flex-direction:column; gap:4px; } .pj-lue img { max-width:180px; max-height:130px; border-radius:6px; border:1px solid #DADDE2; object-fit:cover; }
+  .pj-lue button { min-height:32px; font-size:13px; padding:0 10px; text-align:left; }
   [hidden] { display:none !important; }
   @media (max-width:1180px) {
     .grille.aide { grid-template-columns:minmax(240px,330px) 1fr; grid-template-rows:minmax(0,1fr) auto; }
@@ -103,6 +111,7 @@
         <div class="ligneF"><span class="lbl">À</span><b id="repA"></b>
           <span id="blocRepDe" hidden style="display:contents"><span class="lbl">en tant que</span><input id="repDe" list="contacts" aria-label="Répondre en tant que"></span></div>
         <textarea id="repTexte" placeholder="Votre réponse…" aria-label="Réponse"></textarea>
+        <div id="pjRep"></div>
         <div class="ligneF"><button type="button" id="btnTraite" hidden>Marquer traité sans répondre</button><button class="noir" type="submit" style="margin-left:auto">Envoyer</button></div>
       </form>
     </div>
@@ -114,6 +123,7 @@
         <input id="nvAutre" list="contacts" placeholder="Préfecture, mairie, établissement, IEN…" style="width:100%;margin-top:8px" hidden aria-label="Autre interlocuteur"></div>
       <div><label class="l" for="nvObjet">Objet</label><input id="nvObjet" style="width:100%;margin-top:4px"></div>
       <div><label class="l" for="nvTexte">Message</label><textarea id="nvTexte" style="margin-top:4px;min-height:140px"></textarea></div>
+      <div id="pjNv"></div>
       <div id="blocChrono" hidden>
         <p class="lbl" id="nvInjLib"></p>
         <label style="display:flex;gap:8px;align-items:center;font-size:14px" id="lblChrono"><input type="checkbox" id="nvChrono" checked> Ajouter au chrono comme inject joué (traçabilité, RETEX)</label></div>
@@ -141,7 +151,7 @@ const NOM = { ...CEL, ANIM: "Animation" };
 const params = new URLSearchParams(location.search);
 
 let moi = null;                 // {cellule, nom, equipe, apercu}
-let D = { msg: [], inj: [], P: null, injCols: new Set() };
+let D = { msg: [], msgCols: new Set(), inj: [], P: null, injCols: new Set() };
 let vue = "vide", filSel = null, onglet = "FIL", filtre = "", injPrep = null, injTous = false, dernierNb = null;
 let lus = new Set();
 
@@ -196,7 +206,7 @@ async function identifier() {
   const r = anim || cel;
   if (!r) return {erreur: "Accès réservé : ouvrez la messagerie avec le lien personnel de votre cellule. Si le lien ne fonctionne plus, demandez-en un nouveau à l'animation."};
   const c = celDe(r.Cellule);
-  return {cellule: c, nom: String(r.Nom || "").trim() || NOM[c], equipe: c === "ANIM"};
+  return {cellule: c, nom: String(r.Nom || "").trim() || NOM[c], equipe: c === "ANIM", cle: String(r.Cle || "")};
 }
 
 // ---------- fils de discussion ----------
@@ -271,7 +281,7 @@ function rendreListe(tous) {
     }
     return `<div class="fil${f.id === filSel ? " sel" : ""}${nl ? " nonlu" : ""}" data-fil="${f.id}" tabindex="0" role="button">
       <div class="t"><span class="num" style="font-weight:800;font-size:13px">${heure(d.Heure)}</span><b style="font-size:14px">${qui}</b>${tag}</div>
-      <div class="o">${esc(f.objet)}${f.ms.length > 1 ? ` <span class="lbl" style="display:inline">(${f.ms.length})</span>` : ""}</div>
+      <div class="o">${f.ms.some(m => Array.isArray(m.PJ) && m.PJ.length > 1) ? "📎 " : ""}${esc(f.objet)}${f.ms.length > 1 ? ` <span class="lbl" style="display:inline">(${f.ms.length})</span>` : ""}</div>
       <div class="x">${esc(d.De_nom || NOM[celDe(d.De_cellule)])} : ${esc(court(d.Texte, 120))}</div></div>`;
   }).join("");
 }
@@ -283,11 +293,16 @@ function rendreFil(f) {
     ? `${f.joueurs.map(c => CEL[c]).join(" ↔ ")}${f.anim ? ` ↔ ${f.contact || "?"} (animation${aniDuFil(f) ? ", " + aniDuFil(f) : ""})` : ""} · ${f.ms.length} message(s)`
     : `${NOM[moi.cellule]} ↔ ${p.libelle} · ${f.ms.length} message(s)`;
   const bas = $("filMsgs"), enBas = bas.scrollHeight - bas.scrollTop - bas.clientHeight < 40, avant = bas.dataset.fil;
+  // on ne redessine que si le fil a changé (évite de recharger les vignettes à chaque rafraîchissement)
+  const sig = f.id + "|" + f.ms.map(m => m.id + ":" + JSON.stringify(m.PJ || "")).join(",") + "|" + D.P?.Debut + "|" + D.P?.Decalage_min;
+  if (bas.dataset.sig !== sig) { bas.dataset.sig = sig;
   bas.innerHTML = f.ms.map(m => {
     const de = celDe(m.De_cellule), estMoi = moi.equipe ? de === "ANIM" : de === moi.cellule;
     return `<div class="bulle${estMoi ? " moi" : ""}"><div class="lbl">${heure(m.Heure)} · <b style="color:#15181E">${esc(m.De_nom || NOM[de])}</b> → ${esc(m.A_nom || NOM[celDe(m.A_cellule)])}${moi.equipe && m.Inject ? ` · <span style="color:#8A4500">inject n°${esc(m.Inject)}</span>` : ""}${moi.equipe && m.Envoye_par && de === "ANIM" ? ` · envoyé par ${esc(m.Envoye_par)}` : ""}</div>
-      <div class="txt">${esc(m.Texte)}</div></div>`;
+      <div class="txt">${esc(m.Texte)}</div><div class="pj" data-pj-msg="${m.id}"></div></div>`;
   }).join("");
+  if (window.PiecesJointes) f.ms.forEach(m => { const z = bas.querySelector(`[data-pj-msg="${m.id}"]`); if (z) PiecesJointes.afficher(z, m, moi.cle); });
+  }
   if (avant !== String(f.id) || enBas) bas.scrollTop = bas.scrollHeight;
   bas.dataset.fil = f.id;
   // zone de réponse
@@ -375,25 +390,38 @@ function deNom() {
   const s = $("signature").value.trim(); return NOM[moi.cellule] + (s ? " · " + s : "");
 }
 function nouveauMessage(o) {
-  return {Heure: Date.now() / 1000, De_cellule: o.de_cel, De_nom: o.de_nom, A_cellule: o.a_cel, A_nom: o.a_nom, Objet: o.objet, Texte: o.texte,
+  const m = {Heure: Date.now() / 1000, De_cellule: o.de_cel, De_nom: o.de_nom, A_cellule: o.a_cel, A_nom: o.a_nom, Objet: o.objet, Texte: o.texte,
     Inject: o.inject || null, Fil: o.fil || null, Envoye_par: moi.nom, Traite: o.de_cel === "ANIM"};
+  if (o.pj) m.PJ_envoi = o.pj;
+  return m;
 }
+// pièces jointes : zones d'envoi créées une fois (le contenu survit aux rafraîchissements)
+let zoneRep = null, zoneNv = null;
+function zonesPJ() {
+  const actif = D.msgCols.has("PJ_envoi") && window.PiecesJointes;
+  $("pjRep").hidden = $("pjNv").hidden = !actif;
+  if (actif && !zoneRep) { zoneRep = PiecesJointes.creerZone($("pjRep")); zoneNv = PiecesJointes.creerZone($("pjNv")); }
+}
+const pjDe = zone => zone ? zone.valeur() : "";
+const pjOccupee = zone => !!(zone && zone.occupee());
 $("formRep").addEventListener("submit", async e => {
   e.preventDefault();
   const f = fils().find(x => x.id === filSel); if (!f) return;
-  const texte = $("repTexte").value.trim(); if (!texte) { $("repTexte").focus(); return; }
+  const texte = $("repTexte").value.trim(), pj = pjDe(zoneRep);
+  if (pjOccupee(zoneRep)) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
+  if (!texte && !pj) { $("repTexte").focus(); return; }
   const objet = /^re\s*:/i.test(f.objet) ? f.objet : "RE : " + f.objet;
   let m;
   if (moi.equipe) {
     const de = $("repDe").value.trim() || f.contact || "Animation";
-    m = nouveauMessage({de_cel: "ANIM", de_nom: de, a_cel: f.joueurs[0], a_nom: CEL[f.joueurs[0]], objet, texte, inject: f.inject, fil: f.id});
+    m = nouveauMessage({de_cel: "ANIM", de_nom: de, a_cel: f.joueurs[0], a_nom: CEL[f.joueurs[0]], objet, texte, inject: f.inject, fil: f.id, pj});
   } else {
     const p = autrePartie(f);
-    m = nouveauMessage({de_cel: moi.cellule, de_nom: deNom(), a_cel: p.cel, a_nom: p.libelle, objet, texte, inject: f.inject, fil: f.id});
+    m = nouveauMessage({de_cel: moi.cellule, de_nom: deNom(), a_cel: p.cel, a_nom: p.libelle, objet, texte, inject: f.inject, fil: f.id, pj});
   }
   const act = [["AddRecord", "Messages", null, m]];
   if (moi.equipe) { const ids = f.ms.filter(x => celDe(x.A_cellule) === "ANIM" && !x.Traite).map(x => x.id); if (ids.length) act.push(["BulkUpdateRecord", "Messages", ids, {Traite: ids.map(() => true)}]); }
-  if (await envoyer(act)) { $("repTexte").value = ""; $("formRep").dataset.fil = ""; }
+  if (await envoyer(act)) { $("repTexte").value = ""; $("formRep").dataset.fil = ""; zoneRep && zoneRep.vider(); }
 });
 $("btnTraite").onclick = async () => {
   const f = fils().find(x => x.id === filSel); if (!f) return;
@@ -425,9 +453,10 @@ $("nvA").addEventListener("change", () => { const a = $("nvA").querySelector('in
 $("vueNouveau").addEventListener("submit", async e => {
   e.preventDefault();
   const cibles = [...$("nvA").querySelectorAll("input:checked")].map(i => i.value);
-  const objet = $("nvObjet").value.trim(), texte = $("nvTexte").value.trim();
+  const objet = $("nvObjet").value.trim(), texte = $("nvTexte").value.trim(), pj = pjDe(zoneNv);
   if (!cibles.length) { erreur("Choisissez au moins un destinataire."); return; }
-  if (!texte) { erreur("Le message est vide."); $("nvTexte").focus(); return; }
+  if (pjOccupee(zoneNv)) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
+  if (!texte && !pj) { erreur("Le message est vide."); $("nvTexte").focus(); return; }
   const act = [];
   if (moi.equipe) {
     const de = $("nvDe").value.trim(); if (!de) { erreur("Indiquez au nom de qui vous écrivez (contact simulé)."); $("nvDe").focus(); return; }
@@ -449,18 +478,18 @@ $("vueNouveau").addEventListener("submit", async e => {
       }
       if (cibles.length > 1) n = null;
     }
-    for (const c of cibles) act.push(["AddRecord", "Messages", null, nouveauMessage({de_cel: "ANIM", de_nom: de, a_cel: c, a_nom: CEL[c], objet: objet || court(texte, 60), texte, inject: n})]);
+    for (const c of cibles) act.push(["AddRecord", "Messages", null, nouveauMessage({de_cel: "ANIM", de_nom: de, a_cel: c, a_nom: CEL[c], objet: objet || court(texte, 60) || "Pièce jointe", texte, inject: n, pj})]);
   } else {
     const c = cibles[0];
     const a_nom = c === "ANIM" ? $("nvAutre").value.trim() : CEL[c];
     if (!a_nom) { erreur("Indiquez à qui vous écrivez (préfecture, mairie, établissement…)."); $("nvAutre").focus(); return; }
-    act.push(["AddRecord", "Messages", null, nouveauMessage({de_cel: moi.cellule, de_nom: deNom(), a_cel: c, a_nom, objet: objet || court(texte, 60), texte})]);
+    act.push(["AddRecord", "Messages", null, nouveauMessage({de_cel: moi.cellule, de_nom: deNom(), a_cel: c, a_nom, objet: objet || court(texte, 60) || "Pièce jointe", texte, pj})]);
   }
   $("nvEnvoyer").disabled = true;
   const ok = await envoyer(act);
   $("nvEnvoyer").disabled = false;
   if (ok) {
-    injPrep = null;
+    injPrep = null; zoneNv && zoneNv.vider();
     const mien = D.msg.filter(m => (moi.equipe ? celDe(m.De_cellule) === "ANIM" : celDe(m.De_cellule) === moi.cellule)).sort((a, b) => b.id - a.id)[0];
     if (moi.equipe) onglet = "FIL";
     if (moi.equipe) filtre = "tout";
@@ -501,7 +530,7 @@ async function charger() {
     }
     const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
     if (!msg) { erreur("Table « Messages » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
-    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.P = par && par[0] || null;
+    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.msgCols = msg.cols; D.P = par && par[0] || null; zonesPJ();
     if (moi.equipe) { const inj = await lire("Injects"); D.inj = inj || []; D.injCols = inj ? inj.cols : new Set(); }
     // contacts proposés : contacts simulés déjà rencontrés (+ émetteurs du chrono pour l'animation)
     const noms = new Set();
