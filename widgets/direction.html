@@ -67,6 +67,7 @@
   <button role="tab" data-vue="tour" aria-selected="true">Tour de contrôle</button>
   <button role="tab" data-vue="ani" aria-selected="false">Par animateur</button>
   <button role="tab" data-vue="cel" aria-selected="false">Par cellule</button>
+  <button role="tab" data-vue="reg" aria-selected="false">Régulation</button>
   <label class="lbl" style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="chkPointage" checked> Pointage par les animateurs (sinon : joué à l'heure prévue)</label>
 </div>
 <div class="msg" id="msg"></div>
@@ -96,7 +97,7 @@ const CEL = { ACAD: ["Rectorat", "#2346A0"], "73": ["DSDEN 73", "#0F7B6C"], "74"
 const ROLES = { "ANI 1": "Direction et régulation", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 5": "Presse, réseaux, familles", "ANI 6": "Renfort terrain 73/74" };
 const LIB = { joue: "Joué", avenir: "À venir", alancer: "À lancer", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
 
-let D = { inj: [], ech: [], rem: [], pub: [], P: null, cols: {} }, vue = "tour", sel = null, arme = null, minuteAff = null;
+let D = { inj: [], reg: [], ech: [], rem: [], pub: [], P: null, cols: {} }, vue = "tour", sel = null, arme = null, minuteAff = null;
 try { vue = localStorage.getItem("dir-vue") || "tour"; } catch (e) {}
 
 const $ = id => document.getElementById(id);
@@ -140,6 +141,8 @@ function statut(r, H) {
   return H - e < TOLERANCE ? "alancer" : "retard";
 }
 const actif = s => s === "alancer" || s === "retard";
+const reserve = r => norm(r.Statut).startsWith("reserv");      // inject de régulation pas encore déclenché
+const regul = r => norm(r.Phase).startsWith("regul");
 
 // ---------- lecture des tables ----------
 async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
@@ -147,7 +150,8 @@ async function charger() {
   const [inj, ech, rem, par, pub] = await Promise.all([lire(T.inj), lire(T.ech), lire(T.rem), lire(T.par), lire(T.pub)]);
   if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
   erreur("");
-  D.inj = inj.sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
+  D.reg = inj.filter(reserve).sort((a, b) => Number(a.N || 0) - Number(b.N || 0));
+  D.inj = inj.filter(r => !reserve(r)).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
   D.ech = (ech || []).sort((a, b) => Number(a.H_plus || 0) - Number(b.H_plus || 0));
   D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0));
   D.pub = pub || []; D.P = par && par[0] || null;
@@ -191,7 +195,7 @@ function ligneInject(r, H, avecAni = true) {
 }
 function phases() {
   const out = []; let prec = null;
-  D.inj.forEach(r => { const p = String(r.Phase ?? ""); if (p && p !== prec) { out.push([p, Number(r.H_plus || 0)]); prec = p; } });
+  D.inj.filter(r => !regul(r)).forEach(r => { const p = String(r.Phase ?? ""); if (p && p !== prec) { out.push([p, Number(r.H_plus || 0)]); prec = p; } });
   return out;
 }
 function styleDot(s, coul) {
@@ -252,7 +256,8 @@ function vueTour(H) {
     <div class="card"><h3>Maintenant et dans les 10 min</h3>${prochains.map(r => ligneInject(r, H)).join("") || `<p class="vide">Rien à lancer.</p>`}</div>
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="card"><h3>Échéances</h3>${ech}</div>
-      <div class="card"><h3>Charge des cellules</h3><p class="lbl" style="font-weight:500">injects reçus ces 15 dernières minutes</p>${charges}</div>
+      <div class="card"><h3>Charge des cellules</h3><p class="lbl" style="font-weight:500">injects reçus ces 15 dernières minutes</p>${charges}
+        ${D.reg.length ? `<button data-vue="reg" style="margin-top:12px">Réguler · ${D.reg.length} injects en réserve</button>` : ""}</div>
     </div>
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="card"><h3>Remontées du terrain</h3>${rems}</div>
@@ -308,6 +313,29 @@ function vueCel(H) {
   }).join("")}</div>`;
 }
 
+// ---------- vue 4 : régulation ----------
+function vueReg(H) {
+  const joues = D.inj.filter(regul);
+  const carte = r => { const acc = norm(r.Phase).includes("accel");
+    return `<div style="border:1px solid #DADDE2;border-left:5px solid ${acc ? "#C8102E" : "#0F7B6C"};border-radius:8px;padding:10px 12px;margin-top:10px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="lbl num">n°${esc(r.N)}</span><span class="st" style="${acc ? "background:#FDECEE;color:#8E0C21" : "background:#E0F1EE;color:#0A5F54"}">${acc ? "Accélérer" : "Alléger"}</span><span class="lbl">${esc(r.Animateur)} · ${esc(r.Moyen)}</span></div>
+      <div style="font-size:14px;margin-top:4px"><b>${esc(r.Emetteur)}</b> → ${esc(r.Destinataire)}</div>
+      <div style="font-size:14px;margin-top:2px">${esc(r.Inject)}</div>
+      ${r.Observations ? `<div class="lbl" style="margin-top:6px">${esc(r.Observations)}</div>` : ""}
+      <button class="noir" data-jouer="${r.id}" style="margin-top:8px">Jouer maintenant</button></div>`; };
+  const etat = c => { const mes = D.inj.filter(r => cel(r) === c || cel(r) === "TOUS");
+    const ret = mes.filter(r => statut(r, H) === "retard").length, srep = mes.filter(r => statut(r, H) === "sansrep").length;
+    const ech = D.ech.filter(e => String(e.Cellule ?? "").toUpperCase() === c && !norm(e.Etat).startsWith("ten") && H != null && H >= Number(e.H_plus || 0)).length;
+    return `${charge(c, H)} reçus en 15 min · ${ret} en retard · ${srep} sans réponse · ${ech} échéance${ech > 1 ? "s" : ""} non tenue${ech > 1 ? "s" : ""}`; };
+  const cols = ["ACAD", "73", "74"].map(c => { const mes = D.reg.filter(r => cel(r) === c || cel(r) === "TOUS");
+    return `<div class="card" style="padding:0;overflow:hidden"><div style="padding:12px 16px;background:${CEL[c][1]};color:#fff"><div style="font-size:19px;font-weight:800">${CEL[c][0]}</div><div style="font-size:13px">${etat(c)}</div></div>
+      <div style="padding:0 16px 14px">${mes.map(carte).join("") || `<p class="vide">Plus rien en réserve.</p>`}</div></div>`; }).join("");
+  return `<p style="margin:0 0 12px;max-width:900px">Injects en réserve, joués seulement sur décision de la direction. <b>Accélérer</b> quand une cellule est trop à l'aise, <b>alléger</b> quand elle est noyée ou en retard. Deux ou trois au total suffisent. « Jouer maintenant » le place à l'heure actuelle dans la feuille de route de l'animateur et lui envoie une consigne.</p>
+    <div class="grille3">${cols}</div>
+    ${joues.length ? `<div class="card" style="margin-top:16px;max-width:900px"><h3>Déjà déclenchés</h3>${joues.map(r => ligneInject(r, H)).join("")}</div>` : ""}
+    ${!D.reg.length && !joues.length ? `<p class="vide">Aucun inject de régulation : ajouter dans Injects des lignes avec Statut « Réserve » (voir le kit).</p>` : ""}`;
+}
+
 // ---------- panneau de détail ----------
 function detail(H) {
   const p = $("detail"), r = D.inj.find(x => x.id === sel);
@@ -320,10 +348,12 @@ function detail(H) {
     <p style="margin:6px 0 0;font-size:16px">${esc(r.Inject)}</p>
     ${r.Attendus ? `<p class="lbl" style="margin-top:14px">Attendus</p><p style="margin:2px 0 0">${esc(r.Attendus)}</p>` : ""}
     ${r.Observations ? `<p class="lbl" style="margin-top:14px">Observations</p><p style="margin:2px 0 0">${esc(r.Observations)}</p>` : ""}
+    ${r.Repliques ? `<p class="lbl" style="margin-top:14px;color:#2346A0">Si la cellule demande</p><p style="margin:2px 0 0">${esc(r.Repliques)}</p>` : ""}
+    ${r.Relance ? `<p class="lbl" style="margin-top:14px;color:#A85A00">Si la cellule ne réagit pas</p><p style="margin:2px 0 0">${esc(r.Relance)}</p>` : ""}
     ${r.Heure_reelle ? `<p class="lbl" style="margin-top:14px">Joué à ${heureScen(r.Heure_reelle)} (heure scénario)</p>` : ""}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px">
       <button class="noir" data-act="Joué">Joué</button><button data-act="Pas de réponse">Pas de réponse</button>
-      <button data-rep="5">Reporter +5</button><button data-act="Annulé">Annuler</button><button data-act="">Rétablir</button></div>
+      <button data-rep="5">Reporter +5</button><button data-act="Annulé">Annuler</button><button data-act="">Rétablir</button>${regul(r) ? `<button data-act="Réserve">Remettre en réserve</button>` : ""}</div>
     ${D.cols.inj.has("Note_animateur") ? `<p class="lbl" style="margin-top:16px">Note</p><textarea id="note" rows="3" style="width:100%">${esc(r.Note_animateur || "")}</textarea><button data-note="1" style="margin-top:6px">Enregistrer la note</button>` : ""}`;
   p.classList.add("ouvert");
 }
@@ -332,7 +362,7 @@ function detail(H) {
 function rendre() {
   const H = minutesScenario();
   document.querySelectorAll(".onglets button[data-vue]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.vue === vue)));
-  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vueTour(H);
+  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vueTour(H);
   detail(H);
 }
 
@@ -345,6 +375,15 @@ document.addEventListener("click", async ev => {
   if (b.dataset.vue) { vue = b.dataset.vue; try { localStorage.setItem("dir-vue", vue); } catch (e) {} rendre(); return; }
   if (b.dataset.inj) { sel = Number(b.dataset.inj); rendre(); return; }
   if (b.dataset.fermer) { sel = null; rendre(); return; }
+  if (b.dataset.jouer) {
+    const r = D.reg.find(x => x.id === Number(b.dataset.jouer)); if (!r) return;
+    const H = minutesScenario(), ch = {Statut: "", H_plus: Math.max(0, Math.round(H ?? 0))};
+    if (D.cols.inj.has("Report_min")) ch.Report_min = 0;
+    const act = [["UpdateRecord", T.inj, r.id, ch]];
+    if (D.cols.rem && D.cols.remCols.has("Pour") && r.Animateur)
+      act.push(["AddRecord", T.rem, null, {Heure: Date.now() / 1000, Auteur: "Direction", Cellule: cel(r), Pour: String(r.Animateur).trim(), Texte: `Régulation : joue le n°${r.N} maintenant, ${r.Emetteur}.`}]);
+    return agir(act);
+  }
   if (b.dataset.d && P) return majParam({Decalage_min: Number(P.Decalage_min || 0) + Number(b.dataset.d)});
   if (b.id === "btnPause" && P) {
     const now = Date.now() / 1000, avecPd = D.cols.par.has("Pause_debut");
@@ -362,6 +401,7 @@ document.addEventListener("click", async ev => {
   if (r && b.dataset.act !== undefined) {
     const ch = {Statut: b.dataset.act};
     if (D.cols.inj.has("Heure_reelle")) ch.Heure_reelle = b.dataset.act === "Joué" ? Date.now() / 1000 : null;
+    if (b.dataset.act === "Réserve") sel = null;
     return agir([["UpdateRecord", T.inj, r.id, ch]]);
   }
   if (r && b.dataset.rep) {

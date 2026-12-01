@@ -24,7 +24,7 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 
 ### 1. Créer le document et importer les tables
 1. Créer un document Grist vide.
-2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications, Parametres, Injects, Echeances et Remontees ; 150 posts, 156 commentaires et 5 notes de la communauté ; les 82 injects du chrono maître). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables (les widgets les utilisent).
+2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications, Parametres, Injects, Echeances et Remontees ; 150 posts, 156 commentaires et 5 notes de la communauté ; les 82 injects du chrono maître et 13 injects de régulation en réserve). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables (les widgets les utilisent).
 3. Régler les types de colonnes :
 
 **Publications**
@@ -72,23 +72,24 @@ Tables utilisées (onglets du kit) :
 
 | Table | Colonnes | Remarque |
 |---|---|---|
-| `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (ACAD, 73, 74, TOUS), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate** | copie du « Chrono maître » |
+| `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (ACAD, 73, 74, TOUS), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé, Réserve ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate**, **Repliques**, **Relance** | copie du « Chrono maître », plus les injects de régulation (n°101 et suivants, Statut « Réserve ») |
 | `Echeances` | Heure, H_plus, Libelle, Cellule, Source, Etat (Choix : Tenue, Manquée ; vide = automatique), Commentaire | points de situation, audioconférence, points presse |
 | `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANI 2… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
 
 1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction.html`, accès **Accès complet au document**.
-2. Trois onglets :
+2. Quatre onglets :
    - **Tour de contrôle** : horloge scénario, frise des injects par cellule avec le trait « maintenant », ce qui part dans les 10 minutes, échéances, charge des cellules (injects reçus en 15 min), remontées, état du fil Nuée ;
    - **Par animateur** : une ligne par ANI sur une heure glissante, pour voir qui est en retard ;
-   - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte.
-3. Un clic sur un inject ouvre son détail : **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
+   - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte ;
+   - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail.
+3. Un clic sur un inject ouvre son détail : répliques et relance prévues, **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
 4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et « T0 = maintenant » s'appliquent aux deux. « T0 = maintenant » demande une confirmation (deuxième clic).
 5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.
 6. Le formulaire du bas sert aussi à **envoyer une consigne** à un animateur (liste « Consigne pour »).
 
 ### 3 ter. Page « Feuille de route » (animateurs)
 1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son code en haut (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANI%202` à l'URL (une page par animateur).
-2. En grand : le prochain inject à jouer, avec l'heure, le délai (« dans 6 min », « retard de 3 min »), qui l'on joue, qui l'on contacte, le texte à dire, les attendus. Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et un champ **Réaction de la cellule** que la direction voit dans le détail de l'inject.
+2. En grand : le prochain inject à jouer, avec l'heure, le délai (« dans 6 min », « retard de 3 min »), qui l'on joue, qui l'on contacte, le texte à dire, les attendus, puis en bleu **Si la cellule demande** (les réponses aux questions prévisibles, cohérentes avec la fiche de vérité du chrono) et en orange **Si la cellule ne réagit pas** (la relance). Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et un champ **Réaction de la cellule** que la direction voit dans le détail de l'inject.
 3. Au-dessus : les consignes de la direction (bouton **Lu**). À droite : ce que la cellule visée a déjà reçu des autres animateurs, avec leurs notes, pour rester cohérent. En bas à droite : **Signaler à la direction** (arrive dans les remontées du tour de contrôle).
 4. Un clic sur une ligne de « Mes injects » l'affiche en grand ; « Revenir au prochain » ramène à l'inject suivant.
 
@@ -111,7 +112,7 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 - Donner aux cellules le lien direct de la page Fil (`…/p/N`), en mode intégré (`?embed=true`) ou avec ton paramètre de page unique habituel.
 
 ## Le jour J
-1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides ; `Echeances.Etat` vide.
+1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides, sauf les injects de régulation qui restent en « Réserve » (et gardent leur `H_plus`) ; `Echeances.Etat` vide.
 2. **À T0 (14h00 scénario)** : cliquer **▶ T0 = maintenant** dans la régie. L'horloge affiche l'heure scénario.
 3. **Pendant le jeu**, la régie publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. L'animateur peut :
    - **⏸ Pause** : plus rien ne part, le fil reste figé ;

@@ -117,7 +117,7 @@ async function charger() {
   const [inj, rem, par] = await Promise.all([lire(T.inj), lire(T.rem), lire(T.par)]);
   if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
   erreur("");
-  D.inj = inj.sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0)); D.cols = inj.cols;
+  D.inj = inj.filter(r => !norm(r.Statut).startsWith("reserv")).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0)); D.cols = inj.cols;
   D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
   D.P = par && par[0] || null;
   remplirChoix(); rendre();
@@ -188,6 +188,8 @@ function rendre() {
           ${r.Attendus ? `<div style="flex:1 1 260px"><p class="lbl">Attendus</p><p style="margin:2px 0 0;font-size:15px">${esc(r.Attendus)}</p></div>` : ""}
           ${r.Observations ? `<div style="flex:1 1 200px"><p class="lbl">Observations</p><p style="margin:2px 0 0;font-size:15px">${esc(r.Observations)}</p></div>` : ""}
         </div>
+        ${r.Repliques ? `<div style="margin-top:16px;background:#EAF1FB;border-left:4px solid #2346A0;padding:10px 14px;border-radius:6px"><p class="lbl" style="color:#2346A0">Si la cellule demande</p><p style="margin:2px 0 0;font-size:16px">${esc(r.Repliques)}</p></div>` : ""}
+        ${r.Relance ? `<div style="margin-top:10px;background:#FDF1E6;border-left:4px solid #E07B00;padding:10px 14px;border-radius:6px"><p class="lbl" style="color:#A85A00">Si la cellule ne réagit pas</p><p style="margin:2px 0 0;font-size:16px">${esc(r.Relance)}</p></div>` : ""}
         ${r.Heure_reelle ? `<p class="lbl" style="margin-top:12px">Joué à ${heureScen(r.Heure_reelle)}</p>` : ""}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:20px">
           <button class="noir" data-act="Joué">Joué maintenant</button><button data-act="Pas de réponse">Pas de réponse</button>
