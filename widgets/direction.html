@@ -475,6 +475,8 @@ async function remiseAZero() {
 }
 function majParam(champs) { const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; } return agir([["UpdateRecord", T.par, P.id, champs]]); }
 document.addEventListener("click", async ev => {
+  const li = !ev.target.closest("button") && ev.target.closest("[data-inj]");     // ligne d'inject : ouvre le détail
+  if (li) { sel = Number(li.dataset.inj); rendre(); return; }
   const b = ev.target.closest("button"); if (!b) return;
   const P = PAR();
   if (b.dataset.vue) { vue = b.dataset.vue; try { localStorage.setItem("dir-vue", vue); } catch (e) {} rendre(); return; }

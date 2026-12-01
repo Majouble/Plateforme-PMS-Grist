@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAESTRO · Direction d'animation v2 (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#fff; }
+  button { font:600 14px "Public Sans",system-ui,sans-serif; min-height:38px; padding:0 12px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
+  button:hover { background:#F3F4F6; } button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
+  button.noir { background:#15181E; color:#fff; border-color:#15181E; } button.rouge { background:#C8102E; color:#fff; border-color:#C8102E; }
+  button.arme { background:#E07B00; color:#fff; border-color:#E07B00; }
+  input, select, textarea { font:15px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lbl { font-size:13px; color:#555B66; font-weight:600; margin:0; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  .barre { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #DADDE2; padding:10px 18px; display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
+  .barre .groupe { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .etat { font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; background:#E0F1EE; color:#0A5F54; }
+  .etat.pause { background:#FFE2BD; color:#8A4500; } .etat.off { background:#C8102E; color:#fff; }
+  .onglets { display:flex; gap:4px; padding:10px 18px 0; border-bottom:1px solid #DADDE2; flex-wrap:wrap; }
+  .onglets button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; font-size:15px; }
+  .onglets button[aria-selected="true"] { border-bottom-color:#15181E; }
+  main { padding:18px; }
+  .card { border:1px solid #DADDE2; border-radius:10px; padding:14px 16px; background:#fff; }
+  .card h3 { margin:0 0 4px; font-size:17px; font-weight:800; }
+  .ligne { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid #ECEEF1; }
+  .ligne.clic { cursor:pointer; } .ligne.clic:hover { background:#F7F8FA; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+  .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-TOUS { background:#ECEEF1; color:#434955; }
+  .st { font-size:12px; font-weight:700; padding:1px 7px; border-radius:4px; white-space:nowrap; flex:none; }
+  .st-joue { background:#ECEEF1; color:#434955; } .st-avenir { color:#2346A0; border:1px solid #9FB0DC; }
+  .st-alancer { background:#FFF0DC; color:#8A4500; } .st-retard { background:#C8102E; color:#fff; }
+  .st-sansrep { background:#F1E8F8; color:#6A3699; } .st-annule { background:#ECEEF1; color:#555B66; text-decoration:line-through; }
+  .compteurs2 { display:flex; gap:22px; align-items:baseline; flex-wrap:wrap; margin-bottom:12px; } .compteurs2 b { font-size:22px; } .compteurs2 button { min-height:32px; }
+  .frise .phase { position:absolute; top:0; height:24px; border-left:1px solid #DADDE2; overflow:hidden; } .frise .phase span { position:absolute; top:3px; left:6px; white-space:nowrap; }
+  .echs { position:relative; flex:1 1 auto; height:82px; border-bottom:1px dashed #E1E4E8; }
+  .ech { position:absolute; top:6px; transform:translateX(-8px); display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
+  .ech.droite { align-items:flex-end; transform:translateX(calc(-100% + 8px)); }
+  .ech .los { width:14px; height:14px; min-height:0; padding:0; margin:0 1px; border-radius:2px; transform:rotate(45deg); border:2px solid #15181E; background:#fff; }
+  .ech .et { font-size:12px; white-space:nowrap; color:#3A3F48; background:#fff; padding:0 3px; }
+  .ech.tenue .los { background:#C5CAD3; border-color:#C5CAD3; } .ech.tenue .et { color:#8A919C; }
+  .ech.manquee .los { background:#C8102E; border-color:#C8102E; } .ech.manquee .et { color:#C8102E; font-weight:700; }
+  .ech.attendue .los { border-color:#C8102E; } .ech.attendue .et { color:#C8102E; }
+  .tbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
+  .seg { display:inline-flex; } .seg button { min-height:32px; border-radius:0; margin-left:-1px; } .seg button:first-child { border-radius:8px 0 0 8px; margin-left:0; } .seg button:last-child { border-radius:0 8px 8px 0; }
+  .seg button[aria-pressed=true] { background:#15181E; color:#fff; border-color:#15181E; }
+  table.injects { width:100%; border-collapse:collapse; } table.injects th { text-align:left; font-size:12px; color:#5F6672; font-weight:600; padding:6px 8px; border-bottom:1px solid #E1E4E8; }
+  table.injects td { padding:8px; border-bottom:1px solid #EEF0F3; vertical-align:top; } table.injects tr[data-inj] { cursor:pointer; } table.injects tr[data-inj]:hover td { background:#F7F8FA; }
+  table.injects td:last-child { white-space:nowrap; }
+  /* Charte claire (comme la feuille de route) : rouge = agir maintenant, noir = à lancer, gris = le reste. */
+  table.injects .st { background:none; border:0; padding:0; font-size:12px; font-weight:700; }
+  table.injects .st-avenir, table.injects .st-joue, table.injects .st-annule { color:#8A919C; font-weight:600; }
+  table.injects .st-alancer { background:#15181E; color:#fff; padding:1px 8px; border-radius:9px; }
+  table.injects .st-retard { background:#C8102E; color:#fff; padding:1px 8px; border-radius:9px; } table.injects .st-sansrep { color:#C8102E; }
+  table.injects .txt { color:#3A3F48; font-size:13px; margin-top:2px; } table.injects button { min-height:32px; }
+  table.injects tr.t-joue td, table.injects tr.t-annule td { color:#8A919C; } table.injects tr.t-joue b, table.injects tr.t-joue .txt { color:#8A919C; }
+  table.injects tr.t-retard td:first-child { box-shadow:inset 3px 0 0 #C8102E; } table.injects tr.t-alancer td:first-child { box-shadow:inset 3px 0 0 #15181E; }
+  table.injects tr.sel td { background:#EEF0F3; }
+  .grille3 { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .grille3 > * { flex:1 1 320px; }
+  .piste { position:relative; height:40px; border-bottom:1px dashed #DADDE2; }
+  .point { position:absolute; top:50%; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; padding:0; min-height:0; border:2px solid; }
+  .point.grand { width:28px; height:28px; margin:-14px 0 0 -14px; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .point.sel { outline:3px solid #15181E; outline-offset:2px; }
+  .maintenant { position:absolute; top:0; bottom:0; width:2px; background:#C8102E; z-index:2; pointer-events:none; }
+  .compteurs { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .compteurs .card { padding:8px 12px; }
+  .compteurs b { font-size:22px; font-weight:800; }
+  .barreH { height:10px; background:#ECEEF1; border-radius:5px; flex:1 1 auto; } .barreH div { height:10px; border-radius:5px; }
+  #detail { position:fixed; top:0; right:0; bottom:0; width:min(420px, 100%); background:#fff; border-left:1px solid #DADDE2; box-shadow:-8px 0 24px rgba(0,0,0,.08); padding:18px; overflow:auto; z-index:20; display:none; }
+  #detail.ouvert { display:block; }
+  .msg { margin:10px 18px; padding:10px 12px; border-radius:8px; background:#FDECEE; color:#8E0C21; display:none; }
+  .vide { color:#555B66; font-size:14px; padding:8px 0; }
+  @media (max-width:700px) { .g15 { display:none; } .horloge-grande { font-size:56px !important; } main { padding:12px; } }
+</style>
+</head>
+<body>
+<div class="barre">
+  <div style="display:flex;gap:10px;align-items:center"><span class="exo">EXERCICE</span><b style="font-size:17px;letter-spacing:.04em" title="Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle">MAESTRO</b><span style="font-size:17px">Direction d'animation</span></div>
+  <div class="groupe"><span class="num" id="hScen" style="font-size:26px;font-weight:800">--:--</span><span class="num" id="hPlus" style="font-weight:800;color:#C8102E"></span><span class="etat" id="etat">…</span></div>
+  <span class="lbl num" id="infoReel"></span>
+  <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button><button id="btnAuto" title="Publication automatique des posts Nuée à leur heure">Nuée : auto</button></div>
+  <div class="groupe"><span class="lbl" title="+5 : l’horloge scénario avance de 5 min, les injects et posts suivants arrivent 5 min plus tôt. −5 : elle recule, tout arrive 5 min plus tard.">Horloge scénario</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
+  <button id="btnT0" title="Remet le filage à zéro (posts, injects, échéances) et fixe le début de l'exercice (14h00 scénario) à maintenant. La messagerie et les remontées ne sont pas touchées.">Remise à zéro</button>
+</div>
+<div class="onglets" role="tablist">
+  <button role="tab" data-vue="tour" aria-selected="true">Tour de contrôle</button>
+  <button role="tab" data-vue="ani" aria-selected="false">Par animateur</button>
+  <button role="tab" data-vue="cel" aria-selected="false">Par cellule</button>
+  <button role="tab" data-vue="reg" aria-selected="false">Régulation</button>
+  <button role="tab" data-vue="presse" aria-selected="false">Presse Nuée</button>
+  <label class="lbl" style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="chkPointage" checked> Pointage par les animateurs (sinon : joué à l'heure prévue)</label>
+</div>
+<div class="msg" id="msg"></div>
+<main id="vue"></main>
+<section style="padding:0 18px 24px">
+  <div class="card" style="max-width:900px">
+    <h3>Noter une remontée ou envoyer une consigne</h3>
+    <form id="formRem" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <select id="remAuteur" aria-label="Auteur"><option>Direction</option><option>ANIM 73</option><option>ANIM 74</option><option>ANIM ACAD</option><option>ANIM RENFORT</option><option>OBS A</option><option>OBS B</option><option>OBS C</option></select>
+      <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
+      <select id="remPour" aria-label="Consigne pour" title="Pour envoyer une consigne à un animateur (colonne Pour de Remontees)"><option value="">Simple remontée</option><option value="Tous">Consigne : tous les animateurs</option><option>ANIM 73</option><option>ANIM 74</option><option>ANIM ACAD</option><option>ANIM RENFORT</option></select>
+      <input id="remTexte" aria-label="Remontée" placeholder="Ce qui se passe dans la cellule…" style="flex:1 1 280px">
+      <button class="noir" type="submit">Ajouter</button>
+    </form>
+  </div>
+</section>
+<aside id="detail" aria-label="Détail de l'inject"></aside>
+
+<script>
+// Widget « Direction d'animation » pour Grist, version 2 (vue d'ensemble : échéances en losanges dans la frise,
+// tableau des injects pleine largeur sans pointage, l'état restant celui des animateurs). Accès requis : accès complet au document.
+// Lit les tables Injects (chrono maître), Echeances, Remontees, Parametres (horloge partagée avec la régie presse)
+// et Publications (état du fil). Aucune donnée n'est stockée ailleurs que dans le document Grist.
+{
+const T0_SCENARIO = 14 * 60, DUREE = 120, TOLERANCE = 2, PERIODE_MS = 5000;
+const T = { inj: "Injects", ech: "Echeances", rem: "Remontees", par: "Parametres", pub: "Publications" };
+const CEL = { ACAD: ["Rectorat", "#2346A0"], "73": ["DSDEN 73", "#0F7B6C"], "74": ["DSDEN 74", "#8A4FBF"], TOUS: ["Toutes", "#5B6270"] };
+// Noms des animateurs (colonne Injects.Animateur). Les anciens codes ANI n restent reconnus tant que le kit n'est pas réimporté.
+const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73": "Terrain Savoie", "ANIM 74": "Terrain Haute-Savoie",
+  "ANIM ACAD": "Environnement académique", "ANIM RENFORT": "Renfort terrain 73/74",
+  "ANI 1": "Direction d'animation, national et presse", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 6": "Renfort terrain 73/74" };
+const LIB = { joue: "Joué", avenir: "À venir", alancer: "À lancer", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
+
+let D = { inj: [], reg: [], ech: [], rem: [], pub: [], P: null, cols: {} }, vue = "tour", sel = null, arme = null, minuteAff = null;
+let filtreInj = "traiter", filtreCel = "";   // tableau des injects de la vue d'ensemble
+try { filtreInj = localStorage.getItem("dir-finj") || "traiter"; filtreCel = localStorage.getItem("dir-fcel") || ""; } catch (e) {}
+try { vue = localStorage.getItem("dir-vue") || "tour"; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+const hhmm = m => { m = Math.floor(m); const h = Math.floor(m / 60), mm = ((m % 60) + 60) % 60; return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); };
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const court = (s, n = 110) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+const cel = r => { const c = String(r.Cellule ?? "").trim().toUpperCase(); return CEL[c] ? c : "TOUS"; };
+const pill = c => `<span class="pill c-${c}">${CEL[c][0]}</span>`;
+const pointage = () => $("chkPointage").checked;
+
+// ---------- horloge partagée ----------
+function minutesScenario() {          // minutes écoulées depuis 14h00 scénario (pause = horloge figée)
+  const P = D.P; if (!P) return null;
+  const debut = toSec(P.Debut); if (debut == null) return null;
+  const pd = toSec(P.Pause_debut);
+  const ref = P.Pause && pd ? pd : Date.now() / 1000;
+  return (ref - debut) / 60 - Number(P.Decalage_min || 0);
+}
+
+function heureScen(v) {              // heure réelle (Grist) → heure scénario affichée
+  const t = toSec(v), debut = toSec(D.P?.Debut);
+  if (t == null) return "";
+  if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  return hhmm(T0_SCENARIO + (t - debut) / 60 - Number(D.P.Decalage_min || 0));
+}
+
+// ---------- statut d'un inject ----------
+function echeance(r) { return Number(r.H_plus || 0) + Number(r.Report_min || 0); }
+function statut(r, H) {
+  const n = norm(r.Statut);
+  if (n.startsWith("jou")) return "joue";
+  if (n.startsWith("pas")) return "sansrep";
+  if (n.startsWith("annul")) return "annule";
+  if (H == null) return "avenir";
+  const e = echeance(r);
+  if (H < e) return "avenir";
+  if (!pointage()) return "joue";
+  return H - e < TOLERANCE ? "alancer" : "retard";
+}
+const actif = s => s === "alancer" || s === "retard";
+const reserve = r => norm(r.Statut).startsWith("reserv");      // inject de régulation pas encore déclenché
+const regul = r => norm(r.Phase).startsWith("regul");
+
+
+// ---------- moteur de publication Nuée (remplace l'écran de régie) ----------
+// Publie les posts « Prêt » dont l'heure est atteinte : Debut + (H_plus + Decalage_min) minutes.
+// Rien ne part si Parametres.Auto est décoché ou si la pause est active. Plusieurs pages peuvent tourner
+// en même temps : elles écrivent la même chose, sans doublon.
+let moteurOccupe = false, dernierEngagement = Date.now();
+async function moteurNuee(pubs, P, engagement) {
+  if (moteurOccupe || !pubs || !P || toSec(P.Debut) == null || P.Pause) return false;
+  moteurOccupe = true;
+  try {
+    const now = Date.now(), ech = p => p.H_plus == null || p.H_plus === "" ? null : (toSec(P.Debut) + (Number(p.H_plus) + Number(P.Decalage_min || 0)) * 60) * 1000;
+    const pret = p => { const n = norm(p.Statut); return n.startsWith("pr"); };
+    let ecrit = false;
+    if (P.Auto) {
+      const dus = pubs.filter(p => pret(p) && ech(p) != null && ech(p) <= now);
+      if (dus.length) {
+        await grist.docApi.applyUserActions([["BulkUpdateRecord", "Publications", dus.map(p => p.id),
+          {Statut: dus.map(() => "Publié"), Publie_le: dus.map(p => Math.min(ech(p), now) / 1000)}]]);
+        ecrit = true;
+      }
+    }
+    if (engagement && P.Engagement_auto && now - dernierEngagement >= 60000) {
+      dernierEngagement = now;
+      const rec = pubs.filter(p => norm(p.Statut).startsWith("publi") && toSec(p.Publie_le) && now - toSec(p.Publie_le) * 1000 < 30 * 60000);
+      if (rec.length) {
+        const f = (v, a, b) => Math.round((Number(v) || 0) * (1 + a + Math.random() * (b - a)) + Math.random() * 5);
+        await grist.docApi.applyUserActions([["BulkUpdateRecord", "Publications", rec.map(p => p.id),
+          {Likes: rec.map(p => f(p.Likes, .04, .15)), Partages: rec.map(p => f(p.Partages, .03, .12)), Reponses: rec.map(p => f(p.Reponses, .02, .10))}]]);
+        ecrit = true;
+      }
+    }
+    return ecrit;
+  } catch (e) { return false; } finally { moteurOccupe = false; }
+}
+
+// ---------- lecture des tables ----------
+async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
+async function charger() {
+  const [inj, ech, rem, par, pub] = await Promise.all([lire(T.inj), lire(T.ech), lire(T.rem), lire(T.par), lire(T.pub)]);
+  if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
+  erreur("");
+  D.reg = inj.filter(reserve).sort((a, b) => Number(a.N || 0) - Number(b.N || 0));
+  D.inj = inj.filter(r => !reserve(r)).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
+  D.ech = (ech || []).sort((a, b) => Number(a.H_plus || 0) - Number(b.H_plus || 0));
+  D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0));
+  D.pub = pub || []; D.P = par && par[0] || null;
+  D.cols = { inj: new Set(Object.keys(inj[0] || {})), par: new Set(Object.keys(D.P || {})), rem: rem !== null, remCols: rem ? rem.cols : new Set(), ech: ech !== null };
+  if (await moteurNuee(pub, D.P, true)) { D.pub = (await lire(T.pub)) || D.pub; }
+  rendre();
+}
+function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+async function agir(actions) {
+  try { await grist.docApi.applyUserActions(actions); erreur(""); }
+  catch (e) { erreur("Erreur d'écriture : " + e.message); }
+  await charger();
+}
+
+// ---------- barre du haut ----------
+function barre() {
+  const H = minutesScenario(), P = D.P;
+  $("hScen").textContent = H == null ? "--:--" : hhmm(T0_SCENARIO + H);
+  $("hPlus").textContent = H == null ? "" : (H < 0 ? "H" + Math.ceil(H) : "H+" + Math.floor(H));
+  const e = $("etat");
+  if (!P || toSec(P.Debut) == null) { e.className = "etat off"; e.textContent = "PAS DE T0"; }
+  else if (P.Pause) { e.className = "etat pause"; e.textContent = "PAUSE"; }
+  else { e.className = "etat"; e.textContent = "EN COURS"; }
+  const dec = Number(P?.Decalage_min || 0);
+  { const av = -Math.round(dec * 10) / 10; $("decalage").textContent = (av > 0 ? "+" : "") + av + " min"; }   // + : horloge scénario en avance
+  $("infoReel").textContent = "Heure réelle " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  $("btnPause").textContent = P?.Pause ? "Reprendre" : "Pause générale";
+  $("btnPause").className = P?.Pause ? "noir" : "rouge";
+  $("btnAuto").textContent = !P?.Auto ? "Nuée : manuel" : "Nuée : auto";
+  $("btnAuto").className = !P?.Auto ? "arme" : "";
+  if (H != null && Math.floor(H) !== minuteAff) { minuteAff = Math.floor(H); rendre(); }
+}
+
+// ---------- éléments communs ----------
+function ligneInject(r, H, avecAni = true) {
+  const s = statut(r, H), c = cel(r);
+  return `<div class="ligne clic" data-inj="${r.id}">
+    <span class="num" style="font-weight:800;width:46px;flex:none">${hhmm(T0_SCENARIO + echeance(r))}</span>
+    <div style="flex:1 1 auto">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:2px"><span class="lbl num">n°${esc(r.N)}</span>${pill(c)}${avecAni ? `<span class="lbl">${esc(r.Animateur)}</span>` : ""}<span class="st st-${s}">${LIB[s]}</span>${Number(r.Report_min) ? `<span class="lbl">reporté +${Number(r.Report_min)}</span>` : ""}</div>
+      <div style="font-size:14px"><b>${esc(r.Emetteur)}</b> → ${esc(r.Destinataire)} · ${esc(r.Moyen)}</div>
+      <div style="font-size:14px;color:#3A3F48">${esc(court(r.Inject))}</div>
+    </div></div>`;
+}
+function phases() {
+  const out = []; let prec = null;
+  D.inj.filter(r => !regul(r)).forEach(r => { const p = String(r.Phase ?? ""); if (p && p !== prec) { out.push([p, Number(r.H_plus || 0)]); prec = p; } });
+  return out;
+}
+function styleDot(s, coul) {
+  return { joue: "background:#A3A9B3;border-color:#A3A9B3", avenir: `background:#fff;border-color:${coul}`, alancer: "background:#15181E;border-color:#15181E;box-shadow:0 0 0 4px #D5D8DD",
+    retard: "background:#C8102E;border-color:#C8102E;box-shadow:0 0 0 4px #F6C9D0", sansrep: "background:#fff;border-color:#C8102E;border-width:3px", annule: "background:#fff;border-color:#C5CAD3;border-style:dashed" }[s];
+}
+function charge(c, H) { return H == null ? 0 : D.inj.filter(r => (cel(r) === c || cel(r) === "TOUS") && echeance(r) <= H && echeance(r) > H - 15 && statut(r, H) !== "annule").length; }
+
+// ---------- vue 1 : tour de contrôle ----------
+function vueTour(H) {
+  const tot = D.inj.length, joues = D.inj.filter(r => statut(r, H) === "joue").length, retard = D.inj.filter(r => statut(r, H) === "retard").length;
+  const publies = D.pub.filter(p => norm(p.Statut).startsWith("publi") && !String(p.Reponse_a ?? "").trim()).length;
+  const etatEch = e => { const et = norm(e.Etat); return et.startsWith("ten") ? "tenue" : et.startsWith("man") ? "manquee" : H != null && H >= Number(e.H_plus || 0) ? "attendue" : "avenir"; };
+  const manquees = D.ech.filter(e => etatEch(e) === "manquee").length;
+  // durée de la frise : 2 h, ou plus si un inject ou une échéance tombe après (arrondi au quart d'heure)
+  const fin = Math.ceil(Math.max(DUREE, ...D.inj.map(echeance), ...D.ech.map(e => Number(e.H_plus || 0))) / 15) * 15;
+  const ph = phases(), bornes = ph.map(p => p[1]).concat([fin]);
+  const x = h => Math.max(0, Math.min(100, h / fin * 100));
+  const bandes = ph.map((p, k) => `<div class="phase" style="left:${x(bornes[k])}%;width:${x(bornes[k + 1]) - x(bornes[k])}%;background:${k % 2 ? "#fff" : "#F7F8FA"}"><span class="lbl">${esc(p[0])}</span></div>`).join("");
+  const graduations = Array.from({length: fin / 15 + 1}, (_, k) => k * 15).map(m => `<span class="lbl num" style="position:absolute;left:${x(m)}%;transform:translateX(-50%)">${hhmm(T0_SCENARIO + m)}</span>`).join("");
+  // échéances : un losange par heure (plusieurs échéances à la même heure : un seul losange, libellés réunis)
+  const parHeure = new Map(); D.ech.forEach(e => { const h = Number(e.H_plus || 0); if (!parHeure.has(h)) parHeure.set(h, []); parHeure.get(h).push(e); });
+  const losanges = [...parHeure.entries()].sort((a, b) => a[0] - b[0]).map(([h, l], k) => {
+    const etats = l.map(etatEch), s = etats.includes("manquee") ? "manquee" : etats.includes("attendue") ? "attendue" : etats.every(v => v === "tenue") ? "tenue" : "avenir";
+    const droite = x(h) > 80, titre = l.map(e => `${e.Heure || hhmm(T0_SCENARIO + h)} ${e.Libelle}${e.Etat ? " (" + e.Etat + ")" : ""}`).join("\n");
+    return `<div class="ech ${s}${droite ? " droite" : ""}" style="left:${x(h)}%"><button class="los" data-ech="${l[0].id}" title="${esc(titre)}\nClic : tenue, puis manquée, puis à venir" aria-label="Échéance ${hhmm(T0_SCENARIO + h)}"></button>
+      <span class="et" style="margin-top:${(k % 3) * 16}px">${hhmm(T0_SCENARIO + h)} ${esc(court(l[0].Libelle, 30))}${l.length > 1 ? ` (+${l.length - 1})` : ""}</span></div>`; }).join("");
+  const pistes = ["ACAD", "73", "74"].map(c => `<div style="display:flex;align-items:center"><span class="pill c-${c}" style="width:84px;text-align:center;flex:none">${CEL[c][0]}</span>
+    <div class="piste" style="flex:1 1 auto">${D.inj.filter(r => cel(r) === c || cel(r) === "TOUS").map(r => { const s = statut(r, H);
+      return `<button class="point${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="n°${esc(r.N)} · ${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" aria-label="Inject ${esc(r.N)}" style="left:${x(echeance(r))}%;${styleDot(s, CEL[c][1])}"></button>`; }).join("")}</div></div>`).join("");
+  const now = H == null ? "" : `<div class="maintenant" style="left:calc(84px + (100% - 84px) * ${x(H) / 100})"></div>`;
+  // tableau des injects : l'état vient des animateurs (pas de case à cocher ici) ; un clic ouvre le détail
+  const visible = r => (!filtreCel || cel(r) === filtreCel || cel(r) === "TOUS");
+  const s30 = r => { const s = statut(r, H); return actif(s) || s === "sansrep" || (s === "avenir" && H != null && echeance(r) <= H + 30); };
+  let lignes = D.inj.filter(visible);
+  if (filtreInj === "joues") lignes = lignes.filter(r => statut(r, H) === "joue").sort((a, b) => echeance(b) - echeance(a));
+  else if (filtreInj !== "tous") lignes = lignes.filter(s30);
+  const seg = (nom, val, opts) => `<span class="seg">${opts.map(([v, l]) => `<button data-${nom}="${v}" aria-pressed="${val === v}">${l}</button>`).join("")}</span>`;
+  const rangee = r => { const s = statut(r, H), c = cel(r), fini = s === "joue" || s === "annule";
+    return `<tr class="t-${s}${sel === r.id ? " sel" : ""}" data-inj="${r.id}"><td class="num" style="font-weight:800">${hhmm(T0_SCENARIO + echeance(r))}</td><td class="lbl num">n°${esc(r.N)}</td><td>${pill(c)}</td><td class="lbl">${esc(r.Animateur)}</td>
+      <td><b>${norm(r.Moyen).startsWith("mail") ? "✉" : "📞"} ${esc(r.Emetteur)}</b> → ${esc(r.Destinataire)}<div class="txt">${esc(court(r.Inject, 150))}</div></td>
+      <td><span class="st st-${s}">${LIB[s]}</span>${Number(r.Report_min) ? `<div class="lbl">reporté +${esc(r.Report_min)}</div>` : ""}</td>
+      <td style="text-align:right">${fini ? "" : `<button data-rep="5" data-id="${r.id}">Reporter +5</button>`}</td></tr>`; };
+  const charges = ["ACAD", "73", "74"].map(c => `<div class="ligne" style="align-items:center">${pill(c)}<span class="num" style="font-weight:700">${charge(c, H)} injects</span></div>`).join("");
+  const rems = D.rem.slice(0, 5).map(m => `<div class="ligne"><span class="num" style="font-weight:800;width:46px;flex:none">${heureScen(m.Heure)}</span><div style="font-size:14px"><span class="lbl">${esc(m.Auteur)}${m.Pour ? ` → ${esc(m.Pour)}` : ""}</span> ${esc(m.Texte)}</div></div>`).join("")
+    || `<p class="vide">${D.cols.rem ? "Aucune remontée pour l'instant." : "Table « Remontees » absente."}</p>`;
+  const presse = D.pub.length ? postsAVenir().filter(p => stPub(p) === "pret").slice(0, 3).map(p => lignePost(p, H)).join("") + `<button data-vue="presse" style="margin-top:10px">Tous les posts</button>` : `<p class="vide">Table « Publications » absente.</p>`;
+  return `<div class="compteurs2"><span><b class="num">${joues}</b><span class="lbl num">/${tot} joués</span></span><span><b class="num"${retard ? ' style="color:#C8102E"' : ""}>${retard}</b> <span class="lbl">en retard</span></span>
+      <span><b class="num"${manquees ? ' style="color:#C8102E"' : ""}>${manquees}</b> <span class="lbl">échéance${manquees > 1 ? "s" : ""} manquée${manquees > 1 ? "s" : ""}</span></span><span><b class="num">${publies}</b> <span class="lbl">posts Nuée</span></span>
+      ${D.reg.length ? `<button data-vue="reg">Réguler · ${D.reg.length} en réserve</button>` : ""}</div>
+    <div class="card frise">
+      <div style="display:flex"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:24px">${bandes}</div></div>
+      <div style="position:relative">${now}
+        <div style="display:flex"><span class="lbl" style="width:84px;flex:none;padding-top:22px;font-weight:700">Échéances</span><div class="echs">${losanges || `<span class="lbl" style="position:absolute;top:22px">Aucune échéance (table « Echeances »).</span>`}</div></div>
+        ${pistes}</div>
+      <div style="display:flex;margin-top:6px"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:20px">${graduations}</div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><div class="tbar"><h3 style="margin:0">Injects</h3>${seg("finj", filtreInj, [["traiter", "À traiter et 30 min"], ["tous", "Tous"], ["joues", "Joués"]])}
+      <span class="lbl">Cellule</span>${seg("fcel", filtreCel, [["", "Toutes"], ["ACAD", "Rectorat"], ["73", "73"], ["74", "74"]])}<span style="flex:1"></span><span class="lbl">L'état est pointé par les animateurs · clic sur une ligne : détail</span></div>
+      <table class="injects"><tr><th>Heure</th><th>N°</th><th>Cellule</th><th>Animateur</th><th>Émetteur → destinataire · inject</th><th>État</th><th></th></tr>${lignes.map(rangee).join("") || `<tr><td colspan="7" class="vide">Rien à afficher.</td></tr>`}</table></div>
+    <div class="grille3" style="margin-top:16px">
+      <div class="card"><h3>Remontées du terrain</h3>${rems}</div>
+      <div class="card"><h3>Presse · fil Nuée</h3>${presse}</div>
+      <div class="card"><h3>Charge des cellules (15 min)</h3>${charges}</div>
+    </div>`;
+}
+
+// ---------- vue 2 : couloirs par animateur ----------
+function vueAni(H) {
+  const centre = H == null ? 30 : Math.max(30, Math.min(DUREE - 30, H)), a = centre - 30, b = centre + 30;
+  const x = h => (h - a) / (b - a) * 100;
+  const anis = [...new Set(D.inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort();
+  const grad = []; for (let m = Math.ceil(a / 10) * 10; m <= b; m += 10) grad.push(m);
+  const rangs = anis.map(ani => {
+    const mes = D.inj.filter(r => String(r.Animateur).trim() === ani);
+    const ret = mes.filter(r => statut(r, H) === "retard").length, alancer = mes.filter(r => statut(r, H) === "alancer").length;
+    const etat = ret ? `<span style="color:#C8102E;font-weight:700">${ret} en retard</span>` : alancer ? `<span style="color:#8A4500;font-weight:700">à lancer</span>` : `<span class="lbl">à jour</span>`;
+    const pts = mes.filter(r => echeance(r) >= a - 1 && echeance(r) <= b + 1).map(r => { const s = statut(r, H), c = cel(r), coul = CEL[c][1];
+      const st = { joue: `background:${coul};color:#fff;opacity:.45;border-color:${coul}`, avenir: `background:#fff;color:${coul};border-color:${coul}` }[s] || styleDot(s, coul) + ";color:#fff";
+      return `<button class="point grand num${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" style="left:${x(echeance(r))}%;${st}">${esc(r.N)}</button>`; }).join("");
+    return `<div style="display:flex;align-items:stretch;border-top:1px solid #ECEEF1;min-height:64px">
+      <div style="width:190px;flex:none;padding:8px 0"><div style="font-weight:800">${esc(ani)}</div><div class="lbl" style="font-weight:500">${esc(ROLES[ani] || "")}</div><div style="font-size:13px">${etat}</div></div>
+      <div style="position:relative;flex:1 1 auto;overflow:hidden">${pts}</div></div>`;
+  }).join("");
+  const now = H == null ? "" : `<div class="maintenant" style="left:calc(190px + (100% - 190px) * ${x(H) / 100})"></div>`;
+  return `<p class="lbl" style="margin-bottom:8px">Fenêtre de ${hhmm(T0_SCENARIO + a)} à ${hhmm(T0_SCENARIO + b)} · couleur = cellule visée · pâle = joué · cerclé = à venir</p>
+    <div style="overflow-x:auto"><div style="min-width:760px;position:relative">
+      <div style="display:flex"><div style="width:190px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:22px">${grad.map(m => `<span class="lbl num" style="position:absolute;left:${x(m)}%;transform:translateX(-50%)">${hhmm(T0_SCENARIO + m)}</span>`).join("")}</div></div>
+      <div style="position:relative">${now}${rangs}</div>
+    </div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">${Object.keys(CEL).map(pill).join("")}</div>`;
+}
+
+// ---------- vue 3 : par cellule ----------
+function vueCel(H) {
+  return `<div class="grille3">${["ACAD", "73", "74"].map(c => {
+    const mes = D.inj.filter(r => cel(r) === c || cel(r) === "TOUS");
+    const joues = mes.filter(r => statut(r, H) === "joue");
+    const chauds = mes.filter(r => actif(statut(r, H)));
+    const suivants = mes.filter(r => statut(r, H) === "avenir").slice(0, 4);
+    const rem = D.rem.find(m => String(m.Cellule ?? "").toUpperCase() === c);
+    const ech = D.ech.filter(e => String(e.Cellule ?? "").toUpperCase() === c && !norm(e.Etat).startsWith("ten") && H != null && H >= Number(e.H_plus || 0));
+    return `<div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 16px;background:${CEL[c][1]};color:#fff"><div style="font-size:21px;font-weight:800">${CEL[c][0]}</div>
+        <div style="font-size:14px">${joues.length}/${mes.length} injects joués · ${charge(c, H)} reçus en 15 min</div></div>
+      <div style="padding:6px 16px 14px">
+        ${ech.map(e => `<p style="margin:8px 0 0;font-size:14px;font-weight:700;color:#C8102E">Échéance non tenue : ${esc(e.Heure)} · ${esc(e.Libelle)}</p>`).join("")}
+        ${rem ? `<p style="margin:8px 0 0;font-size:14px"><span class="lbl" style="display:inline">${esc(rem.Auteur)} :</span> ${esc(rem.Texte)}</p>` : ""}
+        <p class="lbl" style="margin-top:12px">En cours et à venir</p>${chauds.concat(suivants).map(r => ligneInject(r, H)).join("") || `<p class="vide">Rien à venir.</p>`}
+        <p class="lbl" style="margin-top:12px">Derniers joués</p>${joues.slice(-3).reverse().map(r => `<div style="font-size:14px;margin-top:4px"><span class="num" style="font-weight:700">${hhmm(T0_SCENARIO + echeance(r))}</span> · n°${esc(r.N)} · ${esc(court(r.Emetteur, 44))}</div>`).join("") || `<p class="vide">Aucun.</p>`}
+      </div></div>`;
+  }).join("")}</div>`;
+}
+
+// ---------- posts Nuée (même table que la régie presse) ----------
+const stPub = p => { const n = norm(p.Statut); return n.startsWith("publi") ? "publie" : n.startsWith("pr") ? "pret" : n.startsWith("ret") ? "retenu" : "brouillon"; };
+const estRep = p => String(p.Reponse_a ?? "").trim() !== "";
+const postsAVenir = () => D.pub.filter(p => stPub(p) !== "publie" && !estRep(p)).sort((a, b) => Number(a.H_plus || 0) - Number(b.H_plus || 0));
+function lignePost(p, H, complet = false) {
+  const s = stPub(p), d = H == null ? null : Number(p.H_plus || 0) - H;
+  const quand = s === "retenu" ? `<span class="st st-sansrep">Retenu</span>` : s === "brouillon" ? `<span class="st st-annule" style="text-decoration:none">Brouillon</span>`
+    : d == null ? "" : d <= 0 ? `<span class="st st-alancer">imminent</span>` : `<span class="lbl num">dans ${Math.ceil(d)} min</span>`;
+  const nRep = D.pub.filter(x => String(x.Reponse_a ?? "").trim() === String(p.Code ?? "").trim() && p.Code).length;
+  return `<div class="ligne" style="align-items:flex-start"><span class="num" style="font-weight:800;width:46px;flex:none">${hhmm(T0_SCENARIO + Number(p.H_plus || 0))}</span>
+    <div style="flex:1 1 auto"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:14px">${esc(p.Auteur)}</b><span class="lbl">${esc(p.Code)}${nRep ? ` · ${nRep} réponse${nRep > 1 ? "s" : ""}` : ""}</span>${quand}</div>
+      <div style="font-size:14px;color:#3A3F48">${esc(complet ? p.Texte : court(p.Texte, 90))}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="noir" data-pubnow="${p.id}">Publier maintenant</button><button data-pubrep="${p.id}">Reporter +5</button>
+        ${s === "retenu" ? `<button data-pubstat="${p.id}" data-v="Prêt">Rétablir</button>` : `<button data-pubstat="${p.id}" data-v="Retenu">Retenir</button>`}</div></div></div>`;
+}
+function vuePresse(H) {
+  if (!D.pub.length) return `<p class="vide">Table « Publications » absente.</p>`;
+  const P = D.P || {}, aVenir = postsAVenir();
+  const publies = D.pub.filter(p => stPub(p) === "publie" && !estRep(p)).sort((a, b) => (toSec(b.Publie_le) || 0) - (toSec(a.Publie_le) || 0)).slice(0, 12);
+  return `<p style="margin:0 0 12px;max-width:900px">Cette page publie elle-même les posts à leur heure (bouton « Nuée : auto » en haut), et les feuilles de route des animateurs prennent le relais si elle est fermée. La régie presse n'est plus nécessaire${!P.Auto ? " (<b>mode manuel</b> : rien ne part tout seul)" : ""}. <b>Publier maintenant</b> envoie le post sur le fil des joueurs. <b>Reporter +5</b> décale le post et ses réponses de 5 minutes. <b>Retenir</b> l'empêche de partir.</p>
+    <div class="grille3"><div class="card" style="flex:2 1 520px"><h3>À venir (${aVenir.length})</h3>${aVenir.map(p => lignePost(p, H, true)).join("") || `<p class="vide">Rien à venir.</p>`}</div>
+    <div class="card"><h3>Derniers publiés</h3>${publies.map(p => `<div class="ligne"><span class="num" style="font-weight:800;width:46px;flex:none">${heureScen(p.Publie_le)}</span><div style="flex:1 1 auto"><b style="font-size:14px">${esc(p.Auteur)}</b> <span class="lbl">${esc(p.Code)}</span><div style="font-size:14px;color:#3A3F48">${esc(court(p.Texte, 90))}</div>
+      <button data-pubstat="${p.id}" data-v="Prêt" style="margin-top:6px" title="Retire le post du fil ; il repartira à son heure si elle est passée, sauf s'il est retenu">Dépublier</button></div></div>`).join("") || `<p class="vide">Aucun.</p>`}</div></div>`;
+}
+
+// ---------- vue 4 : régulation ----------
+function vueReg(H) {
+  const joues = D.inj.filter(regul);
+  const carte = r => { const acc = norm(r.Phase).includes("accel");
+    return `<div style="border:1px solid #DADDE2;border-left:5px solid ${acc ? "#C8102E" : "#0F7B6C"};border-radius:8px;padding:10px 12px;margin-top:10px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="lbl num">n°${esc(r.N)}</span><span class="st" style="${acc ? "background:#FDECEE;color:#8E0C21" : "background:#E0F1EE;color:#0A5F54"}">${acc ? "Accélérer" : "Alléger"}</span><span class="lbl">${esc(r.Animateur)} · ${esc(r.Moyen)}</span></div>
+      <div style="font-size:14px;margin-top:4px"><b>${esc(r.Emetteur)}</b> → ${esc(r.Destinataire)}</div>
+      <div style="font-size:14px;margin-top:2px">${esc(r.Inject)}</div>
+      ${r.Observations ? `<div class="lbl" style="margin-top:6px">${esc(r.Observations)}</div>` : ""}
+      <button class="noir" data-jouer="${r.id}" style="margin-top:8px">Jouer maintenant</button></div>`; };
+  const etat = c => { const mes = D.inj.filter(r => cel(r) === c || cel(r) === "TOUS");
+    const ret = mes.filter(r => statut(r, H) === "retard").length, srep = mes.filter(r => statut(r, H) === "sansrep").length;
+    const ech = D.ech.filter(e => String(e.Cellule ?? "").toUpperCase() === c && !norm(e.Etat).startsWith("ten") && H != null && H >= Number(e.H_plus || 0)).length;
+    return `${charge(c, H)} reçus en 15 min · ${ret} en retard · ${srep} sans réponse · ${ech} échéance${ech > 1 ? "s" : ""} non tenue${ech > 1 ? "s" : ""}`; };
+  const cols = ["ACAD", "73", "74"].map(c => { const mes = D.reg.filter(r => cel(r) === c || cel(r) === "TOUS");
+    return `<div class="card" style="padding:0;overflow:hidden"><div style="padding:12px 16px;background:${CEL[c][1]};color:#fff"><div style="font-size:19px;font-weight:800">${CEL[c][0]}</div><div style="font-size:13px">${etat(c)}</div></div>
+      <div style="padding:0 16px 14px">${mes.map(carte).join("") || `<p class="vide">Plus rien en réserve.</p>`}</div></div>`; }).join("");
+  return `<p style="margin:0 0 12px;max-width:900px">Injects en réserve, joués seulement sur décision de la direction. <b>Accélérer</b> quand une cellule est trop à l'aise, <b>alléger</b> quand elle est noyée ou en retard. Deux ou trois au total suffisent. « Jouer maintenant » le place à l'heure actuelle dans la feuille de route de l'animateur et lui envoie une consigne.</p>
+    <div class="grille3">${cols}</div>
+    ${joues.length ? `<div class="card" style="margin-top:16px;max-width:900px"><h3>Déjà déclenchés</h3>${joues.map(r => ligneInject(r, H)).join("")}</div>` : ""}
+    ${!D.reg.length && !joues.length ? `<p class="vide">Aucun inject de régulation : ajouter dans Injects des lignes avec Statut « Réserve » (voir le kit).</p>` : ""}`;
+}
+
+// ---------- panneau de détail ----------
+function detail(H) {
+  const p = $("detail"), r = D.inj.find(x => x.id === sel);
+  if (!r) { p.classList.remove("ouvert"); return; }
+  if (p.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") return;
+  const s = statut(r, H), c = cel(r);
+  p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="num" style="font-size:22px;font-weight:800">n°${esc(r.N)} · ${hhmm(T0_SCENARIO + echeance(r))}</span><button data-fermer="1" aria-label="Fermer">Fermer</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${pill(c)}<span class="st st-${s}">${LIB[s]}</span><span class="lbl">${esc(r.Animateur)} · ${esc(r.Moyen)} · ${esc(r.Phase)}</span></div>
+    <p style="margin:14px 0 0;font-weight:700">${esc(r.Emetteur)} → ${esc(r.Destinataire)}</p>
+    <p style="margin:6px 0 0;font-size:16px">${esc(r.Inject)}</p>
+    ${r.Attendus ? `<p class="lbl" style="margin-top:14px">Attendus</p><p style="margin:2px 0 0">${esc(r.Attendus)}</p>` : ""}
+    ${r.Observations ? `<p class="lbl" style="margin-top:14px">Observations</p><p style="margin:2px 0 0">${esc(r.Observations)}</p>` : ""}
+    ${r.Repliques ? `<p class="lbl" style="margin-top:14px;color:#2346A0">Si la cellule demande</p><p style="margin:2px 0 0">${esc(r.Repliques)}</p>` : ""}
+    ${r.Relance ? `<p class="lbl" style="margin-top:14px;color:#A85A00">Si la cellule ne réagit pas</p><p style="margin:2px 0 0">${esc(r.Relance)}</p>` : ""}
+    ${r.Heure_reelle ? `<p class="lbl" style="margin-top:14px">Joué à ${heureScen(r.Heure_reelle)} (heure scénario)</p>` : ""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px">
+      <button class="noir" data-act="Joué">Joué</button><button data-act="Pas de réponse">Pas de réponse</button>
+      <button data-rep="5">Reporter +5</button><button data-act="Annulé">Annuler</button><button data-act="">Rétablir</button>${regul(r) ? `<button data-act="Réserve">Remettre en réserve</button>` : ""}</div>
+    ${D.cols.inj.has("Note_animateur") ? `<p class="lbl" style="margin-top:16px">Note</p><textarea id="note" rows="3" style="width:100%">${esc(r.Note_animateur || "")}</textarea><button data-note="1" style="margin-top:6px">Enregistrer la note</button>` : ""}`;
+  p.classList.add("ouvert");
+}
+
+// ---------- rendu ----------
+function rendre() {
+  const H = minutesScenario();
+  document.querySelectorAll(".onglets button[data-vue]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.vue === vue)));
+  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vue === "presse" ? vuePresse(H) : vueTour(H);
+  detail(H);
+}
+
+// ---------- actions ----------
+const PAR = () => D.P;
+// ---------- remise à zéro du filage ----------
+// Remet le jeu dans l'état du kit, puis T0 = maintenant (horloge à 14h00, sans pause ni décalage) :
+// - Publications : statut, H_plus et engagement du kit (mémorisés par la page Admin à chaque import),
+//   Publie_le vidé (état lu dans la table Etat_initial). Sans état mémorisé : les posts publiés ou retenus repassent « Prêt ».
+// - Injects : statut et H_plus du kit (réserve comprise), heure réelle, report, notes et constats vidés ;
+//   les injects ajoutés en direct depuis une feuille de route sont supprimés.
+// - Echeances : état vidé. La messagerie (page Admin) et les remontées ne sont pas touchées.
+async function remiseAZero() {
+  const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; }
+  const ei = await lire("Etat_initial");
+  let init = {}; try { init = JSON.parse((ei && ei[0] || {}).Json || "{}") || {}; } catch (e) { init = {}; }
+  const act = [], pubs = D.pub || [], injs = [...D.inj, ...D.reg];
+  if (pubs.length) {
+    const ip = init.Publications || {}, colsPub = new Set(Object.keys(pubs[0]));
+    const val = (p, i, defaut) => ip[p.Code] ? ip[p.Code][i] : defaut;
+    const ch = {Statut: pubs.map(p => val(p, 0, norm(p.Statut).startsWith("brou") ? p.Statut : "Prêt"))};
+    if (colsPub.has("Publie_le")) ch.Publie_le = pubs.map(() => null);
+    ["H_plus", "Likes", "Partages", "Reponses", "Vues"].forEach((c, k) => { if (colsPub.has(c)) ch[c] = pubs.map(p => val(p, k + 1, p[c])); });
+    act.push(["BulkUpdateRecord", T.pub, pubs.map(p => p.id), ch]);
+  }
+  const enDirect = injs.filter(r => /^Inject ajouté en direct/.test(String(r.Observations || "")));
+  const garder = injs.filter(r => !enDirect.includes(r));
+  if (garder.length) {
+    const ii = init.Injects || {}, c = D.cols.inj;
+    const ch = {Statut: garder.map(r => ii[r.N] ? ii[r.N][0] : (reserve(r) || Number(r.N) >= 100 ? "Réserve" : ""))};   // sans état mémorisé : n° 100 et plus = réserve
+    if (ii && Object.keys(ii).length) ch.H_plus = garder.map(r => ii[r.N] ? ii[r.N][1] : r.H_plus);
+    if (c.has("Heure_reelle")) ch.Heure_reelle = garder.map(() => null);
+    if (c.has("Report_min")) ch.Report_min = garder.map(() => 0);
+    ["Note_animateur", "Constate"].forEach(k => { if (c.has(k)) ch[k] = garder.map(() => ""); });
+    act.push(["BulkUpdateRecord", T.inj, garder.map(r => r.id), ch]);
+  }
+  if (enDirect.length) act.push(["BulkRemoveRecord", T.inj, enDirect.map(r => r.id)]);
+  if (D.ech.length && "Etat" in D.ech[0]) act.push(["BulkUpdateRecord", T.ech, D.ech.map(e => e.id), {Etat: D.ech.map(() => "")}]);
+  const par = {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0, Pause: false}; if (D.cols.par.has("Pause_debut")) par.Pause_debut = null;
+  act.push(["UpdateRecord", T.par, P.id, par]);
+  await agir(act);
+  if (!pubs.length || Object.keys(init.Publications || {}).length) return;
+  erreur("Remise à zéro faite. Pour retrouver aussi l'engagement et les heures d'origine des posts, réimporter une fois le kit depuis la page Admin.");
+}
+function majParam(champs) { const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; } return agir([["UpdateRecord", T.par, P.id, champs]]); }
+document.addEventListener("click", async ev => {
+  const li = !ev.target.closest("button") && ev.target.closest("[data-inj]");     // ligne de tableau ou de liste
+  if (li) { sel = Number(li.dataset.inj); rendre(); return; }
+  const b = ev.target.closest("button"); if (!b) return;
+  if (b.dataset.finj !== undefined) { filtreInj = b.dataset.finj; try { localStorage.setItem("dir-finj", filtreInj); } catch (e) {} rendre(); return; }
+  if (b.dataset.fcel !== undefined) { filtreCel = b.dataset.fcel; try { localStorage.setItem("dir-fcel", filtreCel); } catch (e) {} rendre(); return; }
+  const P = PAR();
+  if (b.dataset.vue) { vue = b.dataset.vue; try { localStorage.setItem("dir-vue", vue); } catch (e) {} rendre(); return; }
+  if (b.dataset.inj) { sel = Number(b.dataset.inj); rendre(); return; }
+  if (b.dataset.fermer) { sel = null; rendre(); return; }
+  if (b.dataset.pubnow) return agir([["UpdateRecord", T.pub, Number(b.dataset.pubnow), {Statut: "Publié", Publie_le: Date.now() / 1000}]]);
+  if (b.dataset.pubstat) return agir([["UpdateRecord", T.pub, Number(b.dataset.pubstat), {Statut: b.dataset.v}]]);
+  if (b.dataset.pubrep) {
+    const p = D.pub.find(x => x.id === Number(b.dataset.pubrep)); if (!p) return;
+    const code = String(p.Code ?? "").trim();
+    const lot = D.pub.filter(x => x.id === p.id || (code && String(x.Reponse_a ?? "").trim() === code && stPub(x) !== "publie"));
+    const base = Math.max(Number(p.H_plus || 0), Math.ceil(minutesScenario() ?? -1e9));   // un post déjà dû repart de maintenant
+    const dec = base + 5 - Number(p.H_plus || 0);
+    return agir([["BulkUpdateRecord", T.pub, lot.map(x => x.id), {H_plus: lot.map(x => Math.round((Number(x.H_plus || 0) + dec) * 10) / 10)}]]);
+  }
+  if (b.dataset.jouer) {
+    const r = D.reg.find(x => x.id === Number(b.dataset.jouer)); if (!r) return;
+    const H = minutesScenario(), ch = {Statut: "", H_plus: Math.max(0, Math.round(H ?? 0))};
+    if (D.cols.inj.has("Report_min")) ch.Report_min = 0;
+    const act = [["UpdateRecord", T.inj, r.id, ch]];
+    if (D.cols.rem && D.cols.remCols.has("Pour") && r.Animateur)
+      act.push(["AddRecord", T.rem, null, {Heure: Date.now() / 1000, Auteur: "Direction", Cellule: cel(r), Pour: String(r.Animateur).trim(), Texte: `Régulation : joue le n°${r.N} maintenant, ${r.Emetteur}.`}]);
+    return agir(act);
+  }
+  if (b.dataset.d && P) return majParam({Decalage_min: Number(P.Decalage_min || 0) - Number(b.dataset.d)});
+  if (b.id === "btnPause" && P) {
+    const now = Date.now() / 1000, avecPd = D.cols.par.has("Pause_debut");
+    if (!P.Pause) return majParam(avecPd ? {Pause: true, Pause_debut: now} : {Pause: true});
+    const pd = toSec(P.Pause_debut), ajout = avecPd && pd ? Math.round((now - pd) / 6) / 10 : 0;   // minutes de pause, au dixième
+    return majParam(avecPd ? {Pause: false, Pause_debut: null, Decalage_min: Number(P.Decalage_min || 0) + ajout} : {Pause: false});
+  }
+  if (b.id === "btnAuto" && P) return majParam({Auto: !P.Auto});
+  if (b.id === "btnT0") {
+    if (arme !== "t0") { arme = "t0"; b.textContent = "Tout remettre à zéro ? Confirmer"; b.className = "arme"; setTimeout(() => { arme = null; b.textContent = "Remise à zéro"; b.className = ""; }, 5000); return; }
+    arme = null; b.textContent = "Remise à zéro"; b.className = "";
+    return remiseAZero();
+  }
+  const r = D.inj.find(x => x.id === (b.dataset.id ? Number(b.dataset.id) : sel));
+  if (r && b.dataset.act !== undefined) {
+    const ch = {Statut: b.dataset.act};
+    if (D.cols.inj.has("Heure_reelle")) ch.Heure_reelle = b.dataset.act === "Joué" ? Date.now() / 1000 : null;
+    if (b.dataset.act === "Réserve") sel = null;
+    return agir([["UpdateRecord", T.inj, r.id, ch]]);
+  }
+  if (r && b.dataset.rep) {
+    if (!D.cols.inj.has("Report_min")) { erreur("Ajouter une colonne numérique « Report_min » à la table Injects pour reporter."); return; }
+    return agir([["UpdateRecord", T.inj, r.id, {Report_min: Number(r.Report_min || 0) + Number(b.dataset.rep), Statut: ""}]]);
+  }
+  if (r && b.dataset.note) return agir([["UpdateRecord", T.inj, r.id, {Note_animateur: $("note").value}]]);
+  if (b.dataset.ech) {
+    const e = D.ech.find(x => x.id === Number(b.dataset.ech)); if (!e) return;
+    const et = norm(e.Etat), suivant = et.startsWith("ten") ? "Manquée" : et.startsWith("man") ? "" : "Tenue";   // à venir → tenue → manquée → à venir
+    const memes = b.classList.contains("los") ? D.ech.filter(x => Number(x.H_plus || 0) === Number(e.H_plus || 0)) : [e];
+    return agir([["BulkUpdateRecord", T.ech, memes.map(x => x.id), {Etat: memes.map(() => suivant)}]]);
+  }
+});
+$("formRem").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const t = $("remTexte").value.trim(); if (!t) return;
+  if (!D.cols.rem) { erreur("Créer la table « Remontees » (Heure, Auteur, Cellule, Texte) pour noter les remontées."); return; }
+  const ch = {Heure: Date.now() / 1000, Auteur: $("remAuteur").value, Cellule: $("remCel").value, Texte: t};
+  if ($("remPour").value) { if (!D.cols.remCols.has("Pour")) { erreur("Ajouter une colonne texte « Pour » à la table Remontees pour envoyer des consignes."); return; } ch.Pour = $("remPour").value; }
+  await agir([["AddRecord", T.rem, null, ch]]);
+  $("remTexte").value = ""; $("remPour").value = "";
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && sel) { sel = null; rendre(); } });
+$("chkPointage").onchange = () => { try { localStorage.setItem("dir-pointage", $("chkPointage").checked ? "1" : "0"); } catch (e) {} rendre(); };
+try { if (localStorage.getItem("dir-pointage") === "0") $("chkPointage").checked = false; } catch (e) {}
+
+grist.ready({requiredAccess: "full"});
+grist.onRecords(() => charger());
+setInterval(charger, PERIODE_MS);
+setInterval(barre, 1000);
+charger().then(barre);
+}
+</script>
+</body>
+</html>
