@@ -14,6 +14,8 @@
   button { font:600 14px "Public Sans",system-ui,sans-serif; min-height:38px; padding:0 14px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
   button:hover { background:#F3F4F6; } button:disabled { opacity:.5; cursor:default; }
   button.noir { background:#15181E; color:#fff; border-color:#15181E; }
+  button.rouge { background:#C8102E; color:#fff; border-color:#C8102E; }
+  #viderConf:not([hidden]) { display:inline-flex; gap:8px; align-items:center; flex-wrap:wrap; }
   button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
   input, select { font:14px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:7px 9px; background:#fff; }
   .barre { background:#fff; border-bottom:1px solid #DADDE2; padding:12px 20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
@@ -73,6 +75,10 @@
     <p class="aide" style="margin-top:0">Chaque compte ne voit que sa propre ligne (le widget y lit sa cellule et la clé de son lien, utile pour ouvrir les pièces jointes). Une ligne par cellule joueuse (lien seul) et une par formateur non propriétaire (ANIM, e-mail de connexion, et son code en nom, ex. ANI 3). « Nouveau lien » invalide l'ancien immédiatement.</p>
     <div id="msgComptes"></div>
     <div class="ligne" style="margin-top:8px"><select id="cCel" aria-label="Cellule"><option value="74">74 · DSDEN 74</option><option value="73">73 · DSDEN 73</option><option value="ACAD">ACAD · Rectorat</option><option value="ANIM">ANIM · animation</option></select><input id="cNom" placeholder="nom (ex. ANI 3)" style="width:150px" aria-label="Nom"><input id="cEmail" placeholder="e-mail de connexion (formateurs)" style="flex:1 1 240px" aria-label="E-mail"><button id="btnCompte">Ajouter</button></div>
+    <h3 style="margin:18px 0 4px;font-size:15px">Réinitialiser la messagerie</h3>
+    <p class="aide" style="margin-top:0">Supprime <b>tous les messages</b> de toutes les cellules, avec les pièces qu'ils citent, par exemple après l'essai à blanc. Les comptes, les liens, les documents de l'exercice et le chrono ne changent pas (les injects notés « Joué » pendant l'essai se remettent à zéro par la section 1). En cas d'erreur, Grist garde des instantanés du document (menu Historique du document).</p>
+    <div class="ligne"><button id="btnVider">Vider la messagerie…</button>
+      <span id="viderConf" hidden><span class="ko" id="viderTexte"></span><button class="rouge" id="btnViderOui">Oui, tout supprimer</button><button id="btnViderNon">Annuler</button></span></div>
   </div>
   <div class="journal" id="journal"></div>
 </main>
@@ -326,7 +332,8 @@ $("btnPages").onclick = async () => {
 $("btnPagesMaj").onclick = etatPages;
 
 // ---------- 4. messagerie (facultatif) ----------
-// Définit : MSG_TABLES, MSG_REGLES, MSG_ATTRIBUTS, etatMsg(), etatComptes(), installation et gestion des liens.
+// Définit : MSG_TABLES, MSG_REGLES, MSG_ATTRIBUTS, etatMsg(), etatComptes(), installation, gestion des liens
+//           et réinitialisation de la messagerie (suppression de tous les messages, en deux clics).
 // Utilise : lire(), agir(), colonnesDe(), etatPages(), log(), $("baseUrl").
 // Modèle d'accès : une cellule joueuse est reconnue par la clé de son lien (?cle_=…, attribut utilisateur « Compte ») ;
 // un formateur par son e-mail de connexion (attribut « Membre ») ; un propriétaire est toujours de l'équipe.
@@ -501,6 +508,24 @@ $("btnMsg").onclick = async () => {
   await etatMsg();
 };
 $("btnMsgMaj").onclick = etatMsg;
+// Réinitialisation : deux clics (le widget ne peut pas compter sur confirm(), bloqué dans certains cadres Grist).
+$("btnVider").onclick = async () => {
+  const m = await lire("Messages");
+  if (!m) { log("Messagerie : table Messages absente, rien à vider."); return; }
+  if (!m.length) { log("Messagerie : aucun message, rien à vider."); return; }
+  $("viderTexte").textContent = `Supprimer définitivement ${m.length} message${m.length > 1 ? "s" : ""} ?`;
+  $("viderConf").hidden = false; $("btnVider").disabled = true; $("btnViderOui").focus();
+};
+$("btnViderNon").onclick = () => { $("viderConf").hidden = true; $("btnVider").disabled = false; };
+$("btnViderOui").onclick = async () => {
+  $("btnViderOui").disabled = true;
+  try {
+    const m = await lire("Messages") || [];
+    if (m.length) await agir([["BulkRemoveRecord", "Messages", m.map(r => r.id)]]);
+    log(`Messagerie : ${m.length} message(s) supprimé(s). Les pièces jointes qu'ils citaient ne sont plus servies ; Grist les efface ensuite (pièces inutilisées).`);
+  } catch (err) { log("ERREUR réinitialisation : " + err.message); }
+  $("btnViderOui").disabled = false; $("viderConf").hidden = true; $("btnVider").disabled = false;
+};
 
 async function etatDoc() {
   const tables = (await lire("_grist_Tables") || []).map(t => t.tableId).filter(t => t && !t.startsWith("GristHidden"));
