@@ -155,7 +155,7 @@
 <script>
 // Widget « Fil d'actualité » (format fil social) pour Grist.
 // Accès à accorder dans Grist : « Lecture de la table » (panneau du widget → Accès → Accepter).
-// Affiche les lignes dont le Statut est « Publié ». Le masquage des autres lignes pour les joueurs
+// Affiche les lignes dont le Statut est « Publié ». Sous un post ouvert : heure du scénario (Heure_scenario) si la colonne existe. Le masquage des autres lignes pour les joueurs
 // est assuré par la règle d'accès Grist (voir README). Ajouter ?debug=1 à l'URL pour un diagnostic.
 const COL = { statut:"Statut", publieLe:"Publie_le", auteur:"Auteur", identifiant:"Identifiant", type:"Type_compte",
   certifie:"Certifie", couleur:"Couleur", texte:"Texte", media:"Media", image:"Image",
@@ -188,6 +188,13 @@ function quand(ms) {
   if (s < 3600) return Math.floor(s / 60) + " min";
   if (s < 86400) return Math.floor(s / 3600) + " h";
   return new Date(ms).toLocaleDateString("fr-FR", {day:"numeric", month:"short"});
+}
+// Heure affichée sous un post ouvert : l'heure du scénario (colonne formule Heure_scenario, créée par la page Admin)
+// si elle existe, sinon l'heure réelle de publication et sa date.
+function horodatage(p) {
+  if (typeof p.Heure_scenario === "string" && /^\d\d:\d\d$/.test(p.Heure_scenario)) return p.Heure_scenario;
+  const d = new Date(p._t || Date.now());
+  return d.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + " · " + d.toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
 }
 const initiales = nom => (String(nom || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).map(m => m[0]).join("").slice(0, 2) || "?").toUpperCase();
 // Hashtags et mentions colorés, comme sur un vrai fil.
@@ -311,7 +318,7 @@ async function htmlPost(p, mode, opts = {}) {
       ${htmlMedia(p, img)}
       ${p._citee ? htmlCitee(p._citee) : ""}
       ${p._note ? `<div class="note"><div class="titre">${SVG.note}Des lecteurs ont ajouté du contexte</div><div class="txt">${esc(p._note[COL.texte])}</div><div class="bas">Cette note vous a-t-elle été utile ?</div></div>` : ""}
-      ${mode === "detail" ? `<div class="horo">${new Date(p._t || Date.now()).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"})} · ${new Date(p._t || Date.now()).toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"})} · <b>${nb(vuesDe(p))}</b> vues</div>` : ""}
+      ${mode === "detail" ? `<div class="horo">${horodatage(p)} · <b>${nb(vuesDe(p))}</b> vues</div>` : ""}
       <div class="actions">
         <span class="rep">${SVG.rep}${nb(nbRep)}</span><span class="rt">${SVG.rt}${nb(p[COL.partages])}</span>
         <span class="like">${SVG.like}${nb(p[COL.likes])}</span><span class="vues">${SVG.vues}${nb(vuesDe(p))}</span><span>${SVG.share}</span>

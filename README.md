@@ -60,6 +60,7 @@ Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, lic
 | Cible | Choix | TOUS, ACAD, 73, 74 (pour l'animation, non affiché aux joueurs) |
 | Statut | Choix | **Brouillon, Prêt, Publié, Retenu** (orthographe exacte) |
 | **Publie_le** | **Date et heure** (Europe/Paris) | colonne à **ajouter**, vide au départ |
+| Heure_scenario | Formule (texte) | créée par la page Admin à l'import de Publications : heure du scénario (14h00 + temps écoulé depuis T0) affichée sous un post ouvert sur le fil, au lieu de l'heure réelle |
 | Image | Pièces jointes | colonne **facultative** à ajouter : une image (PNG, JPG) ou une **vidéo** (MP4, WebM) jointe remplace le cadre gris. Les vidéos se lancent en boucle, sans le son, comme sur un vrai fil |
 
 **Parametres**

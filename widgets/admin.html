@@ -195,6 +195,22 @@ async function apercu() {
   $("optionsImport").style.display = "flex";
 }
 $("apercu").addEventListener("change", e => { const n = e.target.dataset.table; if (n) plan.choix[n] = e.target.checked; });
+// Colonne formule Publications.Heure_scenario : heure du scénario (T0 14h00) à laquelle le post est paru,
+// calculée comme l'horloge MAESTRO : 14h00 + (Publie_le - Debut) - Decalage_min. Le fil des joueurs l'affiche
+// à la place de l'heure réelle du poste. Créée une seule fois, à l'import de Publications.
+const T0_SCENARIO_MIN = 14 * 60;
+const FORMULE_HEURE_SCENARIO = [
+  "P = Parametres.lookupOne()",
+  "if not $Publie_le or not P.Debut:",
+  "  return \"\"",
+  `m = int(${T0_SCENARIO_MIN} + ($Publie_le - P.Debut).total_seconds() // 60 - (P.Decalage_min or 0))`,
+  "return \"%02d:%02d\" % (m // 60 % 24, m % 60)"].join("\n");
+async function ajouterHeureScenario() {
+  const cols = await colonnesDe("Publications"), par = await colonnesDe("Parametres");
+  if (!cols || !par || cols.has("Heure_scenario")) return;
+  await agir([["AddColumn", "Publications", "Heure_scenario", {type: "Text", isFormula: true, formula: FORMULE_HEURE_SCENARIO}]]);
+  log("Publications : colonne Heure_scenario ajoutée (heure du scénario affichée sur le fil)");
+}
 const valeurs = (lignesT, cols) => Object.fromEntries(cols.map(c => [c, lignesT.map(r => r[c] ?? null)]));
 $("btnImporter").onclick = async () => {
   if (!plan) return;
@@ -210,6 +226,7 @@ $("btnImporter").onclick = async () => {
         e.manquantes.forEach(c => act.push(["AddColumn", nom, c, {type: typeDe(c, nom), isFormula: false}]));
       }
       if (act.length) { await agir(act); log(`${nom} : ${!e.ex ? "table créée" : e.manquantes.length + " colonne(s) ajoutée(s)"}`); }
+      if (nom === "Publications") await ajouterHeureScenario();
       const act2 = [];
       if (e.ex && e.cle) {
         const garder = reset ? [] : (ETAT_JEU[nom] || []);
