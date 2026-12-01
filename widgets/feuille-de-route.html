@@ -278,17 +278,20 @@ function rendre() {
   if (sig === sigCorps) return;                // rien de neuf : on ne touche pas aux saisies en cours
   sigCorps = sig;
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.cle : null;
-  let h = "";
-  if (att.length) {
-    const autres = att.filter(m => m !== mOuvert);
-    h += `<div><h2>À répondre (${att.length})</h2>${autres.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${autres.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">n°${esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : ""}${blocReponse(mOuvert, dernierJoue)}</div>`;
-  }
-  if (choisi && !(mOuvert && mOuvert.inj.id === choisi.id))
-    h += `<div>${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${choisi !== prochain ? `<button type="button" class="lien" data-act="prochain">Revenir au prochain inject</button>` : ""}</div>`;
-  else if (prochain && !(mOuvert && mOuvert.inj.id === prochain.id && !choisi)) h += carteInject(prochain, H, "Prochain inject", rattache.parInj.get(prochain.id) || []);
+  // L'inject choisi dans la liste passe toujours en grand ; les réponses en attente se replient alors en lignes.
+  const mChoisi = choisi ? att.find(m => m.inj.id === choisi.id) : null;
+  const mGrand = choisi ? mChoisi : mOuvert;
+  const replis = att.filter(m => m !== mGrand);
+  const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">n°${esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
+  const revenir = choisi ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
+  let h = "", carte = null;
+  if (att.length) h += `<div><h2>À répondre (${att.length})</h2>${lignesAttente}${mGrand ? blocReponse(mGrand, dernierJoue) : ""}</div>`;
+  if (choisi && !mChoisi) { carte = choisi; h += `<div>${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${revenir}</div>`; }
+  else if (choisi) h += revenir;
+  else if (prochain && !(mOuvert && mOuvert.inj.id === prochain.id)) { carte = prochain; h += carteInject(prochain, H, "Prochain inject", rattache.parInj.get(prochain.id) || []); }
   else if (!prochain) h += `<div class="carte"><h2>Plus rien à jouer</h2><p class="vide">Tous vos injects sont pointés.</p></div>`;
   rangerZones(); $("corps").innerHTML = h;
-  placerZones(mOuvert, choisi && !(mOuvert && mOuvert.inj.id === choisi.id) ? choisi : prochain);
+  placerZones(mGrand, carte);
   document.querySelectorAll("[data-pj-msg]").forEach(z => { const m = D.msg.find(x => x.id === Number(z.dataset.pjMsg)); if (m && window.PiecesJointes) PiecesJointes.afficher(z, m, ""); });
   if (focus) { const e = document.querySelector(`[data-cle="${focus}"]`); if (e) { e.focus(); const n = e.value.length; try { e.setSelectionRange(n, n); } catch (x) {} } }
 }
@@ -341,7 +344,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.closest(".pj-zone") || b.closest("[data-pj-msg]")) return;
   const d = b.dataset;
   if (d.sel) { sel = Number(d.sel) === sel ? null : Number(d.sel); rendre(); return; }
-  if (d.ouvrir) { ouvert = Number(d.ouvrir); rendre(); return; }
+  if (d.ouvrir) { ouvert = Number(d.ouvrir); sel = null; rendre(); return; }
   if (d.lu) { lus.add(Number(d.lu)); try { localStorage.setItem("ani-lus", JSON.stringify([...lus])); } catch (x) {} rendre(); return; }
   if (b.id === "badge") { $("centre").scrollIntoView({behavior: "smooth", block: "start"}); return; }
   if (!d.act) return;
