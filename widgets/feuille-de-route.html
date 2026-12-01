@@ -66,6 +66,11 @@
   .pj-lue { display:inline-flex; flex-direction:column; gap:4px; } .pj-lue img { max-width:180px; max-height:130px; border-radius:6px; border:1px solid #DADDE2; object-fit:cover; }
   .pj-lue button { min-height:32px; font-size:13px; padding:0 10px; text-align:left; }
   details summary { cursor:pointer; font-weight:700; padding:6px 0; }
+  .nv { border:2px solid #15181E; } .nv .grille { display:grid; grid-template-columns:120px minmax(0,1fr); gap:10px 12px; align-items:center; margin-top:10px; }
+  @media (max-width:560px) { .nv .grille { grid-template-columns:minmax(0,1fr); } }
+  .choix { display:flex; gap:6px; flex-wrap:wrap; } .choix label { display:inline-flex; align-items:center; gap:6px; border:1px solid #C5CAD3; border-radius:999px; padding:0 12px; min-height:38px; cursor:pointer; font-weight:600; font-size:14px; }
+  .choix input { margin:0; } .choix label:has(input:checked) { background:#15181E; color:#fff; border-color:#15181E; } .choix label:has(input:disabled) { opacity:.45; cursor:default; }
+  .info { margin:8px 0 0; color:#0A5F54; font-weight:600; }
 </style>
 </head>
 <body>
@@ -81,6 +86,7 @@
 <div class="msg" id="msg" role="alert"></div>
 <main>
   <section id="gauche" style="display:flex;flex-direction:column;gap:14px">
+    <button type="button" class="noir" id="btnNouveau" style="width:100%">+ Nouvel inject</button>
     <div class="carte" style="padding:12px 12px 6px"><h2>Mes injects</h2><div id="liste"></div></div>
     <details class="carte" style="padding:8px 14px"><summary>Signaler à la direction</summary>
       <form id="formRem" style="display:flex;flex-direction:column;gap:8px;margin:6px 0 8px">
@@ -88,7 +94,22 @@
         <input id="remTexte" aria-label="Remontée" placeholder="Ex. : cellule saturée, réponse hors sujet…">
         <button class="noir" type="submit">Envoyer</button></form></details>
   </section>
-  <section id="centre" aria-live="polite"><div id="consignes" style="display:flex;flex-direction:column;gap:8px"></div><div id="corps"></div></section>
+  <section id="centre" aria-live="polite"><div id="consignes" style="display:flex;flex-direction:column;gap:8px"></div>
+    <form id="formNv" class="carte nv" hidden>
+      <div class="titre"><span style="font-size:18px;font-weight:800">Nouvel inject</span><span class="lbl droite">ajouté à votre chrono</span></div>
+      <div class="grille">
+        <label class="lbl" for="nvDe">Vous êtes</label><input id="nvDe" list="contacts" placeholder="Ex. : Maire de Cluses" autocomplete="off">
+        <span class="lbl">Pour</span><div class="choix" id="nvCel"></div>
+        <span class="lbl">Moyen</span><div class="choix"><label><input type="radio" name="nvMoyen" value="Mail"> ✉ Mail</label><label><input type="radio" name="nvMoyen" value="Téléphone" checked> 📞 Téléphone</label></div>
+        <label class="lbl" for="nvTexte">Inject</label><textarea id="nvTexte" rows="3" placeholder="Ce que vous dites ou écrivez à la cellule…"></textarea>
+        <span class="lbl">Quand</span><div class="choix"><label><input type="radio" name="nvQuand" value="maintenant" checked> Maintenant</label><label><input type="radio" name="nvQuand" value="plus"> Plus tard, à</label><input id="nvHeure" type="time" aria-label="Heure scénario" style="min-height:38px;padding:4px 8px"></div>
+        <span class="lbl" id="lblPjNv">Pièce jointe</span><div id="placePjNv"><div id="zoneNv"></div></div>
+      </div>
+      <div class="actions"><span class="lbl" id="nvAide" style="font-weight:500"></span><span class="d"><button type="button" class="lien" id="nvAnnuler">Annuler</button><button type="submit" class="noir" id="nvValider">Noter joué</button></span></div>
+      <p class="info" id="nvInfo" hidden></p>
+    </form>
+    <datalist id="contacts"></datalist>
+    <div id="corps"></div></section>
 </main>
 <!-- zones de pièces jointes : créées une fois, déplacées dans la carte affichée (leur contenu survit aux rafraîchissements) -->
 <div hidden><div id="zoneEnvoi"></div><div id="zoneRep"></div></div>
@@ -96,7 +117,8 @@
 <script>
 // MAESTRO · Feuille de route animateur avec messagerie intégrée.
 // Définit : rendu de la liste, du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
-//           reporter, répondre, classer, noter la réaction) ; relais du moteur de publication Nuée.
+//           reporter, répondre, classer, noter la réaction) ; ajout d'un inject en direct ou planifié ;
+//           relais du moteur de publication Nuée.
 // Utilise : tables Injects (chrono), Parametres (horloge), Remontees (consignes et signalements), Publications (relais Nuée),
 //           et si la messagerie est installée : Messages et Documents. Composant composants/pieces-jointes.js.
 //           Accès requis : complet. Code animateur par la liste, par ?ani=ANI%203 ou mémorisé sur le poste.
@@ -290,7 +312,7 @@ function barre(H) {
 }
 
 // ---------- écriture ----------
-function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; m.style.background = m.style.color = ""; }
 async function agir(actions) {
   try { await grist.docApi.applyUserActions(actions); erreur(""); return true; }
   catch (e) { erreur("Erreur d'écriture : " + e.message); return false; }
@@ -354,6 +376,69 @@ $("formRem").addEventListener("submit", async ev => {
   ev.preventDefault(); const t = $("remTexte").value.trim(); if (!t) return;
   if (!D.remCols.size) { erreur("Table « Remontees » absente."); return; }
   if (await agir([["AddRecord", "Remontees", null, {Heure: Date.now() / 1000, Auteur: ani, Cellule: $("remCel").value, Texte: t}]])) $("remTexte").value = "";
+});
+
+// ---------- nouvel inject (ajouté au chrono de l'animateur ; joué tout de suite ou planifié) ----------
+let zNv = null;
+function majFormNv() {
+  const moyenNv = (document.querySelector('[name="nvMoyen"]:checked') || {}).value, maintenant = (document.querySelector('[name="nvQuand"]:checked') || {}).value === "maintenant";
+  const mailOk = messagerie();
+  document.querySelector('[name="nvMoyen"][value="Mail"]').disabled = !mailOk;
+  const avecPj = mailOk && moyenNv === "Mail" && maintenant && window.PiecesJointes && D.msgCols.has("PJ_envoi");
+  $("lblPjNv").hidden = $("placePjNv").hidden = !avecPj;
+  if (avecPj && !zNv) zNv = PiecesJointes.creerZone($("zoneNv"));
+  if (zNv) zNv.documents(D.docs);
+  $("nvValider").textContent = !maintenant ? "Ajouter au chrono" : moyenNv === "Mail" ? "✉ Envoyer" : "📞 Noter joué";
+  $("nvAide").textContent = !maintenant ? "Il apparaîtra dans votre liste à l'heure choisie." : moyenNv === "Mail" ? "Envoyé par la messagerie et noté joué." : "Noté joué maintenant.";
+}
+function ouvrirNv() {
+  const H = minutesScenario();
+  $("nvCel").innerHTML = [...JOUEURS, "TOUS"].map((c, i) => `<label><input type="radio" name="nvCel" value="${c}"${i === 0 ? " checked" : ""}> ${CEL[c]}</label>`).join("");
+  const mes = D.inj.filter(r => memeAni(r.Animateur, ani));
+  const noms = [...new Set(mes.map(r => String(r.Emetteur || "").trim()).filter(Boolean))].sort();
+  $("contacts").innerHTML = noms.map(n => `<option value="${esc(n)}">`).join("");
+  $("nvDe").value = ""; $("nvTexte").value = ""; $("nvInfo").hidden = true;
+  $("nvHeure").value = H == null ? "" : hhmm(T0_SCENARIO + Math.ceil(H) + 5);
+  document.querySelector('[name="nvQuand"][value="maintenant"]').checked = true;
+  if (zNv) zNv.vider();
+  $("formNv").hidden = false; majFormNv(); $("nvDe").focus();
+}
+$("btnNouveau").onclick = () => $("formNv").hidden ? ouvrirNv() : ($("formNv").hidden = true);
+$("nvAnnuler").onclick = () => { $("formNv").hidden = true; };
+$("formNv").addEventListener("change", majFormNv);
+$("nvHeure").addEventListener("focus", () => { document.querySelector('[name="nvQuand"][value="plus"]').checked = true; majFormNv(); });
+$("formNv").addEventListener("submit", async e => {
+  e.preventDefault();
+  const de = $("nvDe").value.trim(), texte = $("nvTexte").value.trim(), c = (document.querySelector('[name="nvCel"]:checked') || {}).value;
+  const moyenNv = (document.querySelector('[name="nvMoyen"]:checked') || {}).value, maintenant = (document.querySelector('[name="nvQuand"]:checked') || {}).value === "maintenant";
+  if (!de) { erreur("Indiquez qui vous jouez (contact simulé)."); $("nvDe").focus(); return; }
+  if (!texte) { erreur("Écrivez le texte de l'inject."); $("nvTexte").focus(); return; }
+  const H = minutesScenario();
+  let hplus;
+  if (maintenant) { if (H == null) { erreur("L'horloge n'est pas lancée (pas de T0) : choisissez une heure."); return; } hplus = Math.max(0, Math.round(H)); }
+  else { const m = /^(\d{1,2}):(\d{2})$/.exec($("nvHeure").value); if (!m) { erreur("Choisissez l'heure scénario (ex. 15:20)."); $("nvHeure").focus(); return; } hplus = Number(m[1]) * 60 + Number(m[2]) - T0_SCENARIO; }
+  if (zNv && zNv.occupee()) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
+  const nums = D.inj.map(r => Number(r.N)).filter(Number.isFinite), bas = nums.filter(x => x < 100);
+  let n = Math.max(0, ...bas) + 1; if (nums.includes(n)) n = Math.max(0, ...nums) + 1;
+  const avant = D.inj.filter(r => echeance(r) <= hplus && r.Phase).sort((a, b) => echeance(b) - echeance(a))[0];
+  const rec = {N: n, H_plus: hplus, Heure_prevue: hhmm(T0_SCENARIO + hplus), Phase: avant ? avant.Phase : "", Animateur: ani, Emetteur: de, Moyen: moyenNv,
+    Destinataire: c === "TOUS" ? "Toutes cellules" : CEL[c], Cellule: c, Inject: texte, Statut: maintenant ? "Joué" : "", Heure_reelle: maintenant ? Date.now() / 1000 : null,
+    Report_min: 0, Observations: `Inject ajouté en direct par ${ani}`};
+  for (const k of Object.keys(rec)) if (!D.cols.has(k)) delete rec[k];
+  const act = [["AddRecord", "Injects", null, rec]];
+  if (maintenant && moyenNv === "Mail" && messagerie()) {
+    const pj = zNv && !$("placePjNv").hidden ? zNv.valeur() : "";
+    (c === "TOUS" ? JOUEURS : [c]).forEach(x => act.push(message({de, a: x, objet: court(texte.split(/(?<=[.!?:])\s/)[0], 70), texte, n, pj})));
+  }
+  $("nvValider").disabled = true;
+  if (await agir(act)) {
+    $("formNv").hidden = true; if (zNv) zNv.vider();
+    $("nvInfo").hidden = true;
+    erreur(""); const i = $("msg"); i.style.display = "block"; i.style.background = "#E0F1EE"; i.style.color = "#0A5F54";
+    i.textContent = `Inject n°${n} ajouté${maintenant ? (moyenNv === "Mail" ? " et envoyé" : " et noté joué") : " pour " + hhmm(T0_SCENARIO + hplus)}.`;
+    setTimeout(() => { if (i.textContent.startsWith("Inject n°")) { i.style.display = "none"; i.style.background = ""; i.style.color = ""; } }, 4000);
+  }
+  $("nvValider").disabled = false;
 });
 
 // ---------- moteur de publication Nuée (relais, identique à la feuille de route actuelle) ----------
