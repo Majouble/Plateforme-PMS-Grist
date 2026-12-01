@@ -154,7 +154,7 @@
 
 <script>
 // MAESTRO · Feuille de route animateur avec messagerie intégrée.
-// Définit : rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
+// Définit : rattachement des messages (dont « hors inject » : partagés par les animateurs de la cellule), rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
 //           reporter, changer le moyen (mail ou téléphone), répondre, classer, noter la réaction) ;
 //           ajout d'un inject en direct ou planifié ;
 //           relais du moteur de publication Nuée.
@@ -228,10 +228,18 @@ function rattacher(mes) {
     const c = mes.filter(r => { const e = norm(r.Emetteur); return e && (e === n || e.startsWith(n) || n.startsWith(e)); });
     const joues = c.filter(r => r.Heure_reelle).sort((a, b) => toSec(b.Heure_reelle) - toSec(a.Heure_reelle));
     return joues[0] || null; };
+  // Hors inject : message d'une cellule que je suis, adressé à un interlocuteur qu'aucun animateur n'a encore joué.
+  // Il va à tous les animateurs de cette cellule ; le premier qui répond ou classe le retire chez les autres.
+  const suivies = cellulesSuivies(mes), libres = new Map();
+  const dejaJoue = nom => { const n = norm(nom); return !!n && D.inj.some(r => { const e = norm(r.Emetteur); return r.Heure_reelle && e && (e === n || e.startsWith(n) || n.startsWith(e)); }); };
+  D.msg.forEach(m => { const k = Number(m.Fil) || m.id;
+    if (k === m.id && !injDuFil.has(k) && celMsg(m.A_cellule) === "ANIM" && suivies.has(celMsg(m.De_cellule)) && !parContact(m.A_nom) && !dejaJoue(m.A_nom))
+      libres.set(k, {id: "L" + k, N: "", libre: true, Emetteur: String(m.A_nom || "").trim() || "Interlocuteur extérieur", Cellule: celMsg(m.De_cellule), Moyen: "Mail"}); });
   for (const m of D.msg) {
     let r = null, nouveau = false;
     const n = m.Inject ? String(m.Inject) : injDuFil.get(Number(m.Fil) || m.id);
     if (n) r = parN.get(n) || null;
+    else if (libres.has(Number(m.Fil) || m.id)) r = libres.get(Number(m.Fil) || m.id);
     else if (celMsg(m.A_cellule) === "ANIM") { r = parContact(m.A_nom); nouveau = !!r; }
     if (!r) continue;
     const o = {...m, nouveau, inj: r};
@@ -261,15 +269,17 @@ function blocNote(r) {
 }
 function blocReponse(m, dernierJoue) {
   const r = m.inj;
-  const contexte = m.nouveau
+  const contexte = r.libre
+    ? `<div class="ancien"><b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs de la ${esc(CEL[r.Cellule] || "")} le voient : répondez au nom de cet interlocuteur, ou classez-le.</div>`
+    : m.nouveau
     ? `<div class="ancien"><b>Nouveau sujet</b> adressé à ${esc(m.A_nom)}. Rattaché à votre dernier échange avec ce contact : <b>n°${esc(r.N)}</b>, joué à ${heure(r.Heure_reelle)}.</div>`
     : dernierJoue && dernierJoue.id !== r.id && r.Heure_reelle ? `<div class="ancien"><b>Réponse à un inject précédent</b> : n°${esc(r.N)}, joué à ${heure(r.Heure_reelle)}. Vous jouiez ${esc(r.Emetteur)}.</div>` : "";
-  return `<div class="carte bloc repond"><div class="titre"><span style="font-size:17px;font-weight:800">✉ ${esc(CEL[celMsg(m.De_cellule)] || m.De_nom)} vous écrit</span><span class="lbl num">${heure(m.Heure)} · n°${esc(r.N)}</span><span class="droite">${icone(r)}</span></div>
+  return `<div class="carte bloc repond"><div class="titre"><span style="font-size:17px;font-weight:800">✉ ${esc(CEL[celMsg(m.De_cellule)] || m.De_nom)} vous écrit</span><span class="lbl num">${heure(m.Heure)} · ${r.libre ? "hors inject" : "n°" + esc(r.N)}</span><span class="droite">${icone(r)}</span></div>
     ${contexte}${bulles(r, (rattache.parInj.get(r.id) || []))}
     ${r.Repliques ? `<div class="aide"><span><b>Réplique prévue :</b> ${esc(r.Repliques)}</span><button type="button" data-act="utiliser" data-id="${m.id}" style="min-height:34px">Utiliser</button></div>` : ""}
     <textarea rows="3" style="margin-top:10px" data-brouillon="${m.id}" data-cle="rep${m.id}" placeholder="Votre réponse en tant que ${esc(m.A_nom || r.Emetteur)}…" aria-label="Réponse">${esc(brouillons[m.id] || "")}</textarea>
     <div class="actions"><div data-place="zoneRep" style="flex:1 1 260px"></div><span class="d"><button type="button" class="lien" data-act="classer" data-id="${m.id}">Classer sans répondre</button><button type="button" class="noir" data-act="repondre" data-id="${m.id}">Répondre</button></span></div>
-    ${blocNote(r)}</div>`;
+    ${r.libre ? "" : blocNote(r)}</div>`;
 }
 function editeurMail(r) {                 // le mail part tel qu'il est écrit ici ; le texte du chrono ne change pas
   const e = mails[r.id] || {}, objet = e.objet ?? objetDe(r), texte = e.texte ?? String(r.Inject || ""), modifie = e.objet !== undefined || e.texte !== undefined;
@@ -365,7 +375,7 @@ function rendre() {
   const mChoisi = choisi ? att.find(m => m.inj.id === choisi.id) : null;
   const mGrand = choisi ? mChoisi : mOuvert;
   const replis = att.filter(m => m !== mGrand);
-  const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">n°${esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
+  const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">${m.inj.libre ? "hors inject" : "n°" + esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
   const revenir = choisi || lu ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
   let h = "", carte = null;
   if (att.length) h += `<div><h2>À répondre (${att.length})</h2>${lignesAttente}${mGrand ? blocReponse(mGrand, dernierJoue) : ""}</div>`;
@@ -387,7 +397,7 @@ function placerZones(mOuvert, carte) {
   if (!zEnvoi) { zEnvoi = PiecesJointes.creerZone($("zoneEnvoi")); zRep = PiecesJointes.creerZone($("zoneRep")); }
   zEnvoi.documents(D.docs); zRep.documents(D.docs);
   const envoyes = r => (rattache.parInj.get(r.id) || []).filter(m => celMsg(m.De_cellule) === "ANIM").map(m => String(m.PJ_envoi || "")).join(" ");
-  const auto = (zone, r) => { const deja = envoyes(r); D.docs.filter(d => d.inject === Number(r.N) && !deja.includes(d.id + ":")).forEach(d => zone.joindreDocument(d.id, d.nom)); };
+  const auto = (zone, r) => { if (r.libre) return; const deja = envoyes(r); D.docs.filter(d => d.inject === Number(r.N) && !deja.includes(d.id + ":")).forEach(d => zone.joindreDocument(d.id, d.nom)); };
   const pE = document.querySelector('[data-place="zoneEnvoi"]'), pR = document.querySelector('[data-place="zoneRep"]');
   if (pE && carte) { if (ctxEnvoi !== carte.id) { ctxEnvoi = carte.id; zEnvoi.vider(); auto(zEnvoi, carte); } pE.appendChild($("zoneEnvoi")); }
   if (pR && mOuvert) { if (ctxRep !== mOuvert.id) { ctxRep = mOuvert.id; zRep.vider(); auto(zRep, mOuvert.inj); } pR.appendChild($("zoneRep")); }
@@ -462,7 +472,7 @@ document.addEventListener("click", async e => {
     const texte = (brouillons[m.id] || "").trim(), pj = zRep ? zRep.valeur() : "";
     if (zRep && zRep.occupee()) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
     if (!texte && !pj) { const t = document.querySelector(`[data-brouillon="${m.id}"]`); t && t.focus(); erreur("Écrivez une réponse ou joignez un document."); return; }
-    const objet = /^re\s*:/i.test(m.Objet || "") ? m.Objet : "RE : " + (m.Objet || objetDe(m.inj));
+    const objet = /^re\s*:/i.test(m.Objet || "") ? m.Objet : "RE : " + (m.Objet || objetDe(m.inj) || "votre message");
     const act = [message({de: m.A_nom || m.inj.Emetteur, a: celMsg(m.De_cellule), objet, texte, n: m.inj.N, fil: Number(m.Fil) || m.id, pj}), maj];
     if (notes[m.inj.id] !== undefined) act.push(ch(m.inj, noteDe(m.inj)));
     b.disabled = true; rangerZones();
