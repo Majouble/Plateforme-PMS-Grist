@@ -99,6 +99,20 @@
   .it.autre { color:#8A919C; } .it.autre b, .it.autre .qui { color:#8A919C; font-weight:600; }
   .it.reserve { opacity:.5; } .it.reserve.sel { opacity:1; }
   #vueListe button { min-height:30px; font-size:13px; }
+  /* Colonne de gauche : reste visible et défile seule ; elle suit l'inject en cours (voir suivreListe). */
+  @media (min-width:761px) {
+    #gauche { position:sticky; top:calc(var(--haut-barre, 60px) + 10px); max-height:calc(100vh - var(--haut-barre, 60px) - 24px); }
+    #carteListe { display:flex; flex-direction:column; min-height:0; flex:0 1 auto; }
+    #liste { overflow-y:auto; min-height:0; overscroll-behavior:contain; position:relative; }
+  }
+  /* Bulles réduites autour de la carte : inject précédent (ou dernier validé) au-dessus, suivant en dessous. */
+  .voisin { display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; font-weight:400; min-height:0; padding:7px 12px;
+    border:1px solid #DADDE2; border-radius:10px; background:#F7F8F9; color:#3D434D; }
+  .voisin:hover { background:#EEF0F3; }
+  .voisin .l1 { display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:14px; }
+  .voisin .extrait { font-size:14px; color:#555B66; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .voisin.avant { margin-bottom:8px; } .voisin.apres { margin-top:8px; }
+  .voisin .sens { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:#8A919C; }
   .st { font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; }
   .st.joue, .st.annule { background:none; color:#8A919C; padding:0; }
   .st.venir { border:0; color:#5F6672; background:none; padding:0; font-weight:500; }
@@ -127,7 +141,7 @@
 <main>
   <section id="gauche" style="display:flex;flex-direction:column;gap:14px">
     <button type="button" class="noir" id="btnNouveau" style="width:100%">+ Nouvel inject</button>
-    <div class="carte" style="padding:12px 12px 6px"><h2>Mes injects</h2><div id="vueListe" class="bascule" role="group" aria-label="Injects affichés" style="margin:2px 0 6px"></div><div id="liste"></div></div>
+    <div class="carte" id="carteListe" style="padding:12px 12px 6px"><h2>Mes injects</h2><div id="vueListe" class="bascule" role="group" aria-label="Injects affichés" style="margin:2px 0 6px"></div><div id="liste"></div></div>
     <details class="carte" style="padding:8px 14px"><summary>Signaler à la direction</summary>
       <form id="formRem" style="display:flex;flex-direction:column;gap:8px;margin:6px 0 8px">
         <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
@@ -369,7 +383,9 @@ function rendre() {
     return `<button type="button" class="it ${regul ? "reserve" : "autre " + s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span><span class="st venir">${lib}</span></span><span class="qui">${esc(r.Emetteur)} · ${esc(String(r.Animateur || ""))}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(CEL[cel(r)])}` : ""}</span></button>`; };
   const lignes = [...mes.map(r => [r, ligneMienne(r)]), ...autres.map(r => [r, ligneLecture(r, false)]), ...reserve.map(r => [r, ligneLecture(r, true)])]
     .sort((a, b) => echeance(a[0]) - echeance(b[0]) || Number(a[0].N || 0) - Number(b[0].N || 0));
+  const defil = $("liste").scrollTop;
   $("liste").innerHTML = lignes.map(x => x[1]).join("") || `<p class="vide">Aucun inject pour ${esc(ani || "?")}.</p>`;
+  $("liste").scrollTop = defil;                // le rafraîchissement ne fait pas remonter la liste
 
   // centre : réponses en attente (la plus ancienne ouverte), puis l'inject choisi ou le prochain
   const prochain = mes.find(r => !fait(statut(r, H)));
@@ -377,7 +393,13 @@ function rendre() {
   const choisi = mes.find(r => r.id === sel) || null;
   const lu = choisi ? null : [...autres, ...reserve].find(r => r.id === sel) || null;     // inject d'un autre ou en réserve
   const mOuvert = att.find(m => m.id === ouvert) || att[0];
-  const sig = JSON.stringify([ani, sel, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
+  // bulles : précédent (dernier validé si on suit le chrono) et suivant de l'inject affiché en grand
+  const ordre = [...mes].filter(r => !reserve.includes(r)).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
+  const ref = choisi || prochain, iRef = ref ? ordre.indexOf(ref) : -1;
+  const avant = !ref ? null : !choisi && dernierJoue && dernierJoue !== ref ? dernierJoue : iRef > 0 ? ordre[iRef - 1] : null;
+  const apres = !ref ? null : choisi ? ordre[iRef + 1] || null : ordre.slice(iRef + 1).find(r => !fait(statut(r, H))) || null;
+  suivreListe(choisi || lu || prochain);
+  const sig = JSON.stringify([avant && [avant.id, avant.Statut], apres && apres.id, ani, sel, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
     [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0))]);
   if (sig === sigCorps) return;                // rien de neuf : on ne touche pas aux saisies en cours
   sigCorps = sig;
@@ -391,15 +413,44 @@ function rendre() {
   let h = "", carte = null;
   if (att.length) h += `<div><h2>À répondre (${att.length})</h2>${lignesAttente}${mGrand ? blocReponse(mGrand, dernierJoue) : ""}</div>`;
   if (lu) h += `<div>${carteLecture(lu, H)}${revenir}</div>`;
-  else if (choisi && !mChoisi) { carte = choisi; h += `<div>${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${revenir}</div>`; }
+  else if (choisi && !mChoisi) { carte = choisi; h += `<div>${bulle(avant, "avant", H)}${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${bulle(apres, "apres", H)}${revenir}</div>`; }
   else if (choisi) h += revenir;
-  else if (prochain && !(mOuvert && mOuvert.inj.id === prochain.id)) { carte = prochain; h += carteInject(prochain, H, "Prochain inject", rattache.parInj.get(prochain.id) || []); }
+  else if (prochain && !(mOuvert && mOuvert.inj.id === prochain.id)) { carte = prochain; h += bulle(avant, "avant", H) + carteInject(prochain, H, "Prochain inject", rattache.parInj.get(prochain.id) || []) + bulle(apres, "apres", H); }
   else if (!prochain) h += `<div class="carte"><h2>Plus rien à jouer</h2><p class="vide">Tous vos injects sont pointés.</p></div>`;
   rangerZones(); $("corps").innerHTML = h;
   placerZones(mGrand, carte);
   document.querySelectorAll("[data-pj-msg]").forEach(z => { const m = D.msg.find(x => x.id === Number(z.dataset.pjMsg)); if (m && window.PiecesJointes) PiecesJointes.afficher(z, m, ""); });
   if (focus) { const e = document.querySelector(`[data-cle="${focus}"]`); if (e) { e.focus(); const n = e.value.length; try { e.setSelectionRange(n, n); } catch (x) {} } }
 }
+
+// ---------- bulles réduites et suivi de la liste ----------
+function bulle(r, sens, H) {
+  if (!r) return "";
+  const s = statut(r, H);
+  const etat = s === "joue" ? (r.Heure_reelle ? "joué à " + heure(r.Heure_reelle) : "joué") : s === "annule" ? "annulé" : "";
+  const titre = sens === "avant" ? (s === "joue" ? "Dernier validé" : "Précédent") : "Ensuite";
+  return `<button type="button" class="voisin ${sens}" data-sel="${r.id}" title="Afficher cet inject en grand">
+    <span class="l1"><span class="sens">${titre}</span><b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${icone(r)}<span>${esc(r.Emetteur)} → ${esc(r.Destinataire || CEL[cel(r)] || "")}</span>${etat ? `<span class="lbl">· ${esc(etat)}</span>` : ""}</span>
+    <span class="extrait">${esc(court(r.Inject, 160))}</span></button>`;
+}
+// La liste de gauche se place sur l'inject en cours (choisi, ou prochain à jouer), avec un ou deux injects
+// passés visibles au-dessus. Si l'animateur fait défiler la liste lui-même, on le laisse tranquille 20 s.
+let cibleListe = null, defileMain = 0;
+["wheel", "touchmove", "keydown", "mousedown"].forEach(t => $("liste").addEventListener(t, () => { defileMain = Date.now(); }, {passive: true}));
+function suivreListe(r) {
+  const id = r ? r.id : null;
+  requestAnimationFrame(() => {
+    const L = $("liste"), e = id && L.querySelector(`[data-sel="${id}"]`);
+    if (!e || L.scrollHeight <= L.clientHeight) { cibleListe = id; return; }
+    const haut = e.offsetParent === L ? e.offsetTop : e.offsetTop - L.offsetTop, visible = haut >= L.scrollTop && haut + e.offsetHeight <= L.scrollTop + L.clientHeight;
+    if (Date.now() - defileMain < 20000) return;
+    if (id === cibleListe && visible) return;
+    cibleListe = id;
+    L.scrollTo({top: Math.max(0, haut - Math.min(110, L.clientHeight * 0.25)), behavior: "smooth"});
+  });
+}
+function hauteurBarre() { const b = document.querySelector(".barre"); if (b) document.documentElement.style.setProperty("--haut-barre", b.offsetHeight + "px"); }
+window.addEventListener("resize", hauteurBarre); setTimeout(hauteurBarre, 0); setTimeout(hauteurBarre, 1500);
 
 // ---------- pièces jointes : documents de l'inject joints d'office tant qu'ils n'ont pas été envoyés ----------
 let zEnvoi = null, zRep = null, ctxEnvoi = null, ctxRep = null;
