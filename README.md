@@ -147,13 +147,15 @@ Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules o
 - Les pages créées par l'import (Publications, Parametres) restent visibles des cellules, en lecture et filtrées. On peut les retirer (les données restent dans « Données brutes »).
 
 Installation :
-1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages` et `Comptes`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 16 règles, page Messagerie). Grist recharge la page.
+1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages`, `Comptes` et `Documents`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 16 règles, page Messagerie). Grist recharge la page.
 2. Ajouter une ligne par cellule (74, 73, ACAD : un lien est créé) et une par formateur non propriétaire (ANIM, nom `ANI 3`, e-mail de connexion).
 3. Passer l'accès public à **Éditeur**, puis ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.
 
 Un propriétaire peut prévisualiser l'écran d'une cellule avec `messagerie.html?cellule=74` dans l'URL du widget (l'étanchéité ne s'applique pas à lui). Dans la vue animation, `?ani=ANI%203` fixe le code de l'animateur pour un propriétaire.
 
 **Pièces jointes** (méthode reprise de PRISME, composant `widgets/composants/pieces-jointes.js`) : photos, PDF, documents Office et OpenDocument, texte, CSV, courriels, zip ; SVG, HTML, XML et JavaScript refusés. Une photo de plus de 1,5 Mo est réduite (2 048 px, JPEG). Les fichiers restent dans le document Grist (colonne `PJ`, type Pièces jointes). Comme l'envoi par l'API ne porte pas la clé du lien, le widget écrit « numéro:empreinte:nom » dans `PJ_envoi` et la colonne `PJ` (formule) ne retient que les pièces dont l'empreinte SHA-1 correspond : on ne peut pas citer la pièce d'une autre cellule en devinant son numéro. À la lecture, le widget ajoute la clé du lien au téléchargement ; Grist ne sert une pièce qu'à qui peut lire le message qui la cite. Seuls les images, PDF et textes s'ouvrent dans un onglet (adresse `blob:`) ; le reste se télécharge. Testé : la 73 et un lien sans clé reçoivent un refus sur les pièces de la 74 ; une fausse empreinte ne joint rien.
+
+**Documents de l'exercice.** Un propriétaire dépose une fois les documents fictifs (tableaux, fiches, photos) dans la page `Documents`, une ligne par fichier avec le n° de l'inject. L'animation les joint ensuite depuis la messagerie (menu « Document de l'exercice »), sans fichier sur son poste ; « Préparer » un inject joint d'office ses documents. Le widget télécharge la pièce, calcule son empreinte et cite son numéro : rien n'est renvoyé. La table `Documents` n'a pas de règle propre : la règle « toutes les tables » la cache aux cellules, qui ne reçoivent que les pièces qu'on leur envoie. Les documents restent dans Grist, jamais sur GitHub.
 
 Limites de cette version : l'état « lu » d'une cellule est gardé sur chaque poste ; la feuille de route et la page Direction ne sont pas encore reliées à la messagerie (l'envoi des injects se fait depuis la vue animation, bouton « Injects à envoyer »).
 

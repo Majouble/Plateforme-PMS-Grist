@@ -66,7 +66,7 @@
   <div class="card" style="border-style:dashed">
     <h2>4. Messagerie entre cellules (facultatif)</h2>
     <p class="aide">Ajoute une messagerie par cellule (Rectorat, DSDEN 73, DSDEN 74, animation). Rien ne change tant que vous ne cliquez pas sur « Installer ». Chaque cellule entre par <b>son lien personnel</b> (link key), que vous pouvez régénérer à tout moment. Les règles d'accès ferment alors le document par défaut : hors équipe, aucun accès, sauf le fil Nuée publié et, pour une cellule, ses propres messages.</p>
-    <p class="aide"><b>Avant de donner les liens :</b> (1) déclarer ci-dessous chaque formateur non propriétaire en ANIM avec son e-mail de connexion, sinon il perd l'accès au chrono ; (2) passer l'accès public du document à <b>Éditeur</b> (un lecteur ne peut rien écrire, même avec un lien) ; (3) ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.</p>
+    <p class="aide"><b>Avant de donner les liens :</b> (1) déclarer ci-dessous chaque formateur non propriétaire en ANIM avec son e-mail de connexion, sinon il perd l'accès au chrono ; (2) passer l'accès public du document à <b>Éditeur</b> (un lecteur ne peut rien écrire, même avec un lien) ; (3) ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre ; (4) si l'animation doit joindre des documents fictifs (tableaux, fiches, photos), les déposer dans la page <b>Documents</b>, une ligne par fichier avec le n° de l'inject : l'animation les joint ensuite depuis la messagerie, sans fichier sur son poste. Les cellules ne voient pas cette page.</p>
     <div id="msgEtat"></div>
     <div class="ligne" style="margin-top:10px"><button class="noir" id="btnMsg">Installer ce qui manque</button><button id="btnMsgMaj">Actualiser</button></div>
     <h3 style="margin:16px 0 4px;font-size:15px">Comptes et liens</h3>
@@ -350,7 +350,11 @@ const MSG_TABLES = {
   Messages: [["Heure", "DateTime:Europe/Paris"], ["De_cellule", "Text"], ["De_nom", "Text"], ["A_cellule", "Text"], ["A_nom", "Text"], ["Objet", "Text"], ["Texte", "Text"],
              ["Inject", "Numeric"], ["Fil", "Numeric"], ["Envoye_par", "Text"], ["Traite", "Bool"], ["PJ_envoi", "Text"], ["PJ", "Attachments", FORMULE_PJ]],
   Comptes: [["Cellule", "Choice"], ["Nom", "Text"], ["Email", "Text"], ["Cle", "Text"]],
+  // documents fictifs de l'exercice, déposés une fois par un propriétaire ; l'animation les joint sans fichier local.
+  // Aucune règle propre : la règle « toutes les tables » les cache à tout ce qui n'est pas l'équipe.
+  Documents: [["Nom", "Text"], ["Inject", "Numeric"], ["Fichier", "Attachments"], ["Fichier_nom", "Text", '$Fichier[0].fileName if $Fichier else ""'], ["Note", "Text"]],
 };
+const PAGES_GARDEES = ["Documents"];        // tables créées dont la page reste (dépôt des fichiers par un propriétaire)
 const MSG_ATTRIBUTS = [
   {name: "Compte", tableId: "Comptes", lookupColId: "Cle", charId: "LinkKey.cle"},
   {name: "Membre", tableId: "Comptes", lookupColId: "Email", charId: "Email"},
@@ -456,7 +460,7 @@ $("btnMsg").onclick = async () => {
     const cols = await lire("_grist_Tables_column") || [], tabs = await lire("_grist_Tables") || [];
     const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
     // pages créées d'office par AddTable : retirées (les données restent dans « Données brutes »), pour qu'une cellule ne voie que ses pages
-    for (const t of tabs.filter(x => crees.includes(x.tableId) && x.primaryViewId)) await agir([["RemoveView", t.primaryViewId]]);
+    for (const t of tabs.filter(x => crees.includes(x.tableId) && !PAGES_GARDEES.includes(x.tableId) && x.primaryViewId)) await agir([["RemoveView", t.primaryViewId]]);
     const colCel = cols.find(c => c.parentId === tRef.Comptes && c.colId === "Cellule");
     if (colCel && !String(colCel.widgetOptions || "").includes("ANIM"))
       await agir([["UpdateRecord", "_grist_Tables_column", colCel.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74", "ANIM"]})}]]);

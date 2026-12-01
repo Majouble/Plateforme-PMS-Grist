@@ -66,6 +66,7 @@
   .inj { padding:10px 0; border-top:1px solid #ECEEF1; display:flex; gap:10px; align-items:flex-start; }
   .pj-zone { display:flex; flex-direction:column; gap:6px; } .pj-ajout { align-self:flex-start; min-height:34px; font-size:14px; }
   .pj-liste { display:flex; gap:6px; flex-wrap:wrap; }
+  .pj-boutons { display:flex; gap:8px; flex-wrap:wrap; align-items:center; } .pj-docs { font-size:14px; min-height:34px; padding:4px 8px; max-width:100%; }
   .pj-puce { display:inline-flex; gap:6px; align-items:center; border:1px solid #C5CAD3; border-radius:999px; padding:2px 4px 2px 10px; font-size:13px; background:#fff; }
   .pj-puce button { min-height:26px; padding:0 8px; border:0; background:none; } .pj-puce.pj-ko { border-color:#C8102E; color:#8E0C21; } .pj-taille { color:#555B66; }
   .pj { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; } .pj:empty { display:none; }
@@ -140,7 +141,8 @@
 // MAESTRO · Messagerie entre cellules.
 // Définit : identifier(), fils(), rendre…(), envoi des messages et des injects, boucle de chargement.
 // Utilise : tables Messages (les échanges), Comptes (cellule de la personne : sa clé de lien ou son e-mail),
-//           Parametres (heure scénario) et, pour l'équipe seulement, Injects. API grist-plugin-api.
+//           Parametres (heure scénario) et, pour l'équipe seulement, Injects et Documents (documents fictifs à joindre).
+//           API grist-plugin-api.
 // L'étanchéité n'est PAS faite ici : ce sont les règles d'accès du document qui ne transmettent à un compte
 // que les messages de sa cellule. Le widget se contente d'afficher ce que Grist lui donne.
 {
@@ -151,7 +153,7 @@ const NOM = { ...CEL, ANIM: "Animation" };
 const params = new URLSearchParams(location.search);
 
 let moi = null;                 // {cellule, nom, equipe, apercu}
-let D = { msg: [], msgCols: new Set(), inj: [], P: null, injCols: new Set() };
+let D = { msg: [], msgCols: new Set(), inj: [], P: null, injCols: new Set(), docs: [] };
 let vue = "vide", filSel = null, onglet = "FIL", filtre = "", injPrep = null, injTous = false, dernierNb = null;
 let lus = new Set();
 
@@ -401,6 +403,13 @@ function zonesPJ() {
   const actif = D.msgCols.has("PJ_envoi") && window.PiecesJointes;
   $("pjRep").hidden = $("pjNv").hidden = !actif;
   if (actif && !zoneRep) { zoneRep = PiecesJointes.creerZone($("pjRep")); zoneNv = PiecesJointes.creerZone($("pjNv")); }
+  if (zoneRep && zoneRep.documents) { zoneRep.documents(D.docs); zoneNv.documents(D.docs); }
+}
+// documents de l'exercice (table Documents, équipe seulement) : [{id, nom, inject}], triés par n° d'inject
+function documentsDe(lignesDoc) {
+  return (lignesDoc || []).flatMap(r => { const id = (Array.isArray(r.Fichier) ? r.Fichier : []).find(v => typeof v === "number");
+    return id ? [{id, nom: String(r.Fichier_nom || r.Nom || `pièce ${id}`), inject: Number(r.Inject) || null}] : []; })
+    .sort((a, b) => (a.inject || 1e9) - (b.inject || 1e9) || a.nom.localeCompare(b.nom));
 }
 const pjDe = zone => zone ? zone.valeur() : "";
 const pjOccupee = zone => !!(zone && zone.occupee());
@@ -445,6 +454,7 @@ function ouvrirNouveau(prep) {
     $("lblChrono").hidden = !!prep;
     $("nvInjLib").textContent = prep ? `L'inject n°${prep.N} sera noté « Joué » à l'heure d'envoi.` : "";
   }
+  if (zoneNv) { zoneNv.vider(); if (prep && zoneNv.joindreDocument) D.docs.filter(d => d.inject === Number(prep.N)).forEach(d => zoneNv.joindreDocument(d.id, d.nom)); }
   rendre(); (moi.equipe ? $("nvDe") : $("nvObjet")).focus();
 }
 $("btnNouveau").onclick = () => ouvrirNouveau(null);
@@ -530,8 +540,9 @@ async function charger() {
     }
     const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
     if (!msg) { erreur("Table « Messages » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
-    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.msgCols = msg.cols; D.P = par && par[0] || null; zonesPJ();
-    if (moi.equipe) { const inj = await lire("Injects"); D.inj = inj || []; D.injCols = inj ? inj.cols : new Set(); }
+    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.msgCols = msg.cols; D.P = par && par[0] || null;
+    if (moi.equipe) { const [inj, docs] = await Promise.all([lire("Injects"), lire("Documents")]); D.inj = inj || []; D.injCols = inj ? inj.cols : new Set(); D.docs = documentsDe(docs); }
+    zonesPJ();
     // contacts proposés : contacts simulés déjà rencontrés (+ émetteurs du chrono pour l'animation)
     const noms = new Set();
     D.msg.forEach(m => { if (celDe(m.De_cellule) === "ANIM" && m.De_nom) noms.add(String(m.De_nom)); if (celDe(m.A_cellule) === "ANIM" && m.A_nom) noms.add(String(m.A_nom)); });

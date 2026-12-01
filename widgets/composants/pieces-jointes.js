@@ -1,7 +1,9 @@
 // MAESTRO · composant « pièces jointes » pour les widgets Grist (méthode reprise de PRISME).
 //
 // Définit : window.PiecesJointes = { creerZone, afficher, CHAMP_LIEN }
-//   creerZone(conteneur, {surChangement}) → { valeur(), occupee(), vider() } : choix et envoi immédiat des fichiers.
+//   creerZone(conteneur, {surChangement}) → { valeur(), occupee(), vider(), documents(liste), joindreDocument(id, nom) } :
+//     choix et envoi immédiat des fichiers ; documents(liste) affiche un menu de documents déjà rangés dans Grist
+//     (liste = [{id, nom, inject}], id = numéro de la pièce dans Grist), joindreDocument() en joint un sans le renvoyer.
 //   afficher(conteneur, message, cleLien) : liste des pièces d'un message, ouverture ou téléchargement.
 // Utilise : grist.docApi.getAccessToken (jeton non limité à la lecture : un jeton « lecture seule » ferait traiter
 //   un propriétaire comme simple lecteur), l'API REST du document (/attachments), crypto.subtle (SHA-1).
@@ -13,6 +15,8 @@
 //   l'empreinte SHA-1 correspond au fichier enregistré par Grist. Deviner un numéro ne suffit pas.
 // - Lecture : GET /attachments/<n>/download avec le jeton ET la clé du lien (&cle_=…), car le jeton ne la porte pas.
 //   Grist ne sert une pièce qu'à qui peut lire une cellule qui la cite : l'étanchéité des messages s'applique.
+// - Documents de l'exercice (équipe d'animation) : la pièce est déjà dans Grist (table Documents). Le widget la
+//   télécharge, calcule son empreinte et cite son numéro : rien n'est renvoyé, et aucun fichier local n'est nécessaire.
 // - Sécurité : SVG, HTML, XML et JavaScript sont refusés à l'envoi. À la lecture, seuls les types qui ne peuvent pas
 //   exécuter de script s'ouvrent dans un onglet (adresse blob:, le jeton n'apparaît jamais) ; le reste est téléchargé.
 (function () {
@@ -59,9 +63,11 @@
   // ---------- zone d'envoi ----------
   function creerZone(conteneur, options = {}) {
     let pieces = [];                                // {nom, taille, etat: "envoi"|"ok"|"erreur", id, h, message}
-    conteneur.innerHTML = `<div class="pj-zone"><button type="button" class="pj-ajout">📎 Joindre des fichiers ou des photos</button>
+    conteneur.innerHTML = `<div class="pj-zone"><div class="pj-boutons"><button type="button" class="pj-ajout">📎 Joindre des fichiers ou des photos</button>
+      <select class="pj-docs" hidden aria-label="Joindre un document de l'exercice"></select></div>
       <input type="file" multiple accept="${ACCEPTES}" hidden aria-label="Choisir des fichiers"><div class="pj-liste"></div></div>`;
-    const entree = conteneur.querySelector("input"), liste = conteneur.querySelector(".pj-liste");
+    const entree = conteneur.querySelector("input"), liste = conteneur.querySelector(".pj-liste"), menu = conteneur.querySelector(".pj-docs");
+    let signatureDocs = "";
     const dessiner = () => {
       liste.innerHTML = pieces.map((p, i) => `<span class="pj-puce${p.etat === "erreur" ? " pj-ko" : ""}">${p.etat === "envoi" ? "⏳" : p.etat === "ok" ? "📎" : "⚠"} ${esc(p.nom)} <span class="pj-taille">${p.etat === "erreur" ? esc(p.message) : taille(p.taille)}</span>
         <button type="button" data-pj-retirer="${i}" aria-label="Retirer ${esc(p.nom)}">✕</button></span>`).join("");
@@ -82,7 +88,30 @@
         dessiner();
       }
     };
+    async function joindreDocument(id, nom) {      // document déjà dans Grist : on cite son numéro et son empreinte
+      if (pieces.some(p => p.id === id && p.etat !== "erreur")) return;
+      const p = {nom: nom || `pièce ${id}`, taille: 0, etat: "envoi"}; pieces.push(p); dessiner();
+      try {
+        const j = await jeton();
+        const r = await fetch(`${j.baseUrl}/attachments/${id}/download?auth=${encodeURIComponent(j.token)}`);
+        if (!r.ok) throw new Error(`document inaccessible (${r.status})`);
+        const brut = await r.blob(), dispo = r.headers.get("Content-Disposition") || "";
+        const m = dispo.match(/filename\*=UTF-8''([^;]+)/i) || dispo.match(/filename="?([^";]+)"?/i);
+        if (m) { try { p.nom = decodeURIComponent(m[1]); } catch (e) { p.nom = m[1]; } }
+        if (REFUSES.test(p.nom)) throw new Error("type refusé (peut contenir du code)");
+        p.taille = brut.size; p.h = await empreinte(brut); p.id = id; p.etat = "ok";
+      } catch (e) { p.etat = "erreur"; p.message = e.message; }
+      dessiner();
+    }
+    menu.onchange = () => { const o = menu.selectedOptions[0]; if (o && o.value) joindreDocument(Number(o.value), o.dataset.nom); menu.value = ""; };
     return {
+      documents: docs => {                          // [{id, nom, inject}] : menu affiché seulement s'il y a des documents
+        const sig = JSON.stringify(docs || []); if (sig === signatureDocs) return; signatureDocs = sig;
+        menu.hidden = !(docs && docs.length);
+        menu.innerHTML = `<option value="">📂 Document de l'exercice…</option>` + (docs || []).map(d =>
+          `<option value="${Number(d.id)}" data-nom="${esc(d.nom)}">${d.inject ? `n°${esc(d.inject)} · ` : ""}${esc(d.nom)}</option>`).join("");
+      },
+      joindreDocument,
       valeur: () => pieces.filter(p => p.etat === "ok").map(p => `${p.id}:${p.h}:${encodeURIComponent(p.nom)}`).join(" "),
       occupee: () => pieces.some(p => p.etat === "envoi"),
       vider: () => { pieces = []; dessiner(); },
