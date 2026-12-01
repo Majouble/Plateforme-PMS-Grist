@@ -10,7 +10,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | Facultatif : l'ancienne régie presse (même horloge, même publication). Inutile si la page Direction est ouverte. |
-| `widgets/direction.html` | La page de la DIRANIM (ANI 1) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
+| `widgets/direction.html` | La page de la DIRANIM (direction d'animation) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
 | `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `widgets/feuille-de-route.html` | Nouvelle feuille de route avec la messagerie intégrée : injects mail et téléphone distingués, envoi par la messagerie avec les documents de l'inject, réponses des cellules à traiter sur place (même sur un inject ancien), réaction de la cellule. Remplace `animateur.html` quand la messagerie est installée. |
@@ -93,12 +93,12 @@ Tables utilisées (onglets du kit) :
 |---|---|---|
 | `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (ACAD, 73, 74, TOUS), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé, Réserve ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate**, **Repliques**, **Relance** | copie du « Chrono maître », plus les injects de régulation (n°101 et suivants, Statut « Réserve ») |
 | `Echeances` | Heure, H_plus, Libelle, Cellule, Source, Etat (Choix : Tenue, Manquée ; vide = automatique), Commentaire | points de situation, audioconférence, points presse |
-| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANI 2… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
+| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANIM 73… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
 
 1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction.html`, accès **Accès complet au document**.
 2. Cinq onglets :
    - **Tour de contrôle** : horloge scénario, frise des injects par cellule avec le trait « maintenant », ce qui part dans les 10 minutes, échéances, charge des cellules (injects reçus en 15 min), remontées, état du fil Nuée ;
-   - **Par animateur** : une ligne par ANI sur une heure glissante, pour voir qui est en retard ;
+   - **Par animateur** : une ligne par animateur sur une heure glissante, pour voir qui est en retard ;
    - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte ;
    - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail ;
    - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La page Direction publie aussi elle-même les posts « Prêt » à leur heure (bouton **Nuée : auto / manuel** dans la barre du haut) et fait monter l'engagement. Si elle est fermée, les feuilles de route des animateurs prennent le relais pour la publication (pas pour l'engagement).
@@ -108,7 +108,7 @@ Tables utilisées (onglets du kit) :
 6. Le formulaire du bas sert aussi à **envoyer une consigne** à un animateur (liste « Consigne pour »).
 
 ### 3 ter. Page « Feuille de route » (animateurs)
-1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son code en haut (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANI%202` à l'URL (une page par animateur).
+1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son nom en haut (DIRANIM, ANIM 73, ANIM 74, ANIM ACAD, ANIM RENFORT, tels qu'écrits dans la colonne Animateur) (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANIM%2073` à l'URL (une page par animateur).
 
    **Avec la messagerie** : remplacer `animateur.html` par `feuille-de-route.html` dans l'URL du widget (même accès complet). La page montre en haut les messages des cellules à traiter, la plus ancienne d'abord : réponse sur l'inject du jour, sur un inject ancien (bandeau orange « Réponse à un inject précédent ») ou nouveau sujet adressé à un de ses personnages (rattaché au dernier échange avec ce contact). Un inject « Mail » part par la messagerie (bouton « Envoyer ») avec les documents de l'inject joints d'office ; un inject téléphone se pointe « Appel passé ». La réaction de la cellule s'écrit sur chaque carte (colonne `Note_animateur`). Pour un mail, l'objet et le texte se modifient sur la carte avant l'envoi : le message part tel qu'il est écrit, le texte du chrono ne change pas. Sur la carte d'un inject pas encore joué, le sélecteur « ✉ Mail / 📞 Téléphone » change son moyen (colonne `Moyen`). Le bouton « + Nouvel inject » ajoute un inject au chrono de l'animateur (contact joué, cellule, mail ou téléphone, texte, pièce jointe) : joué tout de suite (un mail part par la messagerie) ou planifié à une heure scénario. Les messages adressés à un contact qu'aucun animateur ne joue restent dans la page Messagerie.
 2. Trois colonnes :
@@ -151,10 +151,10 @@ Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules o
 
 Installation :
 1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages`, `Comptes` et `Documents`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 16 règles, page Messagerie). Grist recharge la page.
-2. Ajouter une ligne par cellule (74, 73, ACAD : un lien est créé) et une par formateur non propriétaire (ANIM, nom `ANI 3`, e-mail de connexion).
+2. Ajouter une ligne par cellule (74, 73, ACAD : un lien est créé) et une par formateur non propriétaire (ANIM, nom `ANIM 74`, e-mail de connexion).
 3. Passer l'accès public à **Éditeur**, puis ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.
 
-Un propriétaire peut prévisualiser l'écran d'une cellule avec `messagerie.html?cellule=74` dans l'URL du widget (l'étanchéité ne s'applique pas à lui). Dans la vue animation, `?ani=ANI%203` fixe le code de l'animateur pour un propriétaire.
+Un propriétaire peut prévisualiser l'écran d'une cellule avec `messagerie.html?cellule=74` dans l'URL du widget (l'étanchéité ne s'applique pas à lui). Dans la vue animation, `?ani=ANIM%2074` fixe le code de l'animateur pour un propriétaire.
 
 **Pièces jointes** (méthode reprise de PRISME, composant `widgets/composants/pieces-jointes.js`) : photos, PDF, documents Office et OpenDocument, texte, CSV, courriels, zip ; SVG, HTML, XML et JavaScript refusés. Une photo de plus de 1,5 Mo est réduite (2 048 px, JPEG). Les fichiers restent dans le document Grist (colonne `PJ`, type Pièces jointes). Comme l'envoi par l'API ne porte pas la clé du lien, le widget écrit « numéro:empreinte:nom » dans `PJ_envoi` et la colonne `PJ` (formule) ne retient que les pièces dont l'empreinte SHA-1 correspond : on ne peut pas citer la pièce d'une autre cellule en devinant son numéro. À la lecture, le widget ajoute la clé du lien au téléchargement ; Grist ne sert une pièce qu'à qui peut lire le message qui la cite. Seuls les images, PDF et textes s'ouvrent dans un onglet (adresse `blob:`) ; le reste se télécharge. Testé : la 73 et un lien sans clé reçoivent un refus sur les pièces de la 74 ; une fausse empreinte ne joint rien.
 

@@ -77,9 +77,9 @@
   <div class="card" style="max-width:900px">
     <h3>Noter une remontée ou envoyer une consigne</h3>
     <form id="formRem" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-      <select id="remAuteur" aria-label="Auteur"><option>Direction</option><option>ANI 2</option><option>ANI 3</option><option>ANI 4</option><option>ANI 6</option><option>OBS A</option><option>OBS B</option><option>OBS C</option></select>
+      <select id="remAuteur" aria-label="Auteur"><option>Direction</option><option>ANIM 73</option><option>ANIM 74</option><option>ANIM ACAD</option><option>ANIM RENFORT</option><option>OBS A</option><option>OBS B</option><option>OBS C</option></select>
       <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
-      <select id="remPour" aria-label="Consigne pour" title="Pour envoyer une consigne à un animateur (colonne Pour de Remontees)"><option value="">Simple remontée</option><option value="Tous">Consigne : tous les animateurs</option><option>ANI 2</option><option>ANI 3</option><option>ANI 4</option><option>ANI 6</option></select>
+      <select id="remPour" aria-label="Consigne pour" title="Pour envoyer une consigne à un animateur (colonne Pour de Remontees)"><option value="">Simple remontée</option><option value="Tous">Consigne : tous les animateurs</option><option>ANIM 73</option><option>ANIM 74</option><option>ANIM ACAD</option><option>ANIM RENFORT</option></select>
       <input id="remTexte" aria-label="Remontée" placeholder="Ce qui se passe dans la cellule…" style="flex:1 1 280px">
       <button class="noir" type="submit">Ajouter</button>
     </form>
@@ -95,7 +95,10 @@
 const T0_SCENARIO = 14 * 60, DUREE = 120, TOLERANCE = 2, PERIODE_MS = 5000;
 const T = { inj: "Injects", ech: "Echeances", rem: "Remontees", par: "Parametres", pub: "Publications" };
 const CEL = { ACAD: ["Rectorat", "#2346A0"], "73": ["DSDEN 73", "#0F7B6C"], "74": ["DSDEN 74", "#8A4FBF"], TOUS: ["Toutes", "#5B6270"] };
-const ROLES = { "ANI 1": "DIRANIM (direction d'animation), national et presse", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 6": "Renfort terrain 73/74" };
+// Noms des animateurs (colonne Injects.Animateur). Les anciens codes ANI n restent reconnus tant que le kit n'est pas réimporté.
+const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73": "Terrain Savoie", "ANIM 74": "Terrain Haute-Savoie",
+  "ANIM ACAD": "Environnement académique", "ANIM RENFORT": "Renfort terrain 73/74",
+  "ANI 1": "Direction d'animation, national et presse", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 6": "Renfort terrain 73/74" };
 const LIB = { joue: "Joué", avenir: "À venir", alancer: "À lancer", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
 
 let D = { inj: [], reg: [], ech: [], rem: [], pub: [], P: null, cols: {} }, vue = "tour", sel = null, arme = null, minuteAff = null;

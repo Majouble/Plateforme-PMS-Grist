@@ -82,13 +82,17 @@
 
 <script>
 // Widget « Feuille de route animateur » pour Grist. Accès requis : accès complet au document.
-// Un animateur choisit son code (ANI 2…) ou l'URL le fixe : animateur.html?ani=ANI%202
+// Un animateur choisit son code (ANIM 73…) ou l'URL le fixe : animateur.html?ani=ANIM%2073
 // Tables : Injects (chrono maître), Remontees (consignes de la direction, colonne Pour), Parametres (horloge partagée).
 {
 const T0_SCENARIO = 14 * 60, TOLERANCE = 2, PERIODE_MS = 5000;
 const T = { inj: "Injects", rem: "Remontees", par: "Parametres" };
 const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74", TOUS: "Toutes" };
-const ROLES = { "ANI 1": "DIRANIM (direction d'animation), national et presse", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 6": "Renfort terrain 73/74" };
+// Noms des animateurs (colonne Injects.Animateur). Les anciens codes ANI n restent reconnus tant que le kit n'est pas réimporté.
+const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73": "Terrain Savoie", "ANIM 74": "Terrain Haute-Savoie",
+  "ANIM ACAD": "Environnement académique", "ANIM RENFORT": "Renfort terrain 73/74",
+  "ANI 1": "Direction d'animation, national et presse", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 6": "Renfort terrain 73/74" };
+const estDirection = c => ["diranim", "ani 1"].includes(String(c ?? "").trim().toLowerCase());
 const LIB = { joue: "Joué", avenir: "À venir", alancer: "À jouer maintenant", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
 
 let D = { inj: [], rem: [], pub: [], P: null, cols: new Set(), remCols: new Set() }, ani = null, sel = null, lus = new Set(), minuteAff = null;
@@ -188,7 +192,7 @@ async function agir(actions) {
 
 function remplirChoix() {
   const codes = [...new Set(D.inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort();
-  if (!ani || !codes.some(c => memeAni(c, ani))) ani = codes.find(c => c !== "ANI 1") || codes[0] || null;
+  if (!ani || !codes.some(c => memeAni(c, ani))) ani = codes.find(c => !estDirection(c)) || codes[0] || null;
   else ani = codes.find(c => memeAni(c, ani));
   const s = $("choixAni");
   if (s.options.length !== codes.length) s.innerHTML = codes.map(c => `<option>${esc(c)}</option>`).join("");
