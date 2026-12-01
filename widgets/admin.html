@@ -211,26 +211,31 @@ async function ajouterHeureScenario() {
   await agir([["AddColumn", "Publications", "Heure_scenario", {type: "Text", isFormula: true, formula: FORMULE_HEURE_SCENARIO}]]);
   log("Publications : colonne Heure_scenario ajoutée (heure du scénario affichée sur le fil)");
 }
-// État initial du kit, gardé dans Parametres.Etat_initial (texte JSON) pour le bouton « Remise à zéro » de la page
-// Direction : statut, H_plus et engagement de chaque post (par Code), statut et H_plus de chaque inject (par N).
+// État initial du kit, gardé dans la table Etat_initial (une ligne, colonne Json) pour le bouton « Remise à zéro »
+// de la page Direction : statut, H_plus et engagement de chaque post (par Code), statut et H_plus de chaque inject (par N).
+// Table sans page, cachée hors équipe par la règle « toutes les tables » (et aux lecteurs par la règle ci-dessous).
 // Pris dans le fichier importé (pas dans le document) ; une table non importée garde son état mémorisé précédent.
 const ETAT_INITIAL = { Publications: ["Statut", "H_plus", "Likes", "Partages", "Reponses", "Vues"], Injects: ["Statut", "H_plus"] };
 async function memoriserEtatInitial(plan) {
-  const par = await lire("Parametres");
-  if (!par || !par.length) return;
-  let etat = {}; try { etat = JSON.parse(par[0].Etat_initial || "{}") || {}; } catch (e) { etat = {}; }
-  let change = false;
+  if (!Object.keys(ETAT_INITIAL).some(nom => plan.tables[nom] && plan.choix[nom])) return;
+  const colsPar = await colonnesDe("Parametres");      // ancienne place (01/12) : visible des cellules, retirée
+  if (colsPar && colsPar.has("Etat_initial")) await agir([["RemoveColumn", "Parametres", "Etat_initial"]]);
+  if (!(await colonnesDe("Etat_initial"))) {
+    await agir([["AddTable", "Etat_initial", [{id: "Json", type: "Text", isFormula: false}]]]);
+    const t = ((await lire("_grist_Tables")) || []).find(x => x.tableId === "Etat_initial");
+    if (t && t.primaryViewId) await agir([["RemoveView", t.primaryViewId]]);
+  }
+  const lignesEtat = (await lire("Etat_initial")) || [];
+  let etat = {}; try { etat = JSON.parse((lignesEtat[0] || {}).Json || "{}") || {}; } catch (e) { etat = {}; }
   for (const nom of Object.keys(ETAT_INITIAL)) {
     const t = plan.tables[nom]; if (!t || !plan.choix[nom]) continue;
     const cle = CLE[nom];
     etat[nom] = Object.fromEntries(t.lignes.filter(r => r[cle] != null && r[cle] !== "")
       .map(r => [String(r[cle]), ETAT_INITIAL[nom].map(c => r[c] ?? null)]));
-    change = true;
   }
-  if (!change) return;
-  if (!(await colonnesDe("Parametres")).has("Etat_initial")) await agir([["AddColumn", "Parametres", "Etat_initial", {type: "Text", isFormula: false}]]);
-  await agir([["UpdateRecord", "Parametres", par[0].id, {Etat_initial: JSON.stringify(etat)}]]);
-  log("État initial du kit mémorisé (pour la remise à zéro de la page Direction).");
+  const json = JSON.stringify(etat);
+  await agir([lignesEtat[0] ? ["UpdateRecord", "Etat_initial", lignesEtat[0].id, {Json: json}] : ["AddRecord", "Etat_initial", null, {Json: json}]]);
+  log("État initial du kit mémorisé (table Etat_initial, pour la remise à zéro de la page Direction).");
 }
 const valeurs = (lignesT, cols) => Object.fromEntries(cols.map(c => [c, lignesT.map(r => r[c] ?? null)]));
 $("btnImporter").onclick = async () => {
@@ -286,6 +291,7 @@ const REGLES = [
   {table: "Injects", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Chronogramme : invisible pour les joueurs"},
   {table: "Echeances", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Échéances : invisibles pour les joueurs"},
   {table: "Remontees", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Remontées et consignes : invisibles pour les joueurs"},
+  {table: "Etat_initial", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "État initial du kit (remise à zéro) : invisible pour les joueurs"},
 ];
 let aclEtat = [];
 async function colonnesDe(table) { try { return new Set(Object.keys(await grist.docApi.fetchTable(table))); } catch (e) { return null; } }

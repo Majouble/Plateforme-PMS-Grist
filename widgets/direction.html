@@ -436,14 +436,15 @@ function rendre() {
 const PAR = () => D.P;
 // ---------- remise à zéro du filage ----------
 // Remet le jeu dans l'état du kit, puis T0 = maintenant (horloge à 14h00, sans pause ni décalage) :
-// - Publications : statut, H_plus et engagement du kit (Parametres.Etat_initial, mémorisé par la page Admin à l'import),
-//   Publie_le vidé. Sans état mémorisé : les posts publiés ou retenus repassent « Prêt ».
+// - Publications : statut, H_plus et engagement du kit (mémorisés par la page Admin à chaque import),
+//   Publie_le vidé (état lu dans la table Etat_initial). Sans état mémorisé : les posts publiés ou retenus repassent « Prêt ».
 // - Injects : statut et H_plus du kit (réserve comprise), heure réelle, report, notes et constats vidés ;
 //   les injects ajoutés en direct depuis une feuille de route sont supprimés.
 // - Echeances : état vidé. La messagerie (page Admin) et les remontées ne sont pas touchées.
 async function remiseAZero() {
   const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; }
-  let init = {}; try { init = JSON.parse(P.Etat_initial || "{}") || {}; } catch (e) { init = {}; }
+  const ei = await lire("Etat_initial");
+  let init = {}; try { init = JSON.parse((ei && ei[0] || {}).Json || "{}") || {}; } catch (e) { init = {}; }
   const act = [], pubs = D.pub || [], injs = [...D.inj, ...D.reg];
   if (pubs.length) {
     const ip = init.Publications || {}, colsPub = new Set(Object.keys(pubs[0]));
