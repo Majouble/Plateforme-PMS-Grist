@@ -197,7 +197,7 @@ async function apercu() {
 $("apercu").addEventListener("change", e => { const n = e.target.dataset.table; if (n) plan.choix[n] = e.target.checked; });
 // Colonne formule Publications.Heure_scenario : heure du scénario (T0 14h00) à laquelle le post est paru,
 // calculée comme l'horloge MAESTRO : 14h00 + (Publie_le - Debut) - Decalage_min. Le fil des joueurs l'affiche
-// à la place de l'heure réelle du poste. Créée une seule fois, à l'import de Publications.
+// à la place de l'heure réelle du poste. Créée une seule fois, en fin d'import (Publications et Parametres présentes).
 const T0_SCENARIO_MIN = 14 * 60;
 const FORMULE_HEURE_SCENARIO = [
   "P = Parametres.lookupOne()",
@@ -210,6 +210,27 @@ async function ajouterHeureScenario() {
   if (!cols || !par || cols.has("Heure_scenario")) return;
   await agir([["AddColumn", "Publications", "Heure_scenario", {type: "Text", isFormula: true, formula: FORMULE_HEURE_SCENARIO}]]);
   log("Publications : colonne Heure_scenario ajoutée (heure du scénario affichée sur le fil)");
+}
+// État initial du kit, gardé dans Parametres.Etat_initial (texte JSON) pour le bouton « Remise à zéro » de la page
+// Direction : statut, H_plus et engagement de chaque post (par Code), statut et H_plus de chaque inject (par N).
+// Pris dans le fichier importé (pas dans le document) ; une table non importée garde son état mémorisé précédent.
+const ETAT_INITIAL = { Publications: ["Statut", "H_plus", "Likes", "Partages", "Reponses", "Vues"], Injects: ["Statut", "H_plus"] };
+async function memoriserEtatInitial(plan) {
+  const par = await lire("Parametres");
+  if (!par || !par.length) return;
+  let etat = {}; try { etat = JSON.parse(par[0].Etat_initial || "{}") || {}; } catch (e) { etat = {}; }
+  let change = false;
+  for (const nom of Object.keys(ETAT_INITIAL)) {
+    const t = plan.tables[nom]; if (!t || !plan.choix[nom]) continue;
+    const cle = CLE[nom];
+    etat[nom] = Object.fromEntries(t.lignes.filter(r => r[cle] != null && r[cle] !== "")
+      .map(r => [String(r[cle]), ETAT_INITIAL[nom].map(c => r[c] ?? null)]));
+    change = true;
+  }
+  if (!change) return;
+  if (!(await colonnesDe("Parametres")).has("Etat_initial")) await agir([["AddColumn", "Parametres", "Etat_initial", {type: "Text", isFormula: false}]]);
+  await agir([["UpdateRecord", "Parametres", par[0].id, {Etat_initial: JSON.stringify(etat)}]]);
+  log("État initial du kit mémorisé (pour la remise à zéro de la page Direction).");
 }
 const valeurs = (lignesT, cols) => Object.fromEntries(cols.map(c => [c, lignesT.map(r => r[c] ?? null)]));
 $("btnImporter").onclick = async () => {
@@ -226,7 +247,6 @@ $("btnImporter").onclick = async () => {
         e.manquantes.forEach(c => act.push(["AddColumn", nom, c, {type: typeDe(c, nom), isFormula: false}]));
       }
       if (act.length) { await agir(act); log(`${nom} : ${!e.ex ? "table créée" : e.manquantes.length + " colonne(s) ajoutée(s)"}`); }
-      if (nom === "Publications") await ajouterHeureScenario();
       const act2 = [];
       if (e.ex && e.cle) {
         const garder = reset ? [] : (ETAT_JEU[nom] || []);
@@ -249,6 +269,8 @@ $("btnImporter").onclick = async () => {
         log(`${nom} : ${t.lignes.length} lignes`);
       }
     }
+    await memoriserEtatInitial(plan);
+    await ajouterHeureScenario();
     log("Import terminé.");
     await apercu(); await etatAcl(); await etatPages();
   } catch (err) { log("ERREUR : " + err.message); }

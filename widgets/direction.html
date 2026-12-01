@@ -61,7 +61,7 @@
   <span class="lbl num" id="infoReel"></span>
   <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button><button id="btnAuto" title="Publication automatique des posts Nuée à leur heure">Nuée : auto</button></div>
   <div class="groupe"><span class="lbl" title="+5 : l’horloge scénario avance de 5 min, les injects et posts suivants arrivent 5 min plus tôt. −5 : elle recule, tout arrive 5 min plus tard.">Horloge scénario</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
-  <button id="btnT0" title="Fixe le début de l'exercice (14h00 scénario) à maintenant, pour la régie presse et la direction">T0 = maintenant</button>
+  <button id="btnT0" title="Remet le filage à zéro (posts, injects, échéances) et fixe le début de l'exercice (14h00 scénario) à maintenant. La messagerie et les remontées ne sont pas touchées.">Remise à zéro</button>
 </div>
 <div class="onglets" role="tablist">
   <button role="tab" data-vue="tour" aria-selected="true">Tour de contrôle</button>
@@ -434,6 +434,44 @@ function rendre() {
 
 // ---------- actions ----------
 const PAR = () => D.P;
+// ---------- remise à zéro du filage ----------
+// Remet le jeu dans l'état du kit, puis T0 = maintenant (horloge à 14h00, sans pause ni décalage) :
+// - Publications : statut, H_plus et engagement du kit (Parametres.Etat_initial, mémorisé par la page Admin à l'import),
+//   Publie_le vidé. Sans état mémorisé : les posts publiés ou retenus repassent « Prêt ».
+// - Injects : statut et H_plus du kit (réserve comprise), heure réelle, report, notes et constats vidés ;
+//   les injects ajoutés en direct depuis une feuille de route sont supprimés.
+// - Echeances : état vidé. La messagerie (page Admin) et les remontées ne sont pas touchées.
+async function remiseAZero() {
+  const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; }
+  let init = {}; try { init = JSON.parse(P.Etat_initial || "{}") || {}; } catch (e) { init = {}; }
+  const act = [], pubs = D.pub || [], injs = [...D.inj, ...D.reg];
+  if (pubs.length) {
+    const ip = init.Publications || {}, colsPub = new Set(Object.keys(pubs[0]));
+    const val = (p, i, defaut) => ip[p.Code] ? ip[p.Code][i] : defaut;
+    const ch = {Statut: pubs.map(p => val(p, 0, norm(p.Statut).startsWith("brou") ? p.Statut : "Prêt"))};
+    if (colsPub.has("Publie_le")) ch.Publie_le = pubs.map(() => null);
+    ["H_plus", "Likes", "Partages", "Reponses", "Vues"].forEach((c, k) => { if (colsPub.has(c)) ch[c] = pubs.map(p => val(p, k + 1, p[c])); });
+    act.push(["BulkUpdateRecord", T.pub, pubs.map(p => p.id), ch]);
+  }
+  const enDirect = injs.filter(r => /^Inject ajouté en direct/.test(String(r.Observations || "")));
+  const garder = injs.filter(r => !enDirect.includes(r));
+  if (garder.length) {
+    const ii = init.Injects || {}, c = D.cols.inj;
+    const ch = {Statut: garder.map(r => ii[r.N] ? ii[r.N][0] : (reserve(r) || Number(r.N) >= 100 ? "Réserve" : ""))};   // sans état mémorisé : n° 100 et plus = réserve
+    if (ii && Object.keys(ii).length) ch.H_plus = garder.map(r => ii[r.N] ? ii[r.N][1] : r.H_plus);
+    if (c.has("Heure_reelle")) ch.Heure_reelle = garder.map(() => null);
+    if (c.has("Report_min")) ch.Report_min = garder.map(() => 0);
+    ["Note_animateur", "Constate"].forEach(k => { if (c.has(k)) ch[k] = garder.map(() => ""); });
+    act.push(["BulkUpdateRecord", T.inj, garder.map(r => r.id), ch]);
+  }
+  if (enDirect.length) act.push(["BulkRemoveRecord", T.inj, enDirect.map(r => r.id)]);
+  if (D.ech.length && "Etat" in D.ech[0]) act.push(["BulkUpdateRecord", T.ech, D.ech.map(e => e.id), {Etat: D.ech.map(() => "")}]);
+  const par = {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0, Pause: false}; if (D.cols.par.has("Pause_debut")) par.Pause_debut = null;
+  act.push(["UpdateRecord", T.par, P.id, par]);
+  await agir(act);
+  if (!pubs.length || Object.keys(init.Publications || {}).length) return;
+  erreur("Remise à zéro faite. Pour retrouver aussi l'engagement et les heures d'origine des posts, réimporter une fois le kit depuis la page Admin.");
+}
 function majParam(champs) { const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; } return agir([["UpdateRecord", T.par, P.id, champs]]); }
 document.addEventListener("click", async ev => {
   const b = ev.target.closest("button"); if (!b) return;
@@ -469,10 +507,9 @@ document.addEventListener("click", async ev => {
   }
   if (b.id === "btnAuto" && P) return majParam({Auto: !P.Auto});
   if (b.id === "btnT0") {
-    if (arme !== "t0") { arme = "t0"; b.textContent = "Confirmer T0 ?"; b.className = "arme"; setTimeout(() => { arme = null; b.textContent = "T0 = maintenant"; b.className = ""; }, 4000); return; }
-    arme = null; b.textContent = "T0 = maintenant"; b.className = "";
-    const ch = {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0, Pause: false}; if (D.cols.par.has("Pause_debut")) ch.Pause_debut = null;
-    return majParam(ch);
+    if (arme !== "t0") { arme = "t0"; b.textContent = "Tout remettre à zéro ? Confirmer"; b.className = "arme"; setTimeout(() => { arme = null; b.textContent = "Remise à zéro"; b.className = ""; }, 5000); return; }
+    arme = null; b.textContent = "Remise à zéro"; b.className = "";
+    return remiseAZero();
   }
   const r = D.inj.find(x => x.id === sel);
   if (r && b.dataset.act !== undefined) {

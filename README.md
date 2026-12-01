@@ -104,7 +104,7 @@ Tables utilisées (onglets du kit) :
    - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail ;
    - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La page Direction publie aussi elle-même les posts « Prêt » à leur heure (bouton **Nuée : auto / manuel** dans la barre du haut) et fait monter l'engagement. Si elle est fermée, les feuilles de route des animateurs prennent le relais pour la publication (pas pour l'engagement).
 3. Un clic sur un inject ouvre son détail : répliques et relance prévues, **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
-4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et « T0 = maintenant » s'appliquent aux deux. « T0 = maintenant » demande une confirmation (deuxième clic).
+4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et la « Remise à zéro » s'appliquent aux deux. **Remise à zéro** (deuxième clic pour confirmer) remet le filage dans l'état du kit et fixe T0 à maintenant : posts (statut, heure, engagement d'origine, Publie_le vidé), injects (statut, heure réelle, report, notes, constats ; réserve rétablie ; injects ajoutés en direct supprimés), échéances. La messagerie (bouton de la page Admin) et les remontées ne sont pas touchées. L'état d'origine est mémorisé par la page Admin à chaque import du kit (`Parametres.Etat_initial`). Pour garder l'horloge à 14h00 avant de commencer : Remise à zéro puis Pause générale.
 5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.
 6. Le formulaire du bas sert aussi à **envoyer une consigne** à un animateur (liste « Consigne pour »).
 
@@ -167,7 +167,7 @@ Limites de cette version : l'état « lu » d'une cellule est gardé sur chaque 
 
 ## Le jour J
 1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides, sauf les injects de régulation qui restent en « Réserve » (et gardent leur `H_plus`) ; `Echeances.Etat` vide.
-2. **À T0 (14h00 scénario)** : cliquer **T0 = maintenant** dans la page Direction (deux clics). L'horloge affiche l'heure scénario.
+2. **À T0 (14h00 scénario)** : cliquer **Remise à zéro** dans la page Direction (deux clics). L'horloge affiche l'heure scénario.
 3. **Pendant le jeu**, la page Direction publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. Le directeur peut :
    - **⏸ Pause** : plus rien ne part, le fil reste figé ;
    - **Horloge scénario ±1 / ±5 min** : +5 fait avancer l'horloge scénario de 5 minutes (les injects et posts suivants arrivent plus tôt), −5 la fait reculer (tout arrive plus tard). Une pause fait aussi reculer l'horloge de la durée de la pause ;
@@ -177,7 +177,7 @@ Limites de cette version : l'état « lu » d'une cellule est gardé sur chaque 
 4. **Engagement auto** (si coché) : chaque minute, les likes, partages et réponses des publications de moins de 30 minutes augmentent de quelques pourcents, pour donner l'impression d'un emballement.
 5. **La page Direction doit rester ouverte** sur le poste du directeur pendant tout l'exercice : c'est elle qui publie (les feuilles de route ouvertes prennent le relais si elle se ferme). Mettre le poste sur secteur et désactiver la veille.
 
-Au clic sur **T0 = maintenant**, tout le bruit ambiant antérieur (H_plus négatif) part d'un coup, horodaté à son heure prévue : les joueurs découvrent un fil déjà vivant (« il y a 2 h », « il y a 45 min »). Pendant l'exercice, le bruit continue de tomber entre les injects.
+Au clic sur **Remise à zéro**, tout le bruit ambiant antérieur (H_plus négatif) part d'un coup, horodaté à son heure prévue : les joueurs découvrent un fil déjà vivant (« il y a 2 h », « il y a 45 min »). Pendant l'exercice, le bruit continue de tomber entre les injects.
 
 Côté joueurs, le fil reprend la mise en page d'un fil social classique (menu à gauche, onglets « Pour vous » / « Abonnements », tendances calculées à partir des hashtags publiés). Il se met à jour seul, sans recharger. Les nouveaux posts s'affichent en surbrillance, avec une pastille « Voir N nouveaux posts » si le joueur a défilé vers le bas. Le bouton **Activer les alertes sonores** fait sonner chaque arrivée (le navigateur exige ce premier clic).
 
