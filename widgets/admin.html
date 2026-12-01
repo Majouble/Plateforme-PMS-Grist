@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAESTRO · Administration</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="lib/xlsx.mini.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F7F8FA; }
+  button { font:600 14px "Public Sans",system-ui,sans-serif; min-height:38px; padding:0 14px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
+  button:hover { background:#F3F4F6; } button:disabled { opacity:.5; cursor:default; }
+  button.noir { background:#15181E; color:#fff; border-color:#15181E; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
+  input, select { font:14px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:7px 9px; background:#fff; }
+  .barre { background:#fff; border-bottom:1px solid #DADDE2; padding:12px 20px; display:flex; gap:12px; align-items:center; flex-wrap:wrap; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  main { padding:18px 20px; display:flex; flex-direction:column; gap:16px; max-width:1100px; }
+  .card { border:1px solid #DADDE2; border-radius:10px; padding:16px 18px; background:#fff; }
+  .card h2 { margin:0 0 2px; font-size:18px; font-weight:800; }
+  .lbl { font-size:13px; color:#555B66; font-weight:600; margin:0; }
+  .aide { color:#555B66; font-size:14px; margin:4px 0 12px; }
+  table { border-collapse:collapse; width:100%; font-size:14px; }
+  th, td { text-align:left; padding:7px 8px; border-top:1px solid #ECEEF1; vertical-align:top; }
+  th { font-size:12px; color:#555B66; text-transform:uppercase; letter-spacing:.03em; border-top:0; }
+  .ok { color:#0A5F54; font-weight:700; } .afaire { color:#8A4500; font-weight:700; } .ko { color:#C8102E; font-weight:700; }
+  .journal { font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; background:#15181E; color:#E6E8EB; border-radius:8px; padding:10px 12px; max-height:220px; overflow:auto; white-space:pre-wrap; display:none; }
+  .ligne { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .num { font-variant-numeric:tabular-nums; }
+</style>
+</head>
+<body>
+<div class="barre"><span class="exo">EXERCICE</span><b style="letter-spacing:.04em">MAESTRO</b><span style="font-size:17px">Administration du document</span>
+  <span class="lbl" id="etatDoc" style="margin-left:auto"></span></div>
+<main>
+  <div class="card">
+    <h2>1. Importer une nouvelle version du chrono</h2>
+    <p class="aide">Fichier .xlsx : le kit Grist (onglets Injects, Publications, Echeances…) ou le chronogramme (onglets « Chrono maître » et « Régulation »). Rien n'est écrit avant « Appliquer ». Par défaut, l'état de jeu (statuts, heures réelles, notes, reports, engagement) est conservé.</p>
+    <div class="ligne"><input type="file" id="fichier" accept=".xlsx,.xlsm,.xls"><span class="lbl" id="nomFichier"></span></div>
+    <div id="apercu" style="margin-top:12px"></div>
+    <div class="ligne" id="optionsImport" style="margin-top:10px;display:none">
+      <label class="ligne" style="gap:6px"><input type="checkbox" id="chkReset"> Remettre l'état de jeu à zéro (statuts, heures réelles, notes, publications)</label>
+      <label class="ligne" style="gap:6px"><input type="checkbox" id="chkSuppr"> Supprimer les lignes absentes du fichier</label>
+      <button class="noir" id="btnImporter">Appliquer l'import</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Règles d'accès</h2>
+    <p class="aide">Les joueurs ont l'accès public en lecture : ils ne doivent voir que les posts publiés, jamais le chronogramme. Il faut être propriétaire du document. Contrôle conseillé ensuite : Règles d'accès → « Voir en tant que » un lecteur.</p>
+    <div id="acl"></div>
+    <div class="ligne" style="margin-top:10px"><button class="noir" id="btnAcl">Créer les règles manquantes</button><button id="btnAclMaj">Actualiser</button></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Pages</h2>
+    <p class="aide">Crée les pages qui manquent, avec leur widget déjà configuré. Les adresses sont celles du dossier d'où est servie cette page d'administration.</p>
+    <div class="ligne" style="margin-bottom:10px"><label class="lbl" for="baseUrl">Adresse des widgets</label><input id="baseUrl" style="flex:1 1 380px"></div>
+    <div id="pages"></div>
+    <div class="ligne" style="margin-top:10px"><button class="noir" id="btnPages">Créer les pages cochées</button><button id="btnPagesMaj">Actualiser</button></div>
+  </div>
+
+  <div class="journal" id="journal"></div>
+</main>
+
+<script>
+// Widget « Administration » de MAESTRO pour Grist. Accès requis : accès complet au document, et être propriétaire
+// pour les règles d'accès. Lit le fichier dans le navigateur (SheetJS) : rien n'est envoyé ailleurs que dans Grist.
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9+]/g, "").toLowerCase();
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+async function lire(nom) { try { return lignes(await grist.docApi.fetchTable(nom)); } catch (e) { return null; } }
+async function agir(actions) { return grist.docApi.applyUserActions(actions); }
+function log(t) { const j = $("journal"); j.style.display = "block"; j.textContent += t + "\n"; j.scrollTop = j.scrollHeight; }
+
+// ---------- modèle du document ----------
+const TYPES = {
+  Numeric: ["N", "H_plus", "Report_min", "Decalage_min", "Likes", "Partages", "Reponses", "Vues"],
+  "DateTime:Europe/Paris": ["Heure_reelle", "Publie_le", "Debut", "Pause_debut", "Remontees.Heure"],
+  Bool: ["Pause", "Auto", "Engagement_auto", "Certifie"],
+};
+const typeDe = (col, table) => Object.keys(TYPES).find(t => TYPES[t].includes(col) || TYPES[t].includes(table + "." + col)) || "Text";
+const CLE = { Injects: "N", Publications: "Code" };                 // mise à jour ligne à ligne par cette colonne
+const ETAT_JEU = { Injects: ["Statut", "Heure_reelle", "Report_min", "Note_animateur", "Constate"],
+                   Publications: ["Statut", "Publie_le", "Likes", "Partages", "Reponses", "Vues"] };
+const DEFAUT = { Injects: true, Publications: true, Echeances: true, Remontees: false, Parametres: false };
+// En-têtes du chronogramme (onglet « Chrono maître ») → colonnes Grist
+const ENTETES = { "n°": "N", "n": "N", "heureprevue": "Heure_prevue", "h+": "H_plus", "phase": "Phase", "animateur": "Animateur",
+  "emetteursimule": "Emetteur", "emetteur": "Emetteur", "moyen": "Moyen", "destinataire": "Destinataire", "cellule": "Cellule",
+  "inject": "Inject", "attendus": "Attendus", "observations": "Observations", "repliquessilacelluledemande": "Repliques", "repliques": "Repliques",
+  "relancesisilence": "Relance", "relance": "Relance", "type": "Type", "quandlejouer": "Quand" };
+const IGNORE = new Set(["heurereelle", "constateobservateur", "constate"]);
+
+// ---------- 1. import ----------
+let plan = null;          // { tables: {nom: {lignes, cols}} }
+function versDate(v) {                  // Date (heure locale du poste) ou numéro de série Excel → secondes
+  if (v == null || v === "") return null;
+  if (v instanceof Date) return v.getTime() / 1000;
+  if (typeof v === "number") return v > 1e8 ? v : Math.round((v - 25569) * 86400 + new Date((v - 25569) * 86400000).getTimezoneOffset() * 60);
+  const t = Date.parse(v); return isNaN(t) ? null : t / 1000;
+}
+function versNombre(v) { if (v == null || v === "") return null; if (typeof v === "number") return v; const m = String(v).replace(",", ".").match(/-?\d+(\.\d+)?/); return m ? Number(m[0]) : null; }
+function feuille(wb, nom) { const ws = wb.Sheets[nom]; return ws ? XLSX.utils.sheet_to_json(ws, {header: 1, raw: true, defval: null, blankrows: false}) : null; }
+function lireTableau(aoa, mapper) {
+  let h = aoa.findIndex(r => r && r.some(c => ["n°", "n", "code", "nom_reseau", "heure", "libelle"].includes(String(c ?? "").trim().toLowerCase())));
+  if (h < 0) h = 0;
+  const cols = aoa[h].map(c => c == null ? null : (mapper ? mapper(String(c)) : String(c).trim()));
+  const out = [];
+  for (const r of aoa.slice(h + 1)) {
+    if (!r || r.every(v => v == null || v === "")) continue;
+    const o = {}; cols.forEach((c, i) => { if (c) o[c] = r[i] ?? null; }); out.push(o);
+  }
+  return {cols: cols.filter(Boolean), lignes: out};
+}
+function depuisChrono(wb) {             // format « Chrono maître » + « Régulation »
+  const mapper = c => { const n = norm(c); if (IGNORE.has(n)) return null; return ENTETES[n] || ENTETES[n.replace(/\(.*$/, "")] || null; };
+  const m = lireTableau(feuille(wb, "Chrono maître") || feuille(wb, "Chrono maitre"), mapper);
+  m.lignes.forEach(r => { r.N = versNombre(r.N); r.H_plus = versNombre(r.H_plus); for (const k in r) if (r[k] instanceof Date) r[k] = r[k].toTimeString().slice(0, 5); });
+  const reg = feuille(wb, "Régulation");
+  if (reg) {
+    const g = lireTableau(reg, mapper);
+    g.lignes.forEach(r => { const o = {N: versNombre(r.N), Phase: "Régulation : " + String(r.Type || "").toLowerCase(), Animateur: r.Animateur, Emetteur: r.Emetteur,
+      Moyen: r.Moyen, Destinataire: r.Destinataire, Cellule: r.Cellule, Inject: r.Inject, Attendus: r.Attendus, Observations: r.Quand ? "Quand le jouer : " + r.Quand : null,
+      Repliques: r.Repliques, Statut: "Réserve", H_plus: 0}; m.lignes.push(o); });
+    if (g.lignes.length && !m.cols.includes("Statut")) m.cols.push("Statut");
+  }
+  m.cols = [...new Set(m.cols.concat(["N", "H_plus"]))].filter(c => !["Type", "Quand"].includes(c));
+  return {Injects: m};
+}
+function depuisKit(wb) {
+  const out = {};
+  for (const nom of wb.SheetNames) {
+    if (!(nom in DEFAUT)) continue;
+    const t = lireTableau(feuille(wb, nom));
+    t.lignes.forEach(r => t.cols.forEach(c => { const ty = typeDe(c, nom); if (ty === "Numeric") r[c] = versNombre(r[c]); else if (ty.startsWith("DateTime")) r[c] = versDate(r[c]); else if (r[c] instanceof Date) r[c] = r[c].toTimeString().slice(0, 5); if (ty === "Bool" && r[c] != null) r[c] = r[c] === true || /^(true|vrai|1|oui)$/i.test(String(r[c])); }));
+    out[nom] = t;
+  }
+  return out;
+}
+$("fichier").onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $("nomFichier").textContent = f.name;
+  try {
+    const wb = XLSX.read(await f.arrayBuffer(), {type: "array", cellDates: true});
+    const tables = wb.SheetNames.some(n => norm(n) === "chronomaitre") ? depuisChrono(wb) : depuisKit(wb);
+    if (!Object.keys(tables).length) throw new Error("aucun onglet reconnu (Injects, Publications, Echeances, Remontees, Parametres ou Chrono maître)");
+    plan = {tables, choix: {}};
+    for (const n of Object.keys(tables)) plan.choix[n] = DEFAUT[n] !== false || (await lire(n)) === null;   // table absente : on la crée
+    await apercu();
+  } catch (err) { $("apercu").innerHTML = `<p class="ko">Lecture impossible : ${esc(err.message)}</p>`; }
+};
+async function etatTable(nom) {
+  const ex = await lire(nom), t = plan.tables[nom];
+  const colsEx = ex ? new Set(Object.keys(ex[0] || {})) : new Set();
+  if (ex && !ex.length) { const raw = await grist.docApi.fetchTable(nom).catch(() => null); if (raw) Object.keys(raw).forEach(k => colsEx.add(k)); }
+  const cle = CLE[nom], idx = new Map();
+  if (ex && cle) ex.forEach(r => { if (r[cle] != null && r[cle] !== "") idx.set(String(r[cle]), r); });
+  const fichierCles = new Set(cle ? t.lignes.map(r => String(r[cle])) : []);
+  return { ex, colsEx, manquantes: t.cols.filter(c => !colsEx.has(c)), cle, idx,
+    maj: cle && ex ? t.lignes.filter(r => idx.has(String(r[cle]))).length : 0,
+    ajout: cle && ex ? t.lignes.filter(r => !idx.has(String(r[cle]))).length : t.lignes.length,
+    absentes: cle && ex ? ex.filter(r => !fichierCles.has(String(r[cle]))) : (ex || []) };
+}
+async function apercu() {
+  const rows = [];
+  for (const nom of Object.keys(plan.tables)) {
+    const e = await etatTable(nom), t = plan.tables[nom];
+    const quoi = !e.ex ? `table créée, ${t.lignes.length} lignes` : e.cle ? `${e.maj} mises à jour · ${e.ajout} ajoutées · ${e.absentes.length} absentes du fichier` : `contenu remplacé (${e.ex.length} → ${t.lignes.length} lignes)`;
+    rows.push(`<tr><td><label class="ligne" style="gap:6px"><input type="checkbox" data-table="${esc(nom)}" ${plan.choix[nom] ? "checked" : ""}><b>${esc(nom)}</b></label></td>
+      <td class="num">${t.lignes.length}</td><td>${esc(quoi)}${e.manquantes.length ? `<br><span class="afaire">colonnes créées : ${esc(e.manquantes.join(", "))}</span>` : ""}${nom === "Parametres" ? `<br><span class="lbl">contient l'horloge (T0, pause) : à cocher seulement pour un document neuf</span>` : ""}</td></tr>`);
+  }
+  $("apercu").innerHTML = `<table><tr><th>Table</th><th>Lignes</th><th>Effet</th></tr>${rows.join("")}</table>`;
+  $("optionsImport").style.display = "flex";
+}
+$("apercu").addEventListener("change", e => { const n = e.target.dataset.table; if (n) plan.choix[n] = e.target.checked; });
+const valeurs = (lignesT, cols) => Object.fromEntries(cols.map(c => [c, lignesT.map(r => r[c] ?? null)]));
+$("btnImporter").onclick = async () => {
+  if (!plan) return;
+  const reset = $("chkReset").checked, suppr = $("chkSuppr").checked;
+  $("btnImporter").disabled = true;
+  try {
+    for (const nom of Object.keys(plan.tables)) {
+      if (!plan.choix[nom]) continue;
+      const t = plan.tables[nom], e = await etatTable(nom), act = [];
+      if (!e.ex) {
+        act.push(["AddTable", nom, t.cols.map(c => ({id: c, type: typeDe(c, nom), isFormula: false}))]);
+      } else {
+        e.manquantes.forEach(c => act.push(["AddColumn", nom, c, {type: typeDe(c, nom), isFormula: false}]));
+      }
+      if (act.length) { await agir(act); log(`${nom} : ${!e.ex ? "table créée" : e.manquantes.length + " colonne(s) ajoutée(s)"}`); }
+      const act2 = [];
+      if (e.ex && e.cle) {
+        const garder = reset ? [] : (ETAT_JEU[nom] || []);
+        const colsMaj = t.cols.filter(c => !garder.includes(c));
+        const maj = t.lignes.filter(r => e.idx.has(String(r[e.cle])));
+        const ajout = t.lignes.filter(r => !e.idx.has(String(r[e.cle])));
+        if (maj.length) act2.push(["BulkUpdateRecord", nom, maj.map(r => e.idx.get(String(r[e.cle])).id), valeurs(maj, colsMaj)]);
+        if (ajout.length) act2.push(["BulkAddRecord", nom, ajout.map(() => null), valeurs(ajout, t.cols)]);
+        if (reset && ETAT_JEU[nom]) {           // colonnes d'état absentes du fichier : remises à vide
+          const vider = ETAT_JEU[nom].filter(c => !t.cols.includes(c) && (e.colsEx.has(c) || e.manquantes.includes(c)) && !["Likes", "Partages", "Reponses", "Vues"].includes(c));
+          if (vider.length && maj.length) act2.push(["BulkUpdateRecord", nom, maj.map(r => e.idx.get(String(r[e.cle])).id), Object.fromEntries(vider.map(c => [c, maj.map(() => null)]))]);
+        }
+        if (suppr && e.absentes.length) act2.push(["BulkRemoveRecord", nom, e.absentes.map(r => r.id)]);
+        await agir(act2);
+        log(`${nom} : ${maj.length} mises à jour, ${ajout.length} ajoutées${suppr ? ", " + e.absentes.length + " supprimées" : ""}${reset ? ", état de jeu remis à zéro" : ""}`);
+      } else {
+        if (e.ex && e.ex.length) act2.push(["BulkRemoveRecord", nom, e.ex.map(r => r.id)]);
+        if (t.lignes.length) act2.push(["BulkAddRecord", nom, t.lignes.map(() => null), valeurs(t.lignes, t.cols)]);
+        await agir(act2);
+        log(`${nom} : ${t.lignes.length} lignes`);
+      }
+    }
+    log("Import terminé.");
+    await apercu(); await etatAcl(); await etatPages();
+  } catch (err) { log("ERREUR : " + err.message); }
+  $("btnImporter").disabled = false;
+};
+
+// ---------- 2. règles d'accès ----------
+const VIEWER = 'user.Access == VIEWER';
+const REGLES = [
+  {table: "Publications", cols: "*", formule: VIEWER + ' and rec.Statut != "Publié"', perms: "-CRUD", texte: "Publications non publiées : invisibles pour les joueurs"},
+  {table: "Publications", cols: ["Notes_animation", "Inject_chrono", "Cible", "H_plus"], formule: VIEWER, perms: "-RU", texte: "Colonnes d'animation des publications : masquées aux joueurs"},
+  {table: "Parametres", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Horloge et réglages : invisibles pour les joueurs"},
+  {table: "Injects", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Chronogramme : invisible pour les joueurs"},
+  {table: "Echeances", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Échéances : invisibles pour les joueurs"},
+  {table: "Remontees", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Remontées et consignes : invisibles pour les joueurs"},
+];
+let aclEtat = [];
+async function colonnesDe(table) { try { return new Set(Object.keys(await grist.docApi.fetchTable(table))); } catch (e) { return null; } }
+async function etatAcl() {
+  const res = await lire("_grist_ACLResources"), rules = await lire("_grist_ACLRules");
+  if (!res || !rules) { $("acl").innerHTML = `<p class="ko">Impossible de lire les règles : il faut être propriétaire du document.</p>`; $("btnAcl").disabled = true; return; }
+  $("btnAcl").disabled = false;
+  aclEtat = [];
+  for (const r of REGLES) {
+    const cols = await colonnesDe(r.table);
+    const colIds = r.cols === "*" ? "*" : (cols ? r.cols.filter(c => cols.has(c)).join(",") : "");
+    const ressource = res.find(x => x.tableId === r.table && String(x.colIds) === colIds);
+    const existe = ressource && rules.some(x => x.resource === ressource.id && String(x.aclFormula).replace(/\s+/g, " ").trim() === r.formule && x.permissionsText === r.perms);
+    aclEtat.push({...r, colIds, ressource, existe, possible: !!cols && colIds !== ""});
+  }
+  $("acl").innerHTML = `<table><tr><th>Règle</th><th>Condition</th><th>État</th></tr>${aclEtat.map(r => `<tr><td>${esc(r.texte)}<br><span class="lbl">${esc(r.table)}${r.colIds !== "*" ? " · " + esc(r.colIds) : ""} · ${esc(r.perms)}</span></td><td><code>${esc(r.formule)}</code></td>
+    <td>${r.existe ? `<span class="ok">en place</span>` : r.possible ? `<span class="afaire">à créer</span>` : `<span class="ko">table absente</span>`}</td></tr>`).join("")}</table>`;
+}
+$("btnAcl").onclick = async () => {
+  const aFaire = aclEtat.filter(r => !r.existe && r.possible); if (!aFaire.length) { log("Règles d'accès : rien à créer."); return; }
+  $("btnAcl").disabled = true;
+  try {
+    const rules = await lire("_grist_ACLRules"), res = await lire("_grist_ACLResources");
+    let pos = Math.max(0, ...rules.map(x => Number(x.rulePos) || 0));
+    const nouvRes = [], idRes = new Map(), regles = [];
+    let neg = 0;
+    for (const r of aFaire) {
+      const k = r.table + "|" + r.colIds;
+      let id = (res.find(x => x.tableId === r.table && String(x.colIds) === r.colIds) || {}).id;
+      if (!id) { if (!idRes.has(k)) { idRes.set(k, --neg); nouvRes.push({id: neg, tableId: r.table, colIds: r.colIds}); } id = idRes.get(k); }
+      regles.push({resource: id, aclFormula: r.formule, permissionsText: r.perms, rulePos: ++pos, memo: "MAESTRO"});
+    }
+    const act = [];
+    if (nouvRes.length) act.push(["BulkAddRecord", "_grist_ACLResources", nouvRes.map(x => x.id), {tableId: nouvRes.map(x => x.tableId), colIds: nouvRes.map(x => x.colIds)}]);
+    act.push(["BulkAddRecord", "_grist_ACLRules", regles.map(() => null), {resource: regles.map(x => x.resource), aclFormula: regles.map(x => x.aclFormula),
+      permissionsText: regles.map(x => x.permissionsText), rulePos: regles.map(x => x.rulePos), memo: regles.map(x => x.memo)}]);
+    await agir(act);
+    log(`Règles d'accès : ${regles.length} règle(s) créée(s). Grist recharge la page.`);
+  } catch (err) { log("ERREUR règles d'accès : " + err.message); }
+  await etatAcl();
+};
+$("btnAclMaj").onclick = etatAcl;
+
+// ---------- 3. pages ----------
+const PAGES = [
+  {nom: "Fil Nuée", fichier: "fil.html", table: "Publications", acces: "read table", texte: "Le fil vu par les joueurs (lien public)"},
+  {nom: "Direction", fichier: "direction.html", table: "Injects", acces: "full", texte: "MAESTRO · DIRANIM : chronogramme, régulation, Nuée"},
+  {nom: "Feuille de route", fichier: "animateur.html", table: "Injects", acces: "full", texte: "MAESTRO · une page pour tous les animateurs"},
+];
+let pagesEtat = [];
+$("baseUrl").value = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
+async function etatPages() {
+  const vues = await lire("_grist_Views") || [], secs = await lire("_grist_Views_section") || [], tables = await lire("_grist_Tables") || [];
+  const urlDe = s => { try { return JSON.parse(JSON.parse(s.options || "{}").customView || "{}").url || ""; } catch (e) { return ""; } };
+  pagesEtat = PAGES.map(p => {
+    const t = tables.find(x => x.tableId === p.table);
+    const sec = secs.find(s => s.parentKey === "custom" && urlDe(s).endsWith("/" + p.fichier));
+    const vue = sec && vues.find(v => v.id === sec.parentId);
+    return {...p, tableRef: t && t.id, existe: !!vue, nomActuel: vue && vue.name};
+  });
+  $("pages").innerHTML = `<table><tr><th></th><th>Page</th><th>Widget</th><th>État</th></tr>${pagesEtat.map((p, i) => `<tr><td><input type="checkbox" data-page="${i}" ${!p.existe && p.tableRef ? "checked" : ""} ${!p.tableRef ? "disabled" : ""}></td>
+    <td><b>${esc(p.nom)}</b><br><span class="lbl">${esc(p.texte)}</span></td><td><code>${esc(p.fichier)}</code><br><span class="lbl">table ${esc(p.table)} · accès ${p.acces === "full" ? "complet" : "lecture de la table"}</span></td>
+    <td>${p.existe ? `<span class="ok">existe (« ${esc(p.nomActuel)} »)</span>` : p.tableRef ? `<span class="afaire">à créer</span>` : `<span class="ko">importer d'abord la table ${esc(p.table)}</span>`}</td></tr>`).join("")}</table>`;
+}
+$("btnPages").onclick = async () => {
+  const base = $("baseUrl").value.trim().replace(/\/?$/, "/");
+  const choisies = [...document.querySelectorAll("[data-page]:checked")].map(c => pagesEtat[Number(c.dataset.page)]);
+  if (!choisies.length) { log("Pages : rien de coché."); return; }
+  $("btnPages").disabled = true;
+  for (const p of choisies) {
+    try {
+      const r = await agir([["CreateViewSection", p.tableRef, 0, "custom", null, null]]);
+      const {viewRef, sectionRef} = r.retValues[0];
+      const customView = JSON.stringify({mode: "url", url: base + p.fichier, access: p.acces, widgetDef: null, widgetId: null, pluginId: "", sectionId: "", renderAfterReady: false});
+      await agir([["UpdateRecord", "_grist_Views", viewRef, {name: p.nom}],
+                  ["UpdateRecord", "_grist_Views_section", sectionRef, {title: p.nom, options: JSON.stringify({customView})}]]);
+      log(`Page « ${p.nom} » créée (${base + p.fichier}).`);
+    } catch (err) { log(`ERREUR page « ${p.nom} » : ${err.message}`); }
+  }
+  $("btnPages").disabled = false;
+  await etatPages();
+};
+$("btnPagesMaj").onclick = etatPages;
+
+async function etatDoc() {
+  const tables = (await lire("_grist_Tables") || []).map(t => t.tableId).filter(t => t && !t.startsWith("GristHidden"));
+  $("etatDoc").textContent = "Tables : " + (tables.join(", ") || "aucune");
+}
+grist.ready({requiredAccess: "full"});
+etatDoc(); etatAcl(); etatPages();
+}
+</script>
+</body>
+</html>

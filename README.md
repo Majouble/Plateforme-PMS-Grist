@@ -11,6 +11,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | Facultatif : l'ancienne régie presse (même horloge, même publication). Inutile si la page Direction est ouverte. |
 | `widgets/direction.html` | La page de la DIRANIM (ANI 1) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
+| `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
@@ -22,7 +23,18 @@ Ce dépôt ne contient que le code. Les données de l'exercice (filage, réponse
 
 Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and deployment → Source : Deploy from a branch → Branch : `main`, dossier `/ (root)` → Save**. Les widgets sont alors servis à `https://majouble.github.io/Plateforme-PMS-Grist/widgets/`.
 
-## Installation (environ 30 minutes)
+## Installation rapide avec la page Admin (environ 5 minutes)
+Le widget `widgets/admin.html` fait l'installation à ta place. Il faut être **propriétaire** du document.
+
+1. Créer un document Grist vide. **Ajouter → Ajouter une page → Widget personnalisé** (sur n'importe quelle table), choisir **URL personnalisée** : `https://majouble.github.io/Plateforme-PMS-Grist/widgets/admin.html`, accès **Accès complet au document**. Renommer la page « Admin ».
+2. **Importer** : choisir `Kit_Grist_Nuee.xlsx` (document neuf : toutes les tables sont créées, colonnes typées) ou, plus tard, une nouvelle version du chronogramme (`Chrono … v4.xlsx`, onglets « Chrono maître » et « Régulation »). L'aperçu indique ce qui sera créé, mis à jour (par n° pour les injects, par Code pour les posts), ajouté. **L'état de jeu est conservé** (statuts, heures réelles, notes, reports, publications, engagement), sauf si on coche « Remettre l'état de jeu à zéro ». Les lignes absentes du fichier ne sont supprimées que si on le coche. La table `Parametres` (horloge) n'est importée que si elle n'existe pas encore.
+3. **Règles d'accès** : « Créer les règles manquantes » ajoute les règles de la section 4 ci-dessous (Grist recharge alors la page). Vérifier ensuite avec **Règles d'accès → Voir en tant que** un lecteur.
+4. **Pages** : « Créer les pages cochées » crée Fil Nuée (lecture de la table), Direction et Feuille de route (accès complet), widgets déjà configurés. L'adresse des widgets est reprise de celle de la page Admin.
+5. Reste à faire à la main : **Partage** (section 5) et le test à blanc. La page Admin peut rester dans le document : elle est inutile aux joueurs, qui n'ont qu'un accès lecteur.
+
+Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, licence Apache 2.0) : il n'est envoyé nulle part ailleurs que dans le document Grist.
+
+## Installation manuelle (environ 30 minutes)
 
 ### 1. Créer le document et importer les tables
 1. Créer un document Grist vide.
