@@ -94,9 +94,12 @@ Tables utilisées (onglets du kit) :
 
 ### 3 ter. Page « Feuille de route » (animateurs)
 1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son code en haut (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANI%202` à l'URL (une page par animateur).
-2. En grand : le prochain inject à jouer, avec l'heure, le délai (« dans 6 min », « retard de 3 min »), qui l'on joue, qui l'on contacte, le texte à dire, les attendus, puis en bleu **Si la cellule demande** (les réponses aux questions prévisibles, cohérentes avec la fiche de vérité du chrono) et en orange **Si la cellule ne réagit pas** (la relance). Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et un champ **Réaction de la cellule** que la direction voit dans le détail de l'inject.
-3. Au-dessus : les consignes de la direction (bouton **Lu**). À droite : ce que la cellule visée a déjà reçu des autres animateurs, avec leurs notes, pour rester cohérent. En bas à droite : **Signaler à la direction** (arrive dans les remontées du tour de contrôle).
-4. Un clic sur une ligne de « Mes injects » l'affiche en grand ; « Revenir au prochain » ramène à l'inject suivant.
+2. Trois colonnes :
+   - **à gauche, Mes injects** : la liste compacte, avec un filtre par cellule joueuse (Toutes, Rectorat, DSDEN 73, DSDEN 74) quand l'animateur en sert plusieurs. Un clic affiche l'inject au centre ;
+   - **au centre, l'inject à jouer** : heure, délai, qui l'on joue, qui l'on contacte, le texte, les attendus, puis en bleu **Si la cellule demande** (répliques cohérentes avec la fiche de vérité) et en orange **Si elle ne réagit pas** (relance). Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et le champ **Réaction de la cellule** que la direction voit. En dessous : **Signaler à la direction** ;
+   - **à droite, Ce que la cellule a reçu** : un onglet par cellule (par défaut celle de l'inject en cours), avec la source de chaque élément (**Moi**, **Autre animateur**, **Nuée**) et les réactions notées. Filtres Tout, Injects animateurs, Posts Nuée, Mes injects. Les posts Nuée affichés sont ceux qui visent la cellule, plus les posts « TOUS » hors bruit ambiant.
+3. En haut : les consignes de la direction (bouton **Lu**).
+4. Sur téléphone, l'inject à jouer passe en premier.
 
 ### 4. Règles d'accès (indispensable)
 Le lien public donne accès à tout le document. Sans ces règles, les joueurs verraient les publications à venir.
