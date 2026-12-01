@@ -10,7 +10,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | La régie de l'animateur presse : publication automatique, pause, décalage, publication manuelle. |
-| `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, MAESTRO, en quatre vues. |
+| `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, MAESTRO, en cinq vues. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
@@ -79,11 +79,12 @@ Tables utilisées (onglets du kit) :
 | `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANI 2… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
 
 1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction.html`, accès **Accès complet au document**.
-2. Quatre onglets :
+2. Cinq onglets :
    - **Tour de contrôle** : horloge scénario, frise des injects par cellule avec le trait « maintenant », ce qui part dans les 10 minutes, échéances, charge des cellules (injects reçus en 15 min), remontées, état du fil Nuée ;
    - **Par animateur** : une ligne par ANI sur une heure glissante, pour voir qui est en retard ;
    - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte ;
-   - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail.
+   - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail ;
+   - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La publication automatique reste faite par la régie d'ANI 5, qui doit rester ouverte.
 3. Un clic sur un inject ouvre son détail : répliques et relance prévues, **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
 4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et « T0 = maintenant » s'appliquent aux deux. « T0 = maintenant » demande une confirmation (deuxième clic).
 5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.

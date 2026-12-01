@@ -68,6 +68,7 @@
   <button role="tab" data-vue="ani" aria-selected="false">Par animateur</button>
   <button role="tab" data-vue="cel" aria-selected="false">Par cellule</button>
   <button role="tab" data-vue="reg" aria-selected="false">Régulation</button>
+  <button role="tab" data-vue="presse" aria-selected="false">Presse Nuée</button>
   <label class="lbl" style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="chkPointage" checked> Pointage par les animateurs (sinon : joué à l'heure prévue)</label>
 </div>
 <div class="msg" id="msg"></div>
@@ -228,10 +229,9 @@ function vueTour(H) {
     return `<div style="display:flex;gap:10px;align-items:center;margin-top:8px">${pill(c)}<div class="barreH"><div style="width:${Math.min(100, n * 12)}%;background:${CEL[c][1]}"></div></div><span class="num" style="font-weight:700;width:70px;text-align:right">${n} inject${n > 1 ? "s" : ""}</span></div>`; }).join("");
   const rems = D.rem.slice(0, 8).map(m => `<div class="ligne"><span class="num" style="font-weight:800;width:46px;flex:none">${heureScen(m.Heure)}</span><div><div class="lbl">${esc(m.Auteur)}${m.Pour ? ` → consigne pour ${esc(m.Pour)}` : ""} ${CEL[String(m.Cellule ?? "").toUpperCase()] ? pill(String(m.Cellule).toUpperCase()) : ""}</div><div style="font-size:14px">${esc(m.Texte)}</div></div></div>`).join("")
     || `<p class="vide">${D.cols.rem ? "Aucune remontée pour l'instant." : "Table « Remontees » absente."}</p>`;
-  const prochainPost = D.pub.filter(p => norm(p.Statut).startsWith("pr") && !String(p.Reponse_a ?? "").trim()).sort((a, b) => Number(a.H_plus) - Number(b.H_plus))[0];
   const retenus = D.pub.filter(p => norm(p.Statut).startsWith("ret")).length;
   const presse = D.pub.length ? `<p style="margin:6px 0 0;font-size:14px">${publies} posts publiés${retenus ? ` · ${retenus} retenu${retenus > 1 ? "s" : ""}` : ""}.</p>` +
-      (prochainPost ? `<p style="margin:4px 0 0;font-size:14px">Prochain : <b class="num">${hhmm(T0_SCENARIO + Number(prochainPost.H_plus))}</b> · ${esc(prochainPost.Auteur)} · ${esc(court(prochainPost.Texte, 70))}</p>` : "")
+      postsAVenir().filter(p => stPub(p) === "pret").slice(0, 3).map(p => lignePost(p, H)).join("") + `<button data-vue="presse" style="margin-top:10px">Tous les posts</button>`
     : `<p class="vide">Table « Publications » absente.</p>`;
   return `<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
     <div style="flex:1 1 230px;max-width:300px">
@@ -313,6 +313,31 @@ function vueCel(H) {
   }).join("")}</div>`;
 }
 
+// ---------- posts Nuée (même table que la régie presse) ----------
+const stPub = p => { const n = norm(p.Statut); return n.startsWith("publi") ? "publie" : n.startsWith("pr") ? "pret" : n.startsWith("ret") ? "retenu" : "brouillon"; };
+const estRep = p => String(p.Reponse_a ?? "").trim() !== "";
+const postsAVenir = () => D.pub.filter(p => stPub(p) !== "publie" && !estRep(p)).sort((a, b) => Number(a.H_plus || 0) - Number(b.H_plus || 0));
+function lignePost(p, H, complet = false) {
+  const s = stPub(p), d = H == null ? null : Number(p.H_plus || 0) - H;
+  const quand = s === "retenu" ? `<span class="st st-sansrep">Retenu</span>` : s === "brouillon" ? `<span class="st st-annule" style="text-decoration:none">Brouillon</span>`
+    : d == null ? "" : d <= 0 ? `<span class="st st-alancer">imminent</span>` : `<span class="lbl num">dans ${Math.ceil(d)} min</span>`;
+  const nRep = D.pub.filter(x => String(x.Reponse_a ?? "").trim() === String(p.Code ?? "").trim() && p.Code).length;
+  return `<div class="ligne" style="align-items:flex-start"><span class="num" style="font-weight:800;width:46px;flex:none">${hhmm(T0_SCENARIO + Number(p.H_plus || 0))}</span>
+    <div style="flex:1 1 auto"><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><b style="font-size:14px">${esc(p.Auteur)}</b><span class="lbl">${esc(p.Code)}${nRep ? ` · ${nRep} réponse${nRep > 1 ? "s" : ""}` : ""}</span>${quand}</div>
+      <div style="font-size:14px;color:#3A3F48">${esc(complet ? p.Texte : court(p.Texte, 90))}</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button class="noir" data-pubnow="${p.id}">Publier maintenant</button><button data-pubrep="${p.id}">Reporter +5</button>
+        ${s === "retenu" ? `<button data-pubstat="${p.id}" data-v="Prêt">Rétablir</button>` : `<button data-pubstat="${p.id}" data-v="Retenu">Retenir</button>`}</div></div></div>`;
+}
+function vuePresse(H) {
+  if (!D.pub.length) return `<p class="vide">Table « Publications » absente.</p>`;
+  const P = D.P || {}, aVenir = postsAVenir();
+  const publies = D.pub.filter(p => stPub(p) === "publie" && !estRep(p)).sort((a, b) => (toSec(b.Publie_le) || 0) - (toSec(a.Publie_le) || 0)).slice(0, 12);
+  return `<p style="margin:0 0 12px;max-width:900px">Mêmes posts que la régie presse d'ANI 5, qui doit rester ouverte : c'est elle qui publie à l'heure prévue${P.Auto === false ? " (<b>la régie est en mode manuel</b> : rien ne part tout seul)" : ""}. <b>Publier maintenant</b> envoie le post sur le fil des joueurs. <b>Reporter +5</b> décale le post et ses réponses de 5 minutes. <b>Retenir</b> l'empêche de partir.</p>
+    <div class="grille3"><div class="card" style="flex:2 1 520px"><h3>À venir (${aVenir.length})</h3>${aVenir.map(p => lignePost(p, H, true)).join("") || `<p class="vide">Rien à venir.</p>`}</div>
+    <div class="card"><h3>Derniers publiés</h3>${publies.map(p => `<div class="ligne"><span class="num" style="font-weight:800;width:46px;flex:none">${heureScen(p.Publie_le)}</span><div style="flex:1 1 auto"><b style="font-size:14px">${esc(p.Auteur)}</b> <span class="lbl">${esc(p.Code)}</span><div style="font-size:14px;color:#3A3F48">${esc(court(p.Texte, 90))}</div>
+      <button data-pubstat="${p.id}" data-v="Prêt" style="margin-top:6px" title="Retire le post du fil ; il repartira à son heure si elle est passée, sauf s'il est retenu">Dépublier</button></div></div>`).join("") || `<p class="vide">Aucun.</p>`}</div></div>`;
+}
+
 // ---------- vue 4 : régulation ----------
 function vueReg(H) {
   const joues = D.inj.filter(regul);
@@ -362,7 +387,7 @@ function detail(H) {
 function rendre() {
   const H = minutesScenario();
   document.querySelectorAll(".onglets button[data-vue]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.vue === vue)));
-  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vueTour(H);
+  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vue === "presse" ? vuePresse(H) : vueTour(H);
   detail(H);
 }
 
@@ -375,6 +400,16 @@ document.addEventListener("click", async ev => {
   if (b.dataset.vue) { vue = b.dataset.vue; try { localStorage.setItem("dir-vue", vue); } catch (e) {} rendre(); return; }
   if (b.dataset.inj) { sel = Number(b.dataset.inj); rendre(); return; }
   if (b.dataset.fermer) { sel = null; rendre(); return; }
+  if (b.dataset.pubnow) return agir([["UpdateRecord", T.pub, Number(b.dataset.pubnow), {Statut: "Publié", Publie_le: Date.now() / 1000}]]);
+  if (b.dataset.pubstat) return agir([["UpdateRecord", T.pub, Number(b.dataset.pubstat), {Statut: b.dataset.v}]]);
+  if (b.dataset.pubrep) {
+    const p = D.pub.find(x => x.id === Number(b.dataset.pubrep)); if (!p) return;
+    const code = String(p.Code ?? "").trim();
+    const lot = D.pub.filter(x => x.id === p.id || (code && String(x.Reponse_a ?? "").trim() === code && stPub(x) !== "publie"));
+    const base = Math.max(Number(p.H_plus || 0), Math.ceil(minutesScenario() ?? -1e9));   // un post déjà dû repart de maintenant
+    const dec = base + 5 - Number(p.H_plus || 0);
+    return agir([["BulkUpdateRecord", T.pub, lot.map(x => x.id), {H_plus: lot.map(x => Math.round((Number(x.H_plus || 0) + dec) * 10) / 10)}]]);
+  }
   if (b.dataset.jouer) {
     const r = D.reg.find(x => x.id === Number(b.dataset.jouer)); if (!r) return;
     const H = minutesScenario(), ch = {Statut: "", H_plus: Math.max(0, Math.round(H ?? 0))};
