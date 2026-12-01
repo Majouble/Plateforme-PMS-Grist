@@ -128,8 +128,9 @@
 
 <script>
 // MAESTRO · Messagerie entre cellules.
-// Tables : Messages (les échanges), Comptes (e-mail → cellule, attribut utilisateur des règles d'accès),
-// et, pour l'animation seulement, Injects et Parametres.
+// Définit : identifier(), fils(), rendre…(), envoi des messages et des injects, boucle de chargement.
+// Utilise : tables Messages (les échanges), Comptes (cellule de la personne : sa clé de lien ou son e-mail),
+//           Parametres (heure scénario) et, pour l'équipe seulement, Injects. API grist-plugin-api.
 // L'étanchéité n'est PAS faite ici : ce sont les règles d'accès du document qui ne transmettent à un compte
 // que les messages de sa cellule. Le widget se contente d'afficher ce que Grist lui donne.
 {
@@ -168,12 +169,12 @@ function minutesScenario() {
 function heure(v) {               // heure réelle → heure scénario si l'horloge est lisible, sinon heure réelle
   const t = toSec(v); if (t == null) return "";
   const debut = toSec(D.P?.Debut);
-  if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
   return hhmm(T0_SCENARIO + (t - debut) / 60 - Number(D.P.Decalage_min || 0));
 }
 function barre() {
   const H = minutesScenario();
-  $("hScen").textContent = H == null ? new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) : hhmm(T0_SCENARIO + H);
+  $("hScen").textContent = H == null ? new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"}) : hhmm(T0_SCENARIO + H);
   $("hPlus").textContent = H == null ? "" : (H < 0 ? "H" + Math.ceil(H) : "H+" + Math.floor(H));
 }
 
@@ -190,10 +191,12 @@ async function identifier() {
     let nom = params.get("ani"); try { nom = nom || localStorage.getItem("msg-ani"); } catch (e) {}
     return {cellule: "ANIM", nom: nom || "Direction", equipe: true, proprio: true};
   }
-  if (cpt.length !== 1) return {erreur: "Ce compte n'est pas déclaré dans la table Comptes. Demandez au propriétaire du document de l'y ajouter (e-mail et cellule)."};
-  const c = celDe(cpt[0].Cellule);
-  if (!c) return {erreur: `Cellule « ${cpt[0].Cellule ?? ""} » inconnue pour ce compte. Valeurs possibles : ACAD, 73, 74, ANIM.`};
-  return {cellule: c, nom: String(cpt[0].Nom || "").trim() || NOM[c], equipe: c === "ANIM"};
+  // Lignes visibles : celle de la clé du lien (cellule) et/ou celle de l'e-mail de connexion (formateur).
+  const anim = cpt.find(r => celDe(r.Cellule) === "ANIM"), cel = cpt.find(r => CEL[celDe(r.Cellule)]);
+  const r = anim || cel;
+  if (!r) return {erreur: "Accès réservé : ouvrez la messagerie avec le lien personnel de votre cellule. Si le lien ne fonctionne plus, demandez-en un nouveau à l'animation."};
+  const c = celDe(r.Cellule);
+  return {cellule: c, nom: String(r.Nom || "").trim() || NOM[c], equipe: c === "ANIM"};
 }
 
 // ---------- fils de discussion ----------

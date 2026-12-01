@@ -13,7 +13,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/direction.html` | La page de la DIRANIM (ANI 1) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
 | `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
-| `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie entre cellules (Rectorat, DSDEN 73, DSDEN 74, animation), étanche par règles d'accès. Voir « Messagerie entre cellules ». |
+| `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie entre cellules (Rectorat, DSDEN 73, DSDEN 74, animation), accès par lien personnel, étanche par règles d'accès. Voir « Messagerie entre cellules ». |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
 Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'est pas versionné dans ce dépôt public : il est conservé à part par l'équipe d'animation. Colonnes attendues : voir ci-dessous.
@@ -136,20 +136,23 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 
 Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules ou à des interlocuteurs extérieurs (préfecture, mairie, établissement…), joués par l'animation. L'animation voit tout, répond « en tant que » le contact simulé, envoie des injects du chrono ou des injects en direct. Rien n'est installé tant qu'on ne clique pas sur « Installer » dans la page Admin (section 4).
 
-**Étanchéité.** Elle ne dépend pas du widget : ce sont les règles d'accès du document (mémo `MAESTRO-MSG`) qui ne transmettent à un compte que les messages de sa cellule. Un compte de cellule qui contourne le widget (données brutes, API, export) n'obtient rien de plus. Ces règles s'ajoutent aux règles existantes sans les modifier.
+**Accès par lien personnel (link key).** Chaque cellule joueuse entre par un lien qui porte sa clé (`…/p/N?cle_=…`), sans compte Grist. La clé suit la personne d'une page à l'autre du document. « Nouveau lien » dans la page Admin régénère la clé : l'ancien lien cesse aussitôt de fonctionner. Les formateurs se connectent avec leur compte et sont déclarés en `ANIM` avec leur e-mail ; les propriétaires sont toujours de l'équipe.
 
-**Comptes.** Grist ne laisse rien écrire à un lecteur, même par règle : chaque cellule joueuse se connecte donc avec **son propre compte, invité comme Éditeur**, et déclaré dans la table `Comptes` (e-mail de connexion → cellule `ACAD`, `73` ou `74`). Les formateurs non propriétaires sont déclarés en `ANIM`, avec leur code en nom (`ANI 3`), ce qui filtre « Mes contacts ». Les propriétaires sont toujours traités comme l'animation.
+**Étanchéité.** Elle ne dépend pas du widget : les règles d'accès (mémo `MAESTRO-MSG`) ne transmettent à une cellule que ses messages. Elles s'ajoutent aux règles existantes sans les modifier et ferment le document par défaut : **hors équipe, aucun accès**, sauf le fil Nuée publié (lisible par tous, comme avant). Une cellule voit en plus ses messages, l'heure scénario et sa propre ligne de `Comptes` (sans clé ni e-mail). Elle ne voit ni les injects, ni les échéances, ni les remontées ; elle ne modifie ni ne supprime un message, n'écrit pas au nom d'une autre cellule, ne touche ni à la structure ni aux autres tables.
 
-Ce que voit un compte de cellule : ses messages, les posts Nuée publiés, l'heure scénario (lecture de `Parametres`), sa propre ligne de `Comptes`. Il ne voit ni les injects, ni les échéances, ni les remontées, ne modifie ni ne supprime un message envoyé, n'écrit pas au nom d'une autre cellule et ne peut pas changer la structure du document.
+**Conséquences à connaître.**
+- Grist ne laisse rien écrire à un lecteur, même avec un lien : **l'accès public du document doit passer à Éditeur**. Les règles ci-dessus rendent cet accès inoffensif (testé : un visiteur sans clé ou avec une fausse clé ne voit que le fil Nuée).
+- Un formateur invité mais **non déclaré** dans `Comptes` perd l'accès au chrono. Déclarer tous les formateurs non propriétaires avant de passer l'accès public à Éditeur.
+- Les pages créées par l'import (Publications, Parametres) restent visibles des cellules, en lecture et filtrées. On peut les retirer (les données restent dans « Données brutes »).
 
 Installation :
-1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages` et `Comptes`, attribut utilisateur `Compte`, 13 règles, pages Messagerie et Comptes). Grist recharge la page.
-2. Ajouter les comptes (formulaire de la section 4 ou page Comptes), puis inviter ces e-mails en **Éditeur** dans le partage.
-3. Vérifier avec **Règles d'accès → Voir en tant que** chaque compte de cellule : seule sa messagerie, le fil Nuée et sa ligne de Comptes doivent apparaître.
+1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages` et `Comptes`, attributs utilisateur `Compte` et `Membre`, 17 règles, page Messagerie). Grist recharge la page.
+2. Ajouter une ligne par cellule (74, 73, ACAD : un lien est créé) et une par formateur non propriétaire (ANIM, nom `ANI 3`, e-mail de connexion).
+3. Passer l'accès public à **Éditeur**, puis ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.
 
 Un propriétaire peut prévisualiser l'écran d'une cellule avec `messagerie.html?cellule=74` dans l'URL du widget (l'étanchéité ne s'applique pas à lui). Dans la vue animation, `?ani=ANI%203` fixe le code de l'animateur pour un propriétaire.
 
-Limites de cette version : pas de pièce jointe ; l'état « lu » d'une cellule est gardé sur chaque poste ; la feuille de route et la page Direction ne sont pas encore reliées à la messagerie (l'envoi des injects se fait depuis la vue animation de la messagerie, bouton « Injects à envoyer »).
+Limites de cette version : pas de pièce jointe ; l'état « lu » d'une cellule est gardé sur chaque poste ; la feuille de route et la page Direction ne sont pas encore reliées à la messagerie (l'envoi des injects se fait depuis la vue animation, bouton « Injects à envoyer »).
 
 ## Le jour J
 1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides, sauf les injects de régulation qui restent en « Réserve » (et gardent leur `H_plus`) ; `Echeances.Etat` vide.
