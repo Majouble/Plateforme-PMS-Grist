@@ -36,7 +36,7 @@
   .st-joue { background:#ECEEF1; color:#434955; } .st-avenir { color:#2346A0; border:1px solid #9FB0DC; }
   .st-alancer { background:#FFF0DC; color:#8A4500; } .st-retard { background:#C8102E; color:#fff; }
   .st-sansrep { background:#F1E8F8; color:#6A3699; } .st-annule { background:#ECEEF1; color:#555B66; text-decoration:line-through; }
-  .compteurs2 { display:flex; gap:22px; align-items:baseline; flex-wrap:wrap; margin-bottom:12px; } .compteurs2 b { font-size:22px; } .compteurs2 button { min-height:32px; }
+  .compteurs2 { scroll-margin-top:120px; display:flex; gap:22px; align-items:baseline; flex-wrap:wrap; margin-bottom:12px; } .compteurs2 b { font-size:22px; } .compteurs2 button { min-height:32px; }
   .frise .phase { position:absolute; top:0; height:24px; border-left:1px solid #DADDE2; overflow:hidden; } .frise .phase span { position:absolute; top:3px; left:6px; white-space:nowrap; }
   .echs { position:relative; flex:1 1 auto; height:82px; border-bottom:1px dashed #E1E4E8; }
   .ech { position:absolute; top:6px; transform:translateX(-8px); display:flex; flex-direction:column; align-items:flex-start; gap:3px; }
@@ -46,6 +46,9 @@
   .ech.tenue .los { background:#C5CAD3; border-color:#C5CAD3; } .ech.tenue .et { color:#8A919C; }
   .ech.manquee .los { background:#C8102E; border-color:#C8102E; } .ech.manquee .et { color:#C8102E; font-weight:700; }
   .ech.attendue .los { border-color:#C8102E; } .ech.attendue .et { color:#C8102E; }
+  .legende { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin-top:10px; font-size:12px; color:#5F6672; }
+  .legende span { display:inline-flex; gap:5px; align-items:center; } .legende i { display:inline-block; width:11px; height:11px; border-radius:50%; border:2px solid; box-shadow:none !important; }
+  .mini-los { display:inline-block; width:9px; height:9px; transform:rotate(45deg); border:2px solid #15181E; background:#fff; margin:0 2px; }
   .tbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px; }
   .seg { display:inline-flex; } .seg button { min-height:32px; border-radius:0; margin-left:-1px; } .seg button:first-child { border-radius:8px 0 0 8px; margin-left:0; } .seg button:last-child { border-radius:0 8px 8px 0; }
   .seg button[aria-pressed=true] { background:#15181E; color:#fff; border-color:#15181E; }
@@ -128,6 +131,7 @@ const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73
 const LIB = { joue: "Joué", avenir: "À venir", alancer: "À lancer", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
 
 let D = { inj: [], reg: [], ech: [], rem: [], pub: [], P: null, cols: {} }, vue = "tour", sel = null, arme = null, minuteAff = null;
+let vueAffichee = "";          // dernier HTML de la vue, pour ne pas la reconstruire à l'identique
 let filtreInj = "traiter", filtreCel = "";   // tableau des injects de la vue d'ensemble
 try { filtreInj = localStorage.getItem("dir-finj") || "traiter"; filtreCel = localStorage.getItem("dir-fcel") || ""; } catch (e) {}
 try { vue = localStorage.getItem("dir-vue") || "tour"; } catch (e) {}
@@ -214,14 +218,14 @@ async function moteurNuee(pubs, P, engagement) {
 // ---------- lecture des tables ----------
 async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
 async function charger() {
-  const [inj, ech, rem, par, pub] = await Promise.all([lire(T.inj), lire(T.ech), lire(T.rem), lire(T.par), lire(T.pub)]);
+  const [inj, ech, rem, par, pub, pha] = await Promise.all([lire(T.inj), lire(T.ech), lire(T.rem), lire(T.par), lire(T.pub), lire("Phases")]);
   if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
   erreur("");
   D.reg = inj.filter(reserve).sort((a, b) => Number(a.N || 0) - Number(b.N || 0));
   D.inj = inj.filter(r => !reserve(r)).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
   D.ech = (ech || []).sort((a, b) => Number(a.H_plus || 0) - Number(b.H_plus || 0));
   D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0));
-  D.pub = pub || []; D.P = par && par[0] || null;
+  D.pub = pub || []; D.P = par && par[0] || null; D.phases = pha || [];
   D.cols = { inj: new Set(Object.keys(inj[0] || {})), par: new Set(Object.keys(D.P || {})), rem: rem !== null, remCols: rem ? rem.cols : new Set(), ech: ech !== null };
   if (await moteurNuee(pub, D.P, true)) { D.pub = (await lire(T.pub)) || D.pub; }
   rendre();
@@ -263,7 +267,11 @@ function ligneInject(r, H, avecAni = true) {
       <div style="font-size:14px;color:#3A3F48">${esc(court(r.Inject))}</div>
     </div></div>`;
 }
+// Grandes étapes de la frise. Table facultative « Phases » (Nom, H_plus = minutes après T0) si elle a des lignes :
+// on y change les étapes sans toucher au chrono. Sinon, déduites de la colonne Phase des injects (début = 1er inject).
 function phases() {
+  const tab = (D.phases || []).filter(p => String(p.Nom ?? "").trim() && p.H_plus !== null && p.H_plus !== "" && Number.isFinite(Number(p.H_plus)));
+  if (tab.length) return tab.map(p => [String(p.Nom).trim(), Number(p.H_plus)]).sort((a, b) => a[1] - b[1]);
   const out = []; let prec = null;
   D.inj.filter(r => !regul(r)).forEach(r => { const p = String(r.Phase ?? ""); if (p && p !== prec) { out.push([p, Number(r.H_plus || 0)]); prec = p; } });
   return out;
@@ -322,6 +330,9 @@ function vueTour(H) {
         <div style="display:flex"><span class="lbl" style="width:84px;flex:none;padding-top:22px;font-weight:700">Échéances</span><div class="echs">${losanges || `<span class="lbl" style="position:absolute;top:22px">Aucune échéance (table « Echeances »).</span>`}</div></div>
         ${pistes}</div>
       <div style="display:flex;margin-top:6px"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:20px">${graduations}</div></div>
+      <div class="legende">${[["joue", "joué"], ["alancer", "à lancer"], ["retard", "en retard"], ["sansrep", "pas de réponse"], ["avenir", "à venir"]].map(([s, l]) => `<span><i style="${styleDot(s, "#5B6270")}"></i>${l}</span>`).join("")}
+        <span><b class="mini-los"></b>échéance à venir</span><span><b class="mini-los" style="border-color:#C8102E"></b>attendue</span><span><b class="mini-los" style="background:#C5CAD3;border-color:#C5CAD3"></b>tenue</span><span><b class="mini-los" style="background:#C8102E;border-color:#C8102E"></b>manquée</span>
+        <span style="margin-left:auto">Clic sur un losange : tenue → manquée → à venir · étapes : ${(D.phases || []).length ? "table Phases" : "colonne Phase des injects"}</span></div>
     </div>
     <div class="card" style="margin-top:16px"><div class="tbar"><h3 style="margin:0">Injects</h3>${seg("finj", filtreInj, [["traiter", "À traiter et 30 min"], ["tous", "Tous"], ["joues", "Joués"]])}
       <span class="lbl">Cellule</span>${seg("fcel", filtreCel, [["", "Toutes"], ["ACAD", "Rectorat"], ["73", "73"], ["74", "74"]])}<span style="flex:1"></span><span class="lbl">L'état est pointé par les animateurs · clic sur une ligne : détail</span></div>
@@ -454,7 +465,9 @@ function detail(H) {
 function rendre() {
   const H = minutesScenario();
   document.querySelectorAll(".onglets button[data-vue]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.vue === vue)));
-  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vue === "presse" ? vuePresse(H) : vueTour(H);
+  // On ne remplace la vue que si elle a changé, et on garde la position de défilement : l'affichage ne saute pas.
+  const html = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vue === "presse" ? vuePresse(H) : vueTour(H);
+  if (html !== vueAffichee) { const y = window.scrollY; $("vue").innerHTML = html; vueAffichee = html; window.scrollTo(0, y); }
   detail(H);
 }
 
