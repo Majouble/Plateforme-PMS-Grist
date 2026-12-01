@@ -124,7 +124,7 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 2. **À T0 (14h00 scénario)** : cliquer **T0 = maintenant** dans la page Direction (deux clics). L'horloge affiche l'heure scénario.
 3. **Pendant le jeu**, la page Direction publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. Le directeur peut :
    - **⏸ Pause** : plus rien ne part, le fil reste figé ;
-   - **Décalage ±1 / ±5 min** : retarde (+) ou avance (−) tout ce qui reste à publier ;
+   - **Horloge scénario ±1 / ±5 min** : +5 fait avancer l'horloge scénario de 5 minutes (les injects et posts suivants arrivent plus tôt), −5 la fait reculer (tout arrive plus tard). Une pause fait aussi reculer l'horloge de la durée de la pause ;
    - **Publier** une ligne tout de suite, **Retenir** une ligne (elle ne partira pas), **Dépublier** ;
    - **Passer en manuel** : seule la publication à la main fonctionne ;
    - ajouter une publication improvisée en tapant une ligne dans le tableau (Statut « Prêt » + H_plus, ou bouton Publier).
@@ -160,5 +160,5 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 - **Noms fictifs** : tous les comptes sont inventés (Alpes Info 24, L'Écho des Alpes, Radio Cimes, InfoAlerte France…). Les lieux et établissements suivent le chrono v3 (La Plagne, RD221, Mâcot, collège La Garenne, école Laurent Molliex) ; les personnes restent fictives. Les médias restent fictifs pour ne pas attribuer de fausses publications à de vrais médias, et les comptes institutionnels sont marqués « exercice ».
 - **Cohérence avec le chrono** : la colonne `Inject_chrono` indique l'inject auquel chaque publication fait écho. Si l'animation régule le chrono (retard), reporter le même décalage dans la régie.
 - **Pièges volontaires** : deux fausses informations (InfoAlerte France à H+44 et H+94), un chiffre non officiel de la mairie (H+73), des mineurs filmés (H+71), un décès appris par les collègues sur les réseaux (H+76). À relier à la grille d'observation (« communication »).
-- **Test à blanc** conseillé avec un compte lecteur et un poste régie, en avançant avec le bouton −5 du décalage pour faire partir les publications sans attendre. Remettre ensuite les statuts à « Prêt » et vider `Publie_le` avant le jour J.
+- **Test à blanc** conseillé avec un compte lecteur et un poste régie, en avançant avec le bouton +5 de l'horloge scénario pour faire partir les publications sans attendre. Remettre ensuite les statuts à « Prêt » et vider `Publie_le` avant le jour J.
 - Le widget de régie charge `grist-plugin-api.js` depuis docs.getgrist.com. Sur une instance Grist interne sans accès Internet, remplacer cette adresse par celle de l'instance (`https://<instance>/grist-plugin-api.js`) dans les deux widgets.

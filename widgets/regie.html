@@ -36,7 +36,7 @@
   <div><div class="info">Heure scénario</div><div class="horloge" id="horloge">--:--</div></div>
   <span class="etat" id="etat">…</span>
   <div class="groupe"><button id="btnPause">⏸ Pause</button><button id="btnAuto">Auto</button></div>
-  <div class="groupe"><span class="info">Décalage</span>
+  <div class="groupe"><span class="info" title="+5 : l’horloge scénario avance de 5 min, tout arrive plus tôt. −5 : elle recule, tout arrive plus tard.">Horloge</span>
     <button data-d="-5">−5</button><button data-d="-1">−1</button>
     <b id="decalage">0 min</b>
     <button data-d="1">+1</button><button data-d="5">+5</button></div>
@@ -124,7 +124,7 @@ function afficher(pubs, maintenant) {
   const debut = toSec(P.Debut), dec = Number(P.Decalage_min || 0);
   const pd = toSec(P.Pause_debut), ref = P.Pause && pd ? pd * 1000 : maintenant;   // pause = horloge figée
   $("horloge").textContent = debut == null ? "--:--" : hhmm(T0_SCENARIO + (ref / 1000 - debut) / 60 - dec);
-  $("decalage").textContent = (dec > 0 ? "+" : "") + Math.round(dec * 10) / 10 + " min";
+  { const av = -Math.round(dec * 10) / 10; $("decalage").textContent = (av > 0 ? "+" : "") + av + " min"; }   // + : horloge scénario en avance
   $("infoDebut").textContent = debut == null ? "Début non défini" : "T0 réel : " + new Date(debut * 1000).toLocaleString("fr-FR", {weekday: "short", hour: "2-digit", minute: "2-digit"});
   const etat = $("etat");
   if (debut == null) { etat.className = "etat off"; etat.textContent = "PAS DE T0"; }
@@ -159,7 +159,7 @@ document.addEventListener("click", async ev => {
   const b = ev.target.closest("button"); if (!b || !P) return;
   if (b.dataset.pub) await agir([["UpdateRecord", TABLE, Number(b.dataset.pub), {Statut: "Publié", Publie_le: Date.now() / 1000}]]);
   else if (b.dataset.stat) await agir([["UpdateRecord", TABLE, Number(b.dataset.stat), {Statut: b.dataset.v}]]);
-  else if (b.dataset.d) await agir([["UpdateRecord", PARAM, P.id, {Decalage_min: Number(P.Decalage_min || 0) + Number(b.dataset.d)}]]);
+  else if (b.dataset.d) await agir([["UpdateRecord", PARAM, P.id, {Decalage_min: Number(P.Decalage_min || 0) - Number(b.dataset.d)}]]);
   else if (b.id === "btnPause") {
     // Avec la colonne Pause_debut, la durée de la pause s'ajoute au décalage à la reprise : rien ne part en rafale.
     const avecPd = "Pause_debut" in P, now = Date.now() / 1000, pd = toSec(P.Pause_debut);

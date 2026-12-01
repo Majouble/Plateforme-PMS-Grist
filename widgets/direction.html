@@ -60,7 +60,7 @@
   <div class="groupe"><span class="num" id="hScen" style="font-size:26px;font-weight:800">--:--</span><span class="num" id="hPlus" style="font-weight:800;color:#C8102E"></span><span class="etat" id="etat">…</span></div>
   <span class="lbl num" id="infoReel"></span>
   <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button><button id="btnAuto" title="Publication automatique des posts Nuée à leur heure">Nuée : auto</button></div>
-  <div class="groupe"><span class="lbl">Décaler tout</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
+  <div class="groupe"><span class="lbl" title="+5 : l’horloge scénario avance de 5 min, les injects et posts suivants arrivent 5 min plus tôt. −5 : elle recule, tout arrive 5 min plus tard.">Horloge scénario</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
   <button id="btnT0" title="Fixe le début de l'exercice (14h00 scénario) à maintenant, pour la régie presse et la direction">T0 = maintenant</button>
 </div>
 <div class="onglets" role="tablist">
@@ -212,7 +212,7 @@ function barre() {
   else if (P.Pause) { e.className = "etat pause"; e.textContent = "PAUSE"; }
   else { e.className = "etat"; e.textContent = "EN COURS"; }
   const dec = Number(P?.Decalage_min || 0);
-  $("decalage").textContent = (dec > 0 ? "+" : "") + Math.round(dec * 10) / 10 + " min";
+  { const av = -Math.round(dec * 10) / 10; $("decalage").textContent = (av > 0 ? "+" : "") + av + " min"; }   // + : horloge scénario en avance
   $("infoReel").textContent = "Heure réelle " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
   $("btnPause").textContent = P?.Pause ? "Reprendre" : "Pause générale";
   $("btnPause").className = P?.Pause ? "noir" : "rouge";
@@ -457,7 +457,7 @@ document.addEventListener("click", async ev => {
       act.push(["AddRecord", T.rem, null, {Heure: Date.now() / 1000, Auteur: "Direction", Cellule: cel(r), Pour: String(r.Animateur).trim(), Texte: `Régulation : joue le n°${r.N} maintenant, ${r.Emetteur}.`}]);
     return agir(act);
   }
-  if (b.dataset.d && P) return majParam({Decalage_min: Number(P.Decalage_min || 0) + Number(b.dataset.d)});
+  if (b.dataset.d && P) return majParam({Decalage_min: Number(P.Decalage_min || 0) - Number(b.dataset.d)});
   if (b.id === "btnPause" && P) {
     const now = Date.now() / 1000, avecPd = D.cols.par.has("Pause_debut");
     if (!P.Pause) return majParam(avecPd ? {Pause: true, Pause_debut: now} : {Pause: true});
