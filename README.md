@@ -2,14 +2,16 @@
 
 Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que les cellules joueuses suivent en lecture seule, alimenté automatiquement par une régie tenue par l'animateur presse (ANI 5).
 
+Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle), l'outil de la cellule d'animation. Elles ne dépendent pas du scénario : il suffit de remplacer les tables `Injects` et `Echeances`.
+
 ## Contenu du dossier
 
 | Fichier | Rôle |
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | La régie de l'animateur presse : publication automatique, pause, décalage, publication manuelle. |
-| `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, en trois vues. |
-| `widgets/animateur.html` | La feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
+| `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, MAESTRO, en quatre vues. |
+| `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
 Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'est pas versionné dans ce dépôt public : il est conservé à part par l'équipe d'animation. Colonnes attendues : voir ci-dessous.
