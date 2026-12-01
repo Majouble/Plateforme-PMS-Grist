@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAESTRO · Messagerie (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  html, body { height:100%; }
+  body { margin:0; display:flex; flex-direction:column; overflow:hidden; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#fff; }
+  button { font:600 15px "Public Sans",system-ui,sans-serif; min-height:40px; padding:0 14px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
+  button:hover { background:#F3F4F6; } button:disabled { opacity:.5; cursor:default; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
+  button.noir { background:#15181E; color:#fff; border-color:#15181E; } button.noir:hover { background:#2B2F37; }
+  input, select, textarea { font:15px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; background:#fff; color:#15181E; }
+  textarea { width:100%; resize:vertical; min-height:72px; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lbl { font-size:13px; color:#555B66; font-weight:600; margin:0; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  .barre { flex:none; background:#fff; border-bottom:1px solid #DADDE2; padding:10px 18px; display:flex; flex-wrap:wrap; gap:8px 20px; align-items:center; justify-content:space-between; }
+  .msg { margin:8px 18px 0; padding:10px 12px; border-radius:8px; background:#FDECEE; color:#8E0C21; display:none; flex:none; }
+  .info { margin:8px 18px 0; padding:10px 12px; border-radius:8px; background:#EEF2FB; color:#1B3A8A; display:none; flex:none; }
+  .onglets { flex:none; display:flex; gap:2px; padding:0 14px; border-bottom:1px solid #DADDE2; overflow-x:auto; }
+  .onglet { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; min-height:44px; padding:0 12px; color:#555B66; white-space:nowrap; }
+  .onglet[aria-selected="true"] { color:#15181E; font-weight:800; }
+  .badge { display:inline-block; min-width:20px; padding:0 6px; border-radius:999px; background:#C8102E; color:#fff; font-size:12px; font-weight:800; text-align:center; margin-left:4px; }
+  .grille { flex:1 1 auto; display:grid; grid-template-columns:minmax(260px,380px) 1fr; min-height:0; }
+  .grille.aide { grid-template-columns:minmax(260px,380px) 1fr minmax(240px,300px); }
+  .colG { border-right:1px solid #DADDE2; display:flex; flex-direction:column; min-height:0; }
+  .colG .haut { padding:12px; display:flex; flex-direction:column; gap:8px; border-bottom:1px solid #ECEEF1; }
+  #liste { overflow-y:auto; flex:1 1 auto; }
+  .colC { display:flex; flex-direction:column; min-height:0; }
+  .colD { border-left:1px solid #DADDE2; background:#FAFBFC; padding:14px 16px; overflow-y:auto; }
+  .puces { display:flex; gap:6px; flex-wrap:wrap; }
+  .puce { min-height:32px; padding:0 10px; font-size:13px; border-radius:999px; }
+  .puce[aria-pressed="true"] { background:#15181E; color:#fff; border-color:#15181E; }
+  .fil { padding:10px 12px; border-top:1px solid #ECEEF1; border-left:3px solid transparent; cursor:pointer; }
+  .fil:hover { background:#F7F8FA; } .fil.sel { background:#EEF2FB; } .fil.nonlu { border-left-color:#C8102E; }
+  .fil .t { display:flex; gap:8px; align-items:baseline; } .fil .t .num { flex:none; }
+  .fil .o { font-size:14px; font-weight:600; } .fil.nonlu .o { font-weight:800; }
+  .fil .x { font-size:13px; color:#555B66; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .st { font-size:12px; font-weight:700; padding:1px 7px; border-radius:4px; white-space:nowrap; flex:none; margin-left:auto; }
+  .st-simu { background:#FFF0DC; color:#8A4500; } .st-reel { background:#E7ECF8; color:#1B3A8A; } .st-ok { background:#E0F1EE; color:#0A5F54; } .st-gris { background:#ECEEF1; color:#434955; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+  .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-ANIM { background:#FDECEE; color:#8E0C21; }
+  .tete { padding:12px 18px; border-bottom:1px solid #ECEEF1; flex:none; }
+  .tete h2 { margin:0; font-size:18px; font-weight:800; }
+  #filMsgs { flex:1 1 auto; overflow-y:auto; padding:4px 18px 16px; }
+  .bulle { max-width:80%; border:1px solid #DADDE2; border-radius:10px; padding:10px 14px; background:#fff; margin-top:12px; }
+  .bulle.moi { margin-left:auto; background:#EAF1FB; border-color:#C9D6F2; }
+  .bulle .txt { font-size:15px; margin-top:4px; white-space:pre-wrap; }
+  .compose { flex:none; border-top:1px solid #DADDE2; padding:12px 16px; background:#FAFBFC; display:flex; flex-direction:column; gap:8px; }
+  .ligneF { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .ligneF > input { flex:1 1 200px; }
+  .vide { color:#555B66; font-size:14px; padding:14px 18px; }
+  .form { padding:16px 18px; display:flex; flex-direction:column; gap:12px; overflow-y:auto; }
+  .form label.l { font-size:13px; color:#555B66; font-weight:700; }
+  .choix { display:flex; gap:8px; flex-wrap:wrap; }
+  .choix label { display:flex; gap:6px; align-items:center; border:1px solid #C5CAD3; border-radius:999px; padding:6px 12px; cursor:pointer; font-weight:600; font-size:14px; }
+  .choix input { margin:0; }
+  .aideBloc { margin-top:8px; padding:8px 10px; border-radius:6px; font-size:13px; }
+  .inj { padding:10px 0; border-top:1px solid #ECEEF1; display:flex; gap:10px; align-items:flex-start; }
+  [hidden] { display:none !important; }
+  @media (max-width:1180px) {
+    .grille.aide { grid-template-columns:minmax(240px,330px) 1fr; grid-template-rows:minmax(0,1fr) auto; }
+    .grille.aide .colG { grid-row:1 / span 2; } .grille.aide .colD { grid-column:2; border-left:0; border-top:1px solid #DADDE2; max-height:32vh; }
+  }
+  @media (max-width:900px) {
+    body { overflow:auto; height:auto; } .grille, .grille.aide { grid-template-columns:1fr; grid-template-rows:none; } .grille.aide .colG { grid-row:auto; } .grille.aide .colD { grid-column:auto; max-height:none; } .colG { border-right:0; max-height:45vh; } .colD { border-left:0; border-top:1px solid #DADDE2; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="exo">EXERCICE</span>
+    <b style="letter-spacing:.04em" title="Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle">MAESTRO</b>
+    <b id="titre" style="font-size:17px">Messagerie</b><span class="lbl" id="sous" style="font-weight:500"></span></div>
+  <div style="display:flex;gap:10px;align-items:baseline"><span class="num" id="hScen" style="font-size:24px;font-weight:800">--:--</span><span class="num" id="hPlus" style="font-weight:800;color:#C8102E"></span></div>
+</div>
+<div class="msg" id="msgErr" role="alert"></div>
+<div class="info" id="msgInfo" role="status"></div>
+<nav class="onglets" id="onglets" role="tablist" hidden></nav>
+<div class="grille" id="grille" hidden>
+  <aside class="colG">
+    <div class="haut">
+      <button class="noir" id="btnNouveau">✎ Nouveau message</button>
+      <button id="btnInjects" hidden>Injects à envoyer</button>
+      <div class="puces" id="filtres"></div>
+      <div id="blocSig" hidden><label class="lbl" for="signature">Signer en tant que (facultatif)</label><input id="signature" placeholder="ex. directeur de cabinet" style="width:100%;margin-top:4px"></div>
+    </div>
+    <div id="liste"></div>
+  </aside>
+  <section class="colC">
+    <div id="vueVide" class="vide">Choisissez une conversation, ou écrivez un nouveau message.</div>
+
+    <div id="vueFil" hidden style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto">
+      <div class="tete"><h2 id="filTitre"></h2><p class="lbl" id="filSous" style="font-weight:500"></p></div>
+      <div id="filMsgs"></div>
+      <form class="compose" id="formRep" autocomplete="off">
+        <div class="ligneF"><span class="lbl">À</span><b id="repA"></b>
+          <span id="blocRepDe" hidden style="display:contents"><span class="lbl">en tant que</span><input id="repDe" list="contacts" aria-label="Répondre en tant que"></span></div>
+        <textarea id="repTexte" placeholder="Votre réponse…" aria-label="Réponse"></textarea>
+        <div class="ligneF"><button type="button" id="btnTraite" hidden>Marquer traité sans répondre</button><button class="noir" type="submit" style="margin-left:auto">Envoyer</button></div>
+      </form>
+    </div>
+
+    <form id="vueNouveau" class="form" hidden autocomplete="off">
+      <h2 style="margin:0;font-size:18px" id="nvTitre">Nouveau message</h2>
+      <div id="blocNvDe" hidden><label class="l" for="nvDe">De (contact simulé)</label><input id="nvDe" list="contacts" style="width:100%;margin-top:4px" placeholder="ex. Mairie de Cluses"></div>
+      <div><span class="l lbl">À</span><div class="choix" id="nvA" style="margin-top:6px"></div>
+        <input id="nvAutre" list="contacts" placeholder="Préfecture, mairie, établissement, IEN…" style="width:100%;margin-top:8px" hidden aria-label="Autre interlocuteur"></div>
+      <div><label class="l" for="nvObjet">Objet</label><input id="nvObjet" style="width:100%;margin-top:4px"></div>
+      <div><label class="l" for="nvTexte">Message</label><textarea id="nvTexte" style="margin-top:4px;min-height:140px"></textarea></div>
+      <div id="blocChrono" hidden>
+        <p class="lbl" id="nvInjLib"></p>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px" id="lblChrono"><input type="checkbox" id="nvChrono" checked> Ajouter au chrono comme inject joué (traçabilité, RETEX)</label></div>
+      <div class="ligneF"><button type="button" id="nvAnnuler">Annuler</button><button class="noir" type="submit" style="margin-left:auto" id="nvEnvoyer">Envoyer</button></div>
+    </form>
+
+    <div id="vueInjects" class="form" hidden></div>
+  </section>
+  <aside class="colD" id="colD" hidden></aside>
+</div>
+<datalist id="contacts"></datalist>
+
+<script>
+// MAESTRO · Messagerie entre cellules.
+// Tables : Messages (les échanges), Comptes (e-mail → cellule, attribut utilisateur des règles d'accès),
+// et, pour l'animation seulement, Injects et Parametres.
+// L'étanchéité n'est PAS faite ici : ce sont les règles d'accès du document qui ne transmettent à un compte
+// que les messages de sa cellule. Le widget se contente d'afficher ce que Grist lui donne.
+{
+const T0_SCENARIO = 14 * 60, PERIODE_MS = 4000;
+const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74" };
+const ORDRE = ["ACAD", "73", "74"];          // les clés numériques passeraient avant ACAD avec Object.keys
+const NOM = { ...CEL, ANIM: "Animation" };
+const params = new URLSearchParams(location.search);
+
+let moi = null;                 // {cellule, nom, equipe, apercu}
+let D = { msg: [], inj: [], P: null, injCols: new Set() };
+let vue = "vide", filSel = null, onglet = "74", filtre = "", injPrep = null, injTous = false, dernierNb = null;
+let lus = new Set();
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+const hhmm = m => { m = Math.floor(m); const h = Math.floor(m / 60), mm = ((m % 60) + 60) % 60; return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); };
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const court = (s, n = 90) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+const celDe = v => { const c = String(v ?? "").trim().toUpperCase(); return NOM[c] ? c : ""; };
+const pill = c => c ? `<span class="pill c-${c}">${esc(NOM[c])}</span>` : "";
+const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
+
+async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
+function erreur(t) { const m = $("msgErr"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+function info(t) { const m = $("msgInfo"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+
+function minutesScenario() {
+  const P = D.P; if (!P) return null;
+  const debut = toSec(P.Debut); if (debut == null) return null;
+  const pd = toSec(P.Pause_debut), ref = P.Pause && pd ? pd : Date.now() / 1000;
+  return (ref - debut) / 60 - Number(P.Decalage_min || 0);
+}
+function heure(v) {               // heure réelle → heure scénario si l'horloge est lisible, sinon heure réelle
+  const t = toSec(v); if (t == null) return "";
+  const debut = toSec(D.P?.Debut);
+  if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  return hhmm(T0_SCENARIO + (t - debut) / 60 - Number(D.P.Decalage_min || 0));
+}
+function barre() {
+  const H = minutesScenario();
+  $("hScen").textContent = H == null ? new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) : hhmm(T0_SCENARIO + H);
+  $("hPlus").textContent = H == null ? "" : (H < 0 ? "H" + Math.ceil(H) : "H+" + Math.floor(H));
+}
+
+// ---------- identité : qui suis-je ? ----------
+// Un propriétaire lit les tables techniques des règles d'accès : il est traité comme l'animation
+// (aperçu d'une cellule possible avec ?cellule=74). Les autres comptes ne voient que leur propre ligne de Comptes.
+async function identifier() {
+  const cpt = await lire("Comptes");
+  if (!cpt) return {erreur: "La messagerie n'est pas installée dans ce document (table « Comptes » absente) : utilisez la page Admin, section Messagerie."};
+  const regles = await lire("_grist_ACLRules"), proprio = !!(regles && regles.length);   // un non-propriétaire reçoit une table vide
+  if (proprio) {
+    const c = celDe(params.get("cellule"));
+    if (c && c !== "ANIM") return {cellule: c, nom: CEL[c], equipe: false, apercu: true};
+    let nom = params.get("ani"); try { nom = nom || localStorage.getItem("msg-ani"); } catch (e) {}
+    return {cellule: "ANIM", nom: nom || "Direction", equipe: true, proprio: true};
+  }
+  if (cpt.length !== 1) return {erreur: "Ce compte n'est pas déclaré dans la table Comptes. Demandez au propriétaire du document de l'y ajouter (e-mail et cellule)."};
+  const c = celDe(cpt[0].Cellule);
+  if (!c) return {erreur: `Cellule « ${cpt[0].Cellule ?? ""} » inconnue pour ce compte. Valeurs possibles : ACAD, 73, 74, ANIM.`};
+  return {cellule: c, nom: String(cpt[0].Nom || "").trim() || NOM[c], equipe: c === "ANIM"};
+}
+
+// ---------- fils de discussion ----------
+function fils() {
+  const parFil = new Map();
+  for (const m of D.msg) { const k = Number(m.Fil) || m.id; if (!parFil.has(k)) parFil.set(k, []); parFil.get(k).push(m); }
+  const res = [];
+  for (const [k, ms] of parFil) {
+    ms.sort((a, b) => (toSec(a.Heure) || 0) - (toSec(b.Heure) || 0) || a.id - b.id);
+    const r = ms.find(m => m.id === k) || ms[0], dernier = ms[ms.length - 1];
+    const cels = new Set(); ms.forEach(m => { cels.add(celDe(m.De_cellule)); cels.add(celDe(m.A_cellule)); }); cels.delete("");
+    const coteAnim = ms.find(m => celDe(m.De_cellule) === "ANIM") ? (m => m.De_nom)(ms.find(m => celDe(m.De_cellule) === "ANIM"))
+      : (ms.find(m => celDe(m.A_cellule) === "ANIM") || {}).A_nom;
+    const joueurs = [...cels].filter(c => CEL[c]);
+    res.push({id: k, ms, racine: r, dernier, cels, joueurs, anim: cels.has("ANIM"), contact: String(coteAnim || "").trim(),
+      objet: r.Objet || "(sans objet)", inject: (ms.find(m => m.Inject) || {}).Inject || null,
+      aTraiter: ms.some(m => celDe(m.A_cellule) === "ANIM" && !m.Traite)});
+  }
+  return res.sort((a, b) => (toSec(b.dernier.Heure) || 0) - (toSec(a.dernier.Heure) || 0) || b.dernier.id - a.dernier.id);
+}
+const nonLu = m => !moi.equipe && celDe(m.A_cellule) === moi.cellule && !lus.has(m.id);
+function autrePartie(f) {         // vu d'une cellule joueuse
+  const c = [...f.cels].find(x => x !== moi.cellule);
+  if (!c) return {libelle: NOM[moi.cellule], cel: moi.cellule};
+  if (c === "ANIM") return {libelle: f.contact || "Interlocuteur extérieur", cel: "ANIM"};
+  return {libelle: CEL[c], cel: c};
+}
+const injParN = n => D.inj.find(r => String(r.N) === String(n));
+function aniDuFil(f) {            // qui, à l'animation, joue ce contact ?
+  const r = f.inject && injParN(f.inject); if (r && r.Animateur) return String(r.Animateur);
+  const n = norm(f.contact); if (!n) return "";
+  const cand = D.inj.filter(i => { const e = norm(i.Emetteur); return e && (e === n || e.startsWith(n) || n.startsWith(e)); });
+  const compte = {}; cand.forEach(i => { const a = String(i.Animateur || ""); if (a) compte[a] = (compte[a] || 0) + 1; });
+  return Object.keys(compte).sort((a, b) => compte[b] - compte[a])[0] || "";
+}
+
+// ---------- rendu ----------
+function filtresDispo() {
+  return moi.equipe ? [["", "À traiter"], ["mes", "Mes contacts"], ["tout", "Tout"]] : [["", "Tout"], ["nonlus", "Non lus"], ["envoyes", "Envoyés"]];
+}
+function filsVisibles(tous) {
+  if (!moi.equipe) {
+    return tous.filter(f => filtre === "nonlus" ? f.ms.some(nonLu) : filtre === "envoyes" ? f.ms.some(m => celDe(m.De_cellule) === moi.cellule) : true);
+  }
+  let l = onglet === "INTER" ? tous.filter(f => !f.anim && f.joueurs.length >= 2) : tous.filter(f => f.anim && f.cels.has(onglet));
+  if (onglet !== "INTER") {
+    if (filtre === "") l = l.filter(f => f.aTraiter);
+    if (filtre === "mes") l = l.filter(f => norm(aniDuFil(f)) === norm(moi.nom));
+  }
+  return l;
+}
+function rendreOnglets(tous) {
+  if (!moi.equipe) return;
+  const n = c => tous.filter(f => f.anim && f.cels.has(c) && f.aTraiter).length;
+  $("onglets").innerHTML = ORDRE.map(c => `<button class="onglet" role="tab" data-onglet="${c}" aria-selected="${onglet === c}" style="${onglet === c ? `border-bottom-color:${{ACAD: "#2346A0", "73": "#0F7B6C", "74": "#8A4FBF"}[c]}` : ""}">${esc(CEL[c])}${n(c) ? `<span class="badge">${n(c)}</span>` : ""}</button>`).join("")
+    + `<button class="onglet" role="tab" data-onglet="INTER" aria-selected="${onglet === "INTER"}" style="${onglet === "INTER" ? "border-bottom-color:#15181E" : ""}">Entre cellules (lecture)</button>`;
+}
+function rendreListe(tous) {
+  $("filtres").innerHTML = (moi.equipe && onglet === "INTER") ? "" : filtresDispo().map(([k, l]) => `<button class="puce" data-filtre="${k}" aria-pressed="${filtre === k}">${l}</button>`).join("");
+  const l = filsVisibles(tous);
+  if (!l.length) { $("liste").innerHTML = `<p class="vide">${moi.equipe && filtre === "" && onglet !== "INTER" ? "Rien à traiter pour cette cellule." : "Aucun message."}</p>`; return; }
+  $("liste").innerHTML = l.map(f => {
+    const d = f.dernier, nl = moi.equipe ? f.aTraiter : f.ms.some(nonLu);
+    let qui, tag;
+    if (moi.equipe) {
+      qui = onglet === "INTER" ? f.joueurs.map(c => CEL[c]).join(" ↔ ") : `${CEL[onglet]} ↔ ${f.contact || "?"}`;
+      const a = aniDuFil(f);
+      tag = onglet === "INTER" ? "" : f.aTraiter ? `<span class="st st-simu">à traiter${a ? " · " + esc(a) : ""}</span>` : `<span class="st st-ok">traité${a ? " · " + esc(a) : ""}</span>`;
+    } else {
+      const p = autrePartie(f); qui = p.libelle;
+      tag = p.cel === "ANIM" ? `<span class="st st-simu">extérieur</span>` : `<span class="st st-reel">cellule</span>`;
+    }
+    return `<div class="fil${f.id === filSel ? " sel" : ""}${nl ? " nonlu" : ""}" data-fil="${f.id}" tabindex="0" role="button">
+      <div class="t"><span class="num" style="font-weight:800;font-size:13px">${heure(d.Heure)}</span><b style="font-size:14px">${esc(qui)}</b>${tag}</div>
+      <div class="o">${esc(f.objet)}${f.ms.length > 1 ? ` <span class="lbl" style="display:inline">(${f.ms.length})</span>` : ""}</div>
+      <div class="x">${esc(d.De_nom || NOM[celDe(d.De_cellule)])} : ${esc(court(d.Texte, 120))}</div></div>`;
+  }).join("");
+}
+function rendreFil(f) {
+  if (!f) { vue = vue === "fil" ? "vide" : vue; return; }
+  const p = moi.equipe ? null : autrePartie(f);
+  $("filTitre").textContent = f.objet;
+  $("filSous").textContent = moi.equipe
+    ? `${f.joueurs.map(c => CEL[c]).join(" ↔ ")}${f.anim ? ` ↔ ${f.contact || "?"} (animation${aniDuFil(f) ? ", " + aniDuFil(f) : ""})` : ""} · ${f.ms.length} message(s)`
+    : `${NOM[moi.cellule]} ↔ ${p.libelle} · ${f.ms.length} message(s)`;
+  const bas = $("filMsgs"), enBas = bas.scrollHeight - bas.scrollTop - bas.clientHeight < 40, avant = bas.dataset.fil;
+  bas.innerHTML = f.ms.map(m => {
+    const de = celDe(m.De_cellule), estMoi = moi.equipe ? de === "ANIM" : de === moi.cellule;
+    return `<div class="bulle${estMoi ? " moi" : ""}"><div class="lbl">${heure(m.Heure)} · <b style="color:#15181E">${esc(m.De_nom || NOM[de])}</b> → ${esc(m.A_nom || NOM[celDe(m.A_cellule)])}${moi.equipe && m.Inject ? ` · <span style="color:#8A4500">inject n°${esc(m.Inject)}</span>` : ""}${moi.equipe && m.Envoye_par && de === "ANIM" ? ` · envoyé par ${esc(m.Envoye_par)}` : ""}</div>
+      <div class="txt">${esc(m.Texte)}</div></div>`;
+  }).join("");
+  if (avant !== String(f.id) || enBas) bas.scrollTop = bas.scrollHeight;
+  bas.dataset.fil = f.id;
+  // zone de réponse
+  const lecture = moi.equipe && !f.anim;
+  $("formRep").hidden = lecture;
+  if (!lecture) {
+    if (moi.equipe) {
+      const cible = f.joueurs[0];
+      $("repA").innerHTML = pill(cible); $("blocRepDe").hidden = false;
+      if ($("formRep").dataset.fil !== String(f.id)) $("repDe").value = f.contact;
+      $("btnTraite").hidden = !f.aTraiter;
+    } else {
+      $("repA").innerHTML = p.cel === "ANIM" ? esc(p.libelle) : pill(p.cel); $("blocRepDe").hidden = true; $("btnTraite").hidden = true;
+    }
+    if ($("formRep").dataset.fil !== String(f.id)) $("repTexte").value = "";
+    $("formRep").dataset.fil = f.id;
+  }
+  // lu
+  if (!moi.equipe) { let ch = false; f.ms.forEach(m => { if (celDe(m.A_cellule) === moi.cellule && !lus.has(m.id)) { lus.add(m.id); ch = true; } }); if (ch) sauverLus(); }
+  rendreAide(f);
+}
+function rendreAide(f) {
+  const d = $("colD");
+  if (!moi.equipe) { d.hidden = true; $("grille").classList.remove("aide"); return; }
+  d.hidden = false; $("grille").classList.add("aide");
+  if (vue === "injects") { d.innerHTML = `<p style="margin:0;font-weight:800">Envoyer un inject</p><p class="lbl" style="font-weight:500;margin-top:6px">« Préparer » remplit un message avec l'émetteur, la cellule et le texte de l'inject. Vous pouvez l'ajuster avant l'envoi. L'inject est alors noté joué à l'heure d'envoi.</p>`; return; }
+  if (!f || vue !== "fil") { d.innerHTML = `<p style="margin:0;font-weight:800">Aide à la réponse</p><p class="lbl" style="font-weight:500;margin-top:6px">Ouvrez une conversation : si elle est liée à un inject, ses répliques, sa relance et ses attendus s'affichent ici.</p>`; return; }
+  const r = f.inject ? injParN(f.inject) : null;
+  const cands = r ? [r] : D.inj.filter(i => { const e = norm(i.Emetteur), n = norm(f.contact); return n && e && (e === n || e.startsWith(n) || n.startsWith(e)) && f.joueurs.includes(celDe(i.Cellule)); }).slice(0, 3);
+  d.innerHTML = `<p style="margin:0;font-weight:800">Aide à la réponse</p>` + (cands.length ? cands.map(i => `
+    <p class="lbl" style="margin-top:12px">${r ? "Inject lié" : "Inject du même contact"} : n°${esc(i.N)} · ${esc(i.Animateur || "")} · ${hhmm(T0_SCENARIO + echeance(i))}</p>
+    <div style="font-size:13px;margin-top:4px">${esc(court(i.Inject, 220))}</div>
+    ${i.Repliques ? `<div class="aideBloc" style="background:#EAF1FB;border-left:4px solid #2346A0"><b style="color:#2346A0">Répliques :</b> ${esc(i.Repliques)}</div>` : ""}
+    ${i.Relance ? `<div class="aideBloc" style="background:#FDF1E6;border-left:4px solid #E07B00"><b style="color:#A85A00">Relance :</b> ${esc(i.Relance)}</div>` : ""}
+    ${i.Attendus ? `<div class="aideBloc" style="background:#F3F4F6;border-left:4px solid #8A919C"><b>Attendus :</b> ${esc(i.Attendus)}</div>` : ""}`).join("")
+    : `<p class="lbl" style="font-weight:500;margin-top:8px">Aucun inject du chrono ne correspond à ce contact : répondez selon la fiche de vérité.</p>`);
+}
+function rendreInjects() {
+  const H = minutesScenario();
+  const code = norm(moi.nom), aMoi = r => norm(r.Animateur) === code;
+  const fait = r => { const n = norm(r.Statut); return n.startsWith("jou") || n.startsWith("pas") || n.startsWith("annul") || n.startsWith("reserv"); };
+  let l = D.inj.filter(r => !fait(r) && CEL[celDe(r.Cellule)] && (H == null || echeance(r) <= H + 20));
+  const mes = l.filter(aMoi); if (!injTous && mes.length) l = mes;
+  l.sort((a, b) => echeance(a) - echeance(b));
+  $("vueInjects").innerHTML = `<div class="ligneF"><h2 style="margin:0;font-size:18px">Injects à envoyer</h2>
+      <label style="margin-left:auto;display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" id="injTous" ${injTous || !mes.length ? "checked" : ""} ${!mes.length ? "disabled" : ""}> tous les animateurs</label></div>
+    <p class="lbl" style="font-weight:500">Injects non joués des 20 prochaines minutes et en retard${!mes.length && !injTous ? ` (aucun pour « ${esc(moi.nom)} » : tous sont affichés)` : ""}.</p>
+    ${l.map(r => `<div class="inj"><div style="flex:none;width:58px"><div class="num" style="font-weight:800">${hhmm(T0_SCENARIO + echeance(r))}</div><div class="lbl">n°${esc(r.N)}</div></div>
+      <div style="flex:1 1 auto"><div style="font-size:14px"><b>${esc(r.Emetteur)}</b> → ${pill(celDe(r.Cellule))} <span class="lbl" style="display:inline">${esc(r.Moyen || "")} · ${esc(r.Animateur || "")}</span></div>
+      <div style="font-size:14px;color:#3A3F48">${esc(court(r.Inject, 160))}</div></div>
+      <button data-prep="${r.id}" style="flex:none">Préparer</button></div>`).join("") || `<p class="vide">Aucun inject à envoyer.</p>`}`;
+}
+function rendre() {
+  barre();
+  const tous = fils();
+  rendreOnglets(tous); rendreListe(tous);
+  const f = tous.find(x => x.id === filSel);
+  if (vue === "fil" && !f) vue = "vide";
+  $("vueVide").hidden = vue !== "vide"; $("vueFil").hidden = vue !== "fil"; $("vueNouveau").hidden = vue !== "nouveau"; $("vueInjects").hidden = vue !== "injects";
+  if (vue === "fil") rendreFil(f); else rendreAide(null);
+  if (vue === "injects") rendreInjects();
+  // compteur et alerte
+  const n = moi.equipe ? tous.filter(x => x.anim && x.aTraiter).length : D.msg.filter(nonLu).length;
+  document.title = (n ? `(${n}) ` : "") + "MAESTRO · Messagerie";
+  if (moi.equipe) { const ni = D.inj.length ? injAEnvoyer() : 0; $("btnInjects").textContent = `Injects à envoyer${ni ? ` (${ni})` : ""}`; }
+  if (dernierNb != null && n > dernierNb) bip();
+  dernierNb = n;
+}
+function injAEnvoyer() {
+  const H = minutesScenario(); if (H == null) return 0;
+  const code = norm(moi.nom);
+  return D.inj.filter(r => { const s = norm(r.Statut); return !(s.startsWith("jou") || s.startsWith("pas") || s.startsWith("annul") || s.startsWith("reserv")) && CEL[celDe(r.Cellule)] && echeance(r) <= H && norm(r.Animateur) === code; }).length;
+}
+function bip() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = .08; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .15); } catch (e) {} }
+function sauverLus() { try { localStorage.setItem("msg-lus-" + moi.cellule, JSON.stringify([...lus].slice(-2000))); } catch (e) {} }
+
+// ---------- envoi ----------
+async function envoyer(actions) {
+  try { await grist.docApi.applyUserActions(actions); erreur(""); return true; }
+  catch (e) { erreur("Envoi refusé : " + e.message); return false; }
+  finally { await charger(); }
+}
+function deNom() {
+  if (moi.equipe) return null;
+  const s = $("signature").value.trim(); return NOM[moi.cellule] + (s ? " · " + s : "");
+}
+function nouveauMessage(o) {
+  return {Heure: Date.now() / 1000, De_cellule: o.de_cel, De_nom: o.de_nom, A_cellule: o.a_cel, A_nom: o.a_nom, Objet: o.objet, Texte: o.texte,
+    Inject: o.inject || null, Fil: o.fil || null, Envoye_par: moi.nom, Traite: o.de_cel === "ANIM"};
+}
+$("formRep").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = fils().find(x => x.id === filSel); if (!f) return;
+  const texte = $("repTexte").value.trim(); if (!texte) { $("repTexte").focus(); return; }
+  const objet = /^re\s*:/i.test(f.objet) ? f.objet : "RE : " + f.objet;
+  let m;
+  if (moi.equipe) {
+    const de = $("repDe").value.trim() || f.contact || "Animation";
+    m = nouveauMessage({de_cel: "ANIM", de_nom: de, a_cel: f.joueurs[0], a_nom: CEL[f.joueurs[0]], objet, texte, inject: f.inject, fil: f.id});
+  } else {
+    const p = autrePartie(f);
+    m = nouveauMessage({de_cel: moi.cellule, de_nom: deNom(), a_cel: p.cel, a_nom: p.libelle, objet, texte, inject: f.inject, fil: f.id});
+  }
+  const act = [["AddRecord", "Messages", null, m]];
+  if (moi.equipe) { const ids = f.ms.filter(x => celDe(x.A_cellule) === "ANIM" && !x.Traite).map(x => x.id); if (ids.length) act.push(["BulkUpdateRecord", "Messages", ids, {Traite: ids.map(() => true)}]); }
+  if (await envoyer(act)) { $("repTexte").value = ""; $("formRep").dataset.fil = ""; }
+});
+$("btnTraite").onclick = async () => {
+  const f = fils().find(x => x.id === filSel); if (!f) return;
+  const ids = f.ms.filter(x => celDe(x.A_cellule) === "ANIM" && !x.Traite).map(x => x.id);
+  if (ids.length) await envoyer([["BulkUpdateRecord", "Messages", ids, {Traite: ids.map(() => true)}]]);
+};
+
+function ouvrirNouveau(prep) {
+  injPrep = prep || null; vue = "nouveau"; filSel = null;
+  const choix = moi.equipe ? ORDRE : ORDRE.filter(c => c !== moi.cellule).concat("ANIM");
+  const type = moi.equipe ? "checkbox" : "radio";
+  $("nvA").innerHTML = choix.map(c => `<label><input type="${type}" name="nvA" value="${c}"> ${c === "ANIM" ? "Autre interlocuteur" : esc(CEL[c])}</label>`).join("");
+  $("blocNvDe").hidden = !moi.equipe; $("blocChrono").hidden = !moi.equipe; $("nvAutre").hidden = true;
+  $("nvTitre").textContent = prep ? `Envoyer l'inject n°${prep.N}` : moi.equipe ? "Nouveau message ou inject en direct" : "Nouveau message";
+  $("nvDe").value = prep ? String(prep.Emetteur || "") : "";
+  $("nvObjet").value = prep ? court(String(prep.Inject || "").split(/(?<=[.!?:])\s/)[0], 70) : "";
+  $("nvTexte").value = prep ? String(prep.Inject || "") : "";
+  $("nvAutre").value = "";
+  if (prep) { const c = celDe(prep.Cellule); const i = $("nvA").querySelector(`input[value="${c}"]`); if (i) i.checked = true; }
+  if (moi.equipe) {
+    $("lblChrono").hidden = !!prep;
+    $("nvInjLib").textContent = prep ? `L'inject n°${prep.N} sera noté « Joué » à l'heure d'envoi.` : "";
+  }
+  rendre(); (moi.equipe ? $("nvDe") : $("nvObjet")).focus();
+}
+$("btnNouveau").onclick = () => ouvrirNouveau(null);
+$("nvAnnuler").onclick = () => { vue = "vide"; injPrep = null; rendre(); };
+$("nvA").addEventListener("change", () => { const a = $("nvA").querySelector('input[value="ANIM"]'); $("nvAutre").hidden = !(a && a.checked); if (a && a.checked) $("nvAutre").focus(); });
+$("vueNouveau").addEventListener("submit", async e => {
+  e.preventDefault();
+  const cibles = [...$("nvA").querySelectorAll("input:checked")].map(i => i.value);
+  const objet = $("nvObjet").value.trim(), texte = $("nvTexte").value.trim();
+  if (!cibles.length) { erreur("Choisissez au moins un destinataire."); return; }
+  if (!texte) { erreur("Le message est vide."); $("nvTexte").focus(); return; }
+  const act = [];
+  if (moi.equipe) {
+    const de = $("nvDe").value.trim(); if (!de) { erreur("Indiquez au nom de qui vous écrivez (contact simulé)."); $("nvDe").focus(); return; }
+    let n = injPrep ? injPrep.N : null;
+    const now = Date.now() / 1000, H = minutesScenario();
+    if (injPrep) {
+      const ch = {Statut: "Joué"}; if (D.injCols.has("Heure_reelle")) ch.Heure_reelle = now;
+      act.push(["UpdateRecord", "Injects", injPrep.id, ch]);
+    } else if ($("nvChrono").checked && D.inj.length) {
+      const nums = D.inj.map(r => Number(r.N)).filter(Number.isFinite);
+      const bas = nums.filter(x => x < 100); n = Math.max(0, ...bas) + 1; if (nums.includes(n)) n = Math.max(0, ...nums) + 1;
+      const Hr = H == null ? null : Math.round(H);
+      const avant = Hr == null ? null : D.inj.filter(r => Number(r.H_plus) <= Hr && r.Phase).sort((a, b) => Number(b.H_plus) - Number(a.H_plus))[0];
+      for (const c of cibles) {
+        const rec = {N: cibles.length > 1 ? null : n, H_plus: Hr, Heure_prevue: Hr == null ? "" : hhmm(T0_SCENARIO + Hr), Phase: avant ? avant.Phase : "", Animateur: moi.nom,
+          Emetteur: de, Moyen: "Messagerie", Destinataire: CEL[c], Cellule: c, Inject: texte, Statut: "Joué", Heure_reelle: now, Observations: "Inject en direct (messagerie)"};
+        for (const k of Object.keys(rec)) if (!D.injCols.has(k)) delete rec[k];
+        act.push(["AddRecord", "Injects", null, rec]);
+      }
+      if (cibles.length > 1) n = null;
+    }
+    for (const c of cibles) act.push(["AddRecord", "Messages", null, nouveauMessage({de_cel: "ANIM", de_nom: de, a_cel: c, a_nom: CEL[c], objet: objet || court(texte, 60), texte, inject: n})]);
+  } else {
+    const c = cibles[0];
+    const a_nom = c === "ANIM" ? $("nvAutre").value.trim() : CEL[c];
+    if (!a_nom) { erreur("Indiquez à qui vous écrivez (préfecture, mairie, établissement…)."); $("nvAutre").focus(); return; }
+    act.push(["AddRecord", "Messages", null, nouveauMessage({de_cel: moi.cellule, de_nom: deNom(), a_cel: c, a_nom, objet: objet || court(texte, 60), texte})]);
+  }
+  $("nvEnvoyer").disabled = true;
+  const ok = await envoyer(act);
+  $("nvEnvoyer").disabled = false;
+  if (ok) {
+    injPrep = null;
+    const mien = D.msg.filter(m => (moi.equipe ? celDe(m.De_cellule) === "ANIM" : celDe(m.De_cellule) === moi.cellule)).sort((a, b) => b.id - a.id)[0];
+    if (moi.equipe && cibles.length === 1 && CEL[cibles[0]]) onglet = cibles[0];
+    if (moi.equipe) filtre = "tout";
+    vue = mien ? "fil" : "vide"; filSel = mien ? (Number(mien.Fil) || mien.id) : null;
+    info(cibles.length > 1 ? `Message envoyé à ${cibles.length} cellules.` : "Message envoyé."); setTimeout(() => info(""), 3000);
+    rendre();
+  }
+});
+
+// ---------- interactions ----------
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-fil],[data-filtre],[data-onglet],[data-prep],#btnInjects,#injTous"); if (!b) return;
+  if (b.dataset.fil) { filSel = Number(b.dataset.fil); vue = "fil"; rendre(); return; }
+  if (b.dataset.filtre != null) { filtre = b.dataset.filtre; rendre(); return; }
+  if (b.dataset.onglet) { onglet = b.dataset.onglet; filtre = ""; if (vue === "fil") vue = "vide"; try { localStorage.setItem("msg-onglet", onglet); } catch (e) {} rendre(); return; }
+  if (b.dataset.prep) { const r = D.inj.find(x => x.id === Number(b.dataset.prep)); if (r) ouvrirNouveau(r); return; }
+  if (b.id === "btnInjects") { vue = "injects"; filSel = null; rendre(); return; }
+  if (b.id === "injTous") { injTous = b.checked; rendre(); }
+});
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.fil) { e.preventDefault(); e.target.click(); } });
+$("signature").addEventListener("change", () => { try { localStorage.setItem("msg-sig-" + moi.cellule, $("signature").value); } catch (e) {} });
+
+// ---------- chargement ----------
+let occupe = false;
+async function charger() {
+  if (occupe) return; occupe = true;
+  try {
+    if (!moi) {
+      const id = await identifier();
+      if (id.erreur) { erreur(id.erreur); return; }
+      moi = id; erreur("");
+      $("grille").hidden = false; $("onglets").hidden = !moi.equipe; $("btnInjects").hidden = !moi.equipe; $("blocSig").hidden = moi.equipe;
+      $("titre").textContent = "Messagerie " + (moi.equipe ? "animation" : NOM[moi.cellule]);
+      $("sous").textContent = moi.apercu ? "aperçu propriétaire : l'étanchéité ne s'applique pas à vous" : moi.equipe ? `${moi.nom} · toutes les cellules, réponses au nom des contacts simulés` : "vous ne voyez que les messages envoyés ou reçus par votre cellule";
+      try { lus = new Set(JSON.parse(localStorage.getItem("msg-lus-" + moi.cellule) || "[]")); $("signature").value = localStorage.getItem("msg-sig-" + moi.cellule) || ""; onglet = localStorage.getItem("msg-onglet") || onglet; } catch (e) {}
+      if (!CEL[onglet] && onglet !== "INTER") onglet = "74";
+      if (!moi.equipe) filtre = "";
+    }
+    const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
+    if (!msg) { erreur("Table « Messages » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
+    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.P = par && par[0] || null;
+    if (moi.equipe) { const inj = await lire("Injects"); D.inj = inj || []; D.injCols = inj ? inj.cols : new Set(); }
+    // contacts proposés : contacts simulés déjà rencontrés (+ émetteurs du chrono pour l'animation)
+    const noms = new Set();
+    D.msg.forEach(m => { if (celDe(m.De_cellule) === "ANIM" && m.De_nom) noms.add(String(m.De_nom)); if (celDe(m.A_cellule) === "ANIM" && m.A_nom) noms.add(String(m.A_nom)); });
+    if (moi.equipe) D.inj.forEach(r => { if (r.Emetteur) noms.add(String(r.Emetteur)); });
+    const html = [...noms].sort().map(n => `<option value="${esc(n)}">`).join("");
+    if ($("contacts").innerHTML !== html) $("contacts").innerHTML = html;
+    rendre();
+  } finally { occupe = false; }
+}
+
+grist.ready({requiredAccess: "full"});
+charger();
+setInterval(charger, PERIODE_MS);
+setInterval(barre, 1000);
+}
+</script>
+</body>
+</html>

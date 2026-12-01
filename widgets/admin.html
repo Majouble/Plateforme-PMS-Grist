@@ -63,6 +63,16 @@
     <div class="ligne" style="margin-top:10px"><button class="noir" id="btnPages">Créer les pages cochées</button><button id="btnPagesMaj">Actualiser</button></div>
   </div>
 
+  <div class="card" style="border-style:dashed">
+    <h2>4. Messagerie entre cellules (facultatif)</h2>
+    <p class="aide">Ajoute une messagerie par cellule (Rectorat, DSDEN 73, DSDEN 74, animation). Rien ne change tant que vous ne cliquez pas sur « Installer ». Chaque cellule joueuse se connecte alors avec <b>son propre compte invité comme éditeur</b> (un lecteur ne peut rien écrire dans Grist). Les règles d'accès garantissent qu'un compte de cellule ne reçoit que les messages de sa cellule et ne voit toujours pas le chrono. Contrôle ensuite : Règles d'accès → « Voir en tant que » chaque compte.</p>
+    <div id="msgEtat"></div>
+    <div class="ligne" style="margin-top:10px"><button class="noir" id="btnMsg">Installer ce qui manque</button><button id="btnMsgMaj">Actualiser</button></div>
+    <h3 style="margin:16px 0 4px;font-size:15px">Comptes</h3>
+    <p class="aide" style="margin-top:0">Un compte par cellule joueuse (ACAD, 73, 74). Les formateurs qui ne sont pas propriétaires sont déclarés en ANIM, avec leur code (ANI 3…) en nom. L'e-mail doit être exactement celui de connexion à Grist.</p>
+    <div id="msgComptes"></div>
+    <div class="ligne" style="margin-top:8px"><input id="cEmail" placeholder="e-mail de connexion" style="flex:1 1 240px"><select id="cCel"><option value="ACAD">ACAD · Rectorat</option><option value="73">73 · DSDEN 73</option><option value="74">74 · DSDEN 74</option><option value="ANIM">ANIM · animation</option></select><input id="cNom" placeholder="nom (ex. ANI 3)" style="width:150px"><button id="btnCompte">Ajouter</button></div>
+  </div>
   <div class="journal" id="journal"></div>
 </main>
 
@@ -235,7 +245,7 @@ let aclEtat = [];
 async function colonnesDe(table) { try { return new Set(Object.keys(await grist.docApi.fetchTable(table))); } catch (e) { return null; } }
 async function etatAcl() {
   const res = await lire("_grist_ACLResources"), rules = await lire("_grist_ACLRules");
-  if (!res || !rules) { $("acl").innerHTML = `<p class="ko">Impossible de lire les règles : il faut être propriétaire du document.</p>`; $("btnAcl").disabled = true; return; }
+  if (!res || !rules || !rules.length) { $("acl").innerHTML = `<p class="ko">Impossible de lire les règles : il faut être propriétaire du document.</p>`; $("btnAcl").disabled = true; return; }
   $("btnAcl").disabled = false;
   aclEtat = [];
   for (const r of REGLES) {
@@ -314,12 +324,149 @@ $("btnPages").onclick = async () => {
 };
 $("btnPagesMaj").onclick = etatPages;
 
+// ---------- 4. messagerie (facultatif) ----------
+// Ne modifie aucune règle existante : ajoute des règles marquées « MAESTRO-MSG » qui visent les comptes déclarés
+// dans Comptes avec une cellule joueuse. Sans ces comptes, le document se comporte exactement comme avant.
+const JOUEUR = 'user.Compte.Cellule in ["ACAD", "73", "74"]';
+const HORS_ANIM = 'user.Access != OWNER and user.Compte.Cellule != "ANIM"';
+const MSG_TABLES = {
+  Messages: [["Heure", "DateTime:Europe/Paris"], ["De_cellule", "Text"], ["De_nom", "Text"], ["A_cellule", "Text"], ["A_nom", "Text"], ["Objet", "Text"], ["Texte", "Text"],
+             ["Inject", "Numeric"], ["Fil", "Numeric"], ["Envoye_par", "Text"], ["Traite", "Bool"]],
+  Comptes: [["Email", "Text"], ["Cellule", "Choice"], ["Nom", "Text"]],
+};
+const MSG_REGLES = [
+  {table: "Messages", cols: "*", formule: HORS_ANIM + ' and user.Compte.Cellule not in [rec.De_cellule, rec.A_cellule]', perms: "-CRUD", texte: "Une cellule ne voit que les messages qu'elle envoie ou reçoit"},
+  {table: "Messages", cols: "*", formule: HORS_ANIM + ' and newRec.De_cellule != user.Compte.Cellule', perms: "-C", texte: "Personne n'écrit au nom d'une autre cellule"},
+  {table: "Messages", cols: "*", formule: HORS_ANIM, perms: "-UD", texte: "Un message envoyé ne se modifie pas et ne se supprime pas (sauf animation)"},
+  {table: "Comptes", cols: "*", formule: 'user.Access != OWNER', perms: "-CUD", texte: "Comptes : modifiables par les propriétaires seulement"},
+  {table: "Comptes", cols: "*", formule: 'user.Access != OWNER and rec.id != user.Compte.id', perms: "-R", texte: "Comptes : chacun ne voit que sa propre ligne"},
+  {table: "Injects", cols: "*", formule: JOUEUR, perms: "-CRUD", texte: "Chronogramme : invisible pour les comptes de cellule"},
+  {table: "Echeances", cols: "*", formule: JOUEUR, perms: "-CRUD", texte: "Échéances : invisibles pour les comptes de cellule"},
+  {table: "Remontees", cols: "*", formule: JOUEUR, perms: "-CRUD", texte: "Remontées : invisibles pour les comptes de cellule"},
+  {table: "Parametres", cols: "*", formule: JOUEUR, perms: "-CUD", texte: "Horloge : lisible (heure scénario) mais pas modifiable par les cellules"},
+  {table: "Publications", cols: "*", formule: JOUEUR + ' and rec.Statut != "Publié"', perms: "-CRUD", texte: "Nuée : seuls les posts publiés sont visibles pour les cellules"},
+  {table: "Publications", cols: "*", formule: JOUEUR, perms: "-CUD", texte: "Nuée : les cellules ne modifient pas les posts"},
+  {table: "Publications", cols: ["Notes_animation", "Inject_chrono", "Cible", "H_plus"], formule: JOUEUR, perms: "-RU", texte: "Nuée : colonnes d'animation masquées aux cellules"},
+  {table: "*", cols: "*", formule: JOUEUR, perms: "-S", texte: "Structure du document (tables, colonnes) : non modifiable par les cellules"},
+];
+const ATTR = {name: "Compte", tableId: "Comptes", lookupColId: "Email", charId: "Email"};
+let msgEtat = null;
+const memeFormule = (a, b) => String(a).replace(/\s+/g, " ").trim() === b;
+async function etatMsg() {
+  const tables = new Set((await lire("_grist_Tables") || []).map(t => t.tableId));
+  const res = await lire("_grist_ACLResources"), rules = await lire("_grist_ACLRules");
+  const proprio = !!(res && rules && rules.length);   // un non-propriétaire reçoit des tables vides
+  const regles = [];
+  for (const r of MSG_REGLES) {
+    const cols = r.table === "*" ? null : await colonnesDe(r.table);
+    const colIds = r.cols === "*" ? "*" : (cols ? r.cols.filter(c => cols.has(c)).join(",") : "");
+    const ressource = proprio && res.find(x => x.tableId === r.table && String(x.colIds) === colIds);
+    const existe = !!(ressource && rules.some(x => x.resource === ressource.id && memeFormule(x.aclFormula, r.formule) && x.permissionsText === r.perms));
+    const possible = (r.table === "*" || tables.has(r.table) || MSG_TABLES[r.table]) && colIds !== "";
+    regles.push({...r, colIds, existe, possible});
+  }
+  const attr = proprio && rules.some(x => { try { return x.userAttributes && JSON.parse(x.userAttributes).name === ATTR.name; } catch (e) { return false; } });
+  await etatPages();
+  const secs = await lire("_grist_Views_section") || [];
+  const urlDe = s => { try { return JSON.parse(JSON.parse(s.options || "{}").customView || "{}").url || ""; } catch (e) { return ""; } };
+  const tRef = Object.fromEntries((await lire("_grist_Tables") || []).map(t => [t.tableId, t.id]));
+  const pageMsg = secs.some(s => s.parentKey === "custom" && urlDe(s).endsWith("/messagerie.html"));
+  const pageCpt = !!tRef.Comptes && secs.some(s => s.tableRef === tRef.Comptes && s.parentKey === "record" && s.parentId);
+  msgEtat = {tables, proprio, regles, attr, pageMsg, pageCpt};
+  const ligne = (ok, texte, detail) => `<tr><td>${texte}${detail ? `<br><span class="lbl">${detail}</span>` : ""}</td><td>${ok === true ? `<span class="ok">en place</span>` : ok === false ? `<span class="afaire">à installer</span>` : `<span class="ko">${ok}</span>`}</td></tr>`;
+  $("msgEtat").innerHTML = !proprio ? `<p class="ko">Il faut être propriétaire du document.</p>` : `<table><tr><th>Élément</th><th>État</th></tr>
+    ${Object.keys(MSG_TABLES).map(t => ligne(tables.has(t), `Table <b>${t}</b>`, MSG_TABLES[t].map(c => c[0]).join(", "))).join("")}
+    ${ligne(attr, "Attribut utilisateur <b>Compte</b>", "user.Compte = ligne de Comptes dont l'Email est celui de la personne connectée")}
+    ${regles.map(r => ligne(r.existe ? true : r.possible ? false : "table absente", esc(r.texte), `${esc(r.table === "*" ? "Structure" : r.table)}${r.colIds !== "*" ? " · " + esc(r.colIds) : ""} · ${esc(r.perms)} · <code>${esc(r.formule)}</code>`)).join("")}
+    ${ligne(pageMsg, "Page <b>Messagerie</b>", "widget messagerie.html, accès complet")}
+    ${ligne(pageCpt, "Page <b>Comptes</b>", "tableau des comptes (visible en entier par les propriétaires seulement)")}</table>`;
+  $("btnMsg").disabled = !proprio;
+  await etatComptes();
+}
+async function etatComptes() {
+  const c = await lire("Comptes");
+  if (!c) { $("msgComptes").innerHTML = `<p class="lbl">Table Comptes absente : installez d'abord.</p>`; $("btnCompte").disabled = true; return; }
+  $("btnCompte").disabled = false;
+  const manque = ["ACAD", "73", "74"].filter(x => !c.some(r => String(r.Cellule) === x));
+  $("msgComptes").innerHTML = `<table><tr><th>E-mail</th><th>Cellule</th><th>Nom</th></tr>${c.map(r => `<tr><td>${esc(r.Email)}</td><td>${esc(r.Cellule)}</td><td>${esc(r.Nom)}</td></tr>`).join("") || `<tr><td colspan="3" class="lbl">Aucun compte.</td></tr>`}</table>`
+    + (manque.length ? `<p class="afaire" style="margin-top:6px">Sans compte : ${manque.join(", ")}</p>` : "");
+}
+$("btnCompte").onclick = async () => {
+  const email = $("cEmail").value.trim().toLowerCase(); if (!/^\S+@\S+$/.test(email)) { log("Comptes : e-mail invalide."); return; }
+  try { await agir([["AddRecord", "Comptes", null, {Email: email, Cellule: $("cCel").value, Nom: $("cNom").value.trim()}]]); log(`Compte ajouté : ${email} → ${$("cCel").value}`); $("cEmail").value = ""; $("cNom").value = ""; }
+  catch (err) { log("ERREUR compte : " + err.message); }
+  await etatComptes();
+};
+$("btnMsg").onclick = async () => {
+  if (!msgEtat) return;
+  $("btnMsg").disabled = true;
+  try {
+    // 1. tables (AddTable crée aussi une page par table : on garde « Comptes », on retire « Messages », remplacée par le widget)
+    const crees = [];
+    for (const [t, cols] of Object.entries(MSG_TABLES)) {
+      const ex = await colonnesDe(t);
+      if (!ex) { await agir([["AddTable", t, cols.map(([id, type]) => ({id, type, isFormula: false}))]]); crees.push(t); log(`Messagerie : table ${t} créée.`); }
+      else { const m = cols.filter(([id]) => !ex.has(id)); if (m.length) { await agir(m.map(([id, type]) => ["AddColumn", t, id, {type, isFormula: false}])); log(`Messagerie : ${m.length} colonne(s) ajoutée(s) à ${t}.`); } }
+    }
+    const cols = await lire("_grist_Tables_column") || [], tabs = await lire("_grist_Tables") || [];
+    const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
+    const tMsg = tabs.find(t => t.tableId === "Messages");
+    if (crees.includes("Messages") && tMsg && tMsg.primaryViewId) await agir([["RemoveView", tMsg.primaryViewId]]);
+    const colCel = cols.find(c => c.parentId === tRef.Comptes && c.colId === "Cellule");
+    if (colCel && !String(colCel.widgetOptions || "").includes("ANIM"))
+      await agir([["UpdateRecord", "_grist_Tables_column", colCel.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74", "ANIM"]})}]]);
+    // 2. pages
+    const base = $("baseUrl").value.trim().replace(/\/?$/, "/");
+    if (!msgEtat.pageMsg) {
+      const r = await agir([["CreateViewSection", tRef.Messages, 0, "custom", null, null]]);
+      const {viewRef, sectionRef} = r.retValues[0];
+      const customView = JSON.stringify({mode: "url", url: base + "messagerie.html", access: "full", widgetDef: null, widgetId: null, pluginId: "", sectionId: "", renderAfterReady: false});
+      await agir([["UpdateRecord", "_grist_Views", viewRef, {name: "Messagerie"}], ["UpdateRecord", "_grist_Views_section", sectionRef, {title: "Messagerie", options: JSON.stringify({customView})}]]);
+      log(`Page « Messagerie » créée (${base}messagerie.html).`);
+    }
+    const secsMaj = await lire("_grist_Views_section") || [];
+    if (!secsMaj.some(x => x.tableRef === tRef.Comptes && x.parentKey === "record" && x.parentId)) {
+      const r = await agir([["CreateViewSection", tRef.Comptes, 0, "record", null, null]]);
+      await agir([["UpdateRecord", "_grist_Views", r.retValues[0].viewRef, {name: "Comptes"}]]);
+      log("Page « Comptes » créée.");
+    }
+    // 3. règles d'accès (en dernier : Grist recharge la page)
+    await etatMsg();
+    const res = await lire("_grist_ACLResources"), rules = await lire("_grist_ACLRules");
+    const aFaire = msgEtat.regles.filter(r => !r.existe && r.possible);
+    const nouvRes = [], idRes = new Map(), act = [];
+    let neg = 0;
+    const ressource = (tableId, colIds) => {
+      const k = tableId + "|" + colIds;
+      let id = (res.find(x => x.tableId === tableId && String(x.colIds) === colIds) || {}).id;
+      if (!id) { if (!idRes.has(k)) { idRes.set(k, --neg); nouvRes.push({id: neg, tableId, colIds}); } id = idRes.get(k); }
+      return id;
+    };
+    const regles = [];
+    if (!msgEtat.attr) {
+      const pmin = Math.min(1, ...rules.map(x => Number(x.rulePos) || 1));
+      regles.push({resource: ressource("*", "*"), aclFormula: "", permissionsText: "", rulePos: pmin - 1, memo: "", userAttributes: JSON.stringify(ATTR)});
+    }
+    let pos = Math.max(0, ...rules.map(x => Number(x.rulePos) || 0));
+    // les règles de structure (*) doivent passer avant la règle par défaut éventuelle : position basse
+    for (const r of aFaire) regles.push({resource: ressource(r.table, r.colIds), aclFormula: r.formule, permissionsText: r.perms,
+      rulePos: r.table === "*" ? Math.min(1, ...rules.map(x => Number(x.rulePos) || 1)) - 0.5 : ++pos, memo: "MAESTRO-MSG", userAttributes: ""});
+    if (nouvRes.length) act.push(["BulkAddRecord", "_grist_ACLResources", nouvRes.map(x => x.id), {tableId: nouvRes.map(x => x.tableId), colIds: nouvRes.map(x => x.colIds)}]);
+    if (regles.length) act.push(["BulkAddRecord", "_grist_ACLRules", regles.map(() => null), Object.fromEntries(["resource", "aclFormula", "permissionsText", "rulePos", "memo", "userAttributes"].map(k => [k, regles.map(x => x[k])]))]);
+    if (act.length) { log(`Messagerie : ${regles.length} règle(s) d'accès créée(s). Grist recharge la page.`); await agir(act); }
+    else log("Messagerie : règles d'accès déjà en place.");
+  } catch (err) { log("ERREUR messagerie : " + err.message); }
+  $("btnMsg").disabled = false;
+  await etatMsg();
+};
+$("btnMsgMaj").onclick = etatMsg;
+
 async function etatDoc() {
   const tables = (await lire("_grist_Tables") || []).map(t => t.tableId).filter(t => t && !t.startsWith("GristHidden"));
   $("etatDoc").textContent = "Tables : " + (tables.join(", ") || "aucune");
 }
 grist.ready({requiredAccess: "full"});
-etatDoc(); etatAcl(); etatPages();
+etatDoc(); etatAcl(); etatPages().then(etatMsg);
 }
 </script>
 </body>
