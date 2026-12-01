@@ -113,6 +113,41 @@ function statut(r, H) {
 }
 const fait = s => s === "joue" || s === "sansrep" || s === "annule";
 
+
+// ---------- moteur de publication Nuée (remplace l'écran de régie) ----------
+// Publie les posts « Prêt » dont l'heure est atteinte : Debut + (H_plus + Decalage_min) minutes.
+// Rien ne part si Parametres.Auto est décoché ou si la pause est active. Plusieurs pages peuvent tourner
+// en même temps : elles écrivent la même chose, sans doublon.
+let moteurOccupe = false, dernierEngagement = Date.now();
+async function moteurNuee(pubs, P, engagement) {
+  if (moteurOccupe || !pubs || !P || toSec(P.Debut) == null || P.Pause) return false;
+  moteurOccupe = true;
+  try {
+    const now = Date.now(), ech = p => p.H_plus == null || p.H_plus === "" ? null : (toSec(P.Debut) + (Number(p.H_plus) + Number(P.Decalage_min || 0)) * 60) * 1000;
+    const pret = p => { const n = norm(p.Statut); return n.startsWith("pr"); };
+    let ecrit = false;
+    if (P.Auto) {
+      const dus = pubs.filter(p => pret(p) && ech(p) != null && ech(p) <= now);
+      if (dus.length) {
+        await grist.docApi.applyUserActions([["BulkUpdateRecord", "Publications", dus.map(p => p.id),
+          {Statut: dus.map(() => "Publié"), Publie_le: dus.map(p => Math.min(ech(p), now) / 1000)}]]);
+        ecrit = true;
+      }
+    }
+    if (engagement && P.Engagement_auto && now - dernierEngagement >= 60000) {
+      dernierEngagement = now;
+      const rec = pubs.filter(p => norm(p.Statut).startsWith("publi") && toSec(p.Publie_le) && now - toSec(p.Publie_le) * 1000 < 30 * 60000);
+      if (rec.length) {
+        const f = (v, a, b) => Math.round((Number(v) || 0) * (1 + a + Math.random() * (b - a)) + Math.random() * 5);
+        await grist.docApi.applyUserActions([["BulkUpdateRecord", "Publications", rec.map(p => p.id),
+          {Likes: rec.map(p => f(p.Likes, .04, .15)), Partages: rec.map(p => f(p.Partages, .03, .12)), Reponses: rec.map(p => f(p.Reponses, .02, .10))}]]);
+        ecrit = true;
+      }
+    }
+    return ecrit;
+  } catch (e) { return false; } finally { moteurOccupe = false; }
+}
+
 async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
 async function charger() {
   const [inj, rem, par] = await Promise.all([lire(T.inj), lire(T.rem), lire(T.par)]);
@@ -122,6 +157,7 @@ async function charger() {
   D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
   D.P = par && par[0] || null;
   remplirChoix(); rendre();
+  moteurNuee(await lire("Publications"), D.P, false);      // relais : publie les posts dus si la page Direction est fermée
 }
 function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
 async function agir(actions) {

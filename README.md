@@ -1,6 +1,6 @@
 # Plateforme de pression médiatique « Nuée » : kit Grist
 
-Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que les cellules joueuses suivent en lecture seule, alimenté automatiquement par une régie tenue par l'animateur presse (ANI 5).
+Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que les cellules joueuses suivent en lecture seule, alimenté automatiquement par MAESTRO : la page Direction publie les posts à leur heure, sans écran de régie dédié.
 
 Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle), l'outil de la cellule d'animation. Elles ne dépendent pas du scénario : il suffit de remplacer les tables `Injects` et `Echeances`.
 
@@ -9,7 +9,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | Fichier | Rôle |
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
-| `widgets/regie.html` | La régie de l'animateur presse : publication automatique, pause, décalage, publication manuelle. |
+| `widgets/regie.html` | Facultatif : l'ancienne régie presse (même horloge, même publication). Inutile si la page Direction est ouverte. |
 | `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, MAESTRO, en cinq vues. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
@@ -65,7 +65,9 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 3. Accès du widget : **Lecture de la table**.
 4. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
 
-### 3. Page « Régie » (animateur presse)
+### 3. Page « Régie » (facultative)
+La page Direction (3 bis) fait tout ce que faisait la régie. Ne garder cette page qu'en secours, et ne pas la laisser ouverte en même temps que la Direction si « Engagement_auto » est coché (l'engagement monterait deux fois plus vite).
+
 1. Nouvelle page avec un widget personnalisé sur `Publications`, code de `widgets/regie.html`, accès **Accès complet au document**.
 2. Conseillé : ajouter sur la même page une vue tableau de `Publications` pour corriger un texte en direct.
 
@@ -84,7 +86,7 @@ Tables utilisées (onglets du kit) :
    - **Par animateur** : une ligne par ANI sur une heure glissante, pour voir qui est en retard ;
    - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte ;
    - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail ;
-   - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La publication automatique reste faite par la régie d'ANI 5, qui doit rester ouverte.
+   - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La page Direction publie aussi elle-même les posts « Prêt » à leur heure (bouton **Nuée : auto / manuel** dans la barre du haut) et fait monter l'engagement. Si elle est fermée, les feuilles de route des animateurs prennent le relais pour la publication (pas pour l'engagement).
 3. Un clic sur un inject ouvre son détail : répliques et relance prévues, **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
 4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et « T0 = maintenant » s'appliquent aux deux. « T0 = maintenant » demande une confirmation (deuxième clic).
 5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.
@@ -116,15 +118,15 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 
 ## Le jour J
 1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides, sauf les injects de régulation qui restent en « Réserve » (et gardent leur `H_plus`) ; `Echeances.Etat` vide.
-2. **À T0 (14h00 scénario)** : cliquer **▶ T0 = maintenant** dans la régie. L'horloge affiche l'heure scénario.
-3. **Pendant le jeu**, la régie publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. L'animateur peut :
+2. **À T0 (14h00 scénario)** : cliquer **T0 = maintenant** dans la page Direction (deux clics). L'horloge affiche l'heure scénario.
+3. **Pendant le jeu**, la page Direction publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. Le directeur peut :
    - **⏸ Pause** : plus rien ne part, le fil reste figé ;
    - **Décalage ±1 / ±5 min** : retarde (+) ou avance (−) tout ce qui reste à publier ;
    - **Publier** une ligne tout de suite, **Retenir** une ligne (elle ne partira pas), **Dépublier** ;
    - **Passer en manuel** : seule la publication à la main fonctionne ;
    - ajouter une publication improvisée en tapant une ligne dans le tableau (Statut « Prêt » + H_plus, ou bouton Publier).
 4. **Engagement auto** (si coché) : chaque minute, les likes, partages et réponses des publications de moins de 30 minutes augmentent de quelques pourcents, pour donner l'impression d'un emballement.
-5. **L'onglet Régie doit rester ouvert** sur un poste pendant tout l'exercice : c'est lui qui publie. Mettre le poste sur secteur et désactiver la veille.
+5. **La page Direction doit rester ouverte** sur le poste du directeur pendant tout l'exercice : c'est elle qui publie (les feuilles de route ouvertes prennent le relais si elle se ferme). Mettre le poste sur secteur et désactiver la veille.
 
 Au clic sur **T0 = maintenant**, tout le bruit ambiant antérieur (H_plus négatif) part d'un coup, horodaté à son heure prévue : les joueurs découvrent un fil déjà vivant (« il y a 2 h », « il y a 45 min »). Pendant l'exercice, le bruit continue de tomber entre les injects.
 

@@ -59,7 +59,7 @@
   <div style="display:flex;gap:10px;align-items:center"><span class="exo">EXERCICE</span><b style="font-size:17px;letter-spacing:.04em" title="Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle">MAESTRO</b><span style="font-size:17px">Direction d'animation</span></div>
   <div class="groupe"><span class="num" id="hScen" style="font-size:26px;font-weight:800">--:--</span><span class="num" id="hPlus" style="font-weight:800;color:#C8102E"></span><span class="etat" id="etat">…</span></div>
   <span class="lbl num" id="infoReel"></span>
-  <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button></div>
+  <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button><button id="btnAuto" title="Publication automatique des posts Nuée à leur heure">Nuée : auto</button></div>
   <div class="groupe"><span class="lbl">Décaler tout</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
   <button id="btnT0" title="Fixe le début de l'exercice (14h00 scénario) à maintenant, pour la régie presse et la direction">T0 = maintenant</button>
 </div>
@@ -145,6 +145,41 @@ const actif = s => s === "alancer" || s === "retard";
 const reserve = r => norm(r.Statut).startsWith("reserv");      // inject de régulation pas encore déclenché
 const regul = r => norm(r.Phase).startsWith("regul");
 
+
+// ---------- moteur de publication Nuée (remplace l'écran de régie) ----------
+// Publie les posts « Prêt » dont l'heure est atteinte : Debut + (H_plus + Decalage_min) minutes.
+// Rien ne part si Parametres.Auto est décoché ou si la pause est active. Plusieurs pages peuvent tourner
+// en même temps : elles écrivent la même chose, sans doublon.
+let moteurOccupe = false, dernierEngagement = Date.now();
+async function moteurNuee(pubs, P, engagement) {
+  if (moteurOccupe || !pubs || !P || toSec(P.Debut) == null || P.Pause) return false;
+  moteurOccupe = true;
+  try {
+    const now = Date.now(), ech = p => p.H_plus == null || p.H_plus === "" ? null : (toSec(P.Debut) + (Number(p.H_plus) + Number(P.Decalage_min || 0)) * 60) * 1000;
+    const pret = p => { const n = norm(p.Statut); return n.startsWith("pr"); };
+    let ecrit = false;
+    if (P.Auto) {
+      const dus = pubs.filter(p => pret(p) && ech(p) != null && ech(p) <= now);
+      if (dus.length) {
+        await grist.docApi.applyUserActions([["BulkUpdateRecord", "Publications", dus.map(p => p.id),
+          {Statut: dus.map(() => "Publié"), Publie_le: dus.map(p => Math.min(ech(p), now) / 1000)}]]);
+        ecrit = true;
+      }
+    }
+    if (engagement && P.Engagement_auto && now - dernierEngagement >= 60000) {
+      dernierEngagement = now;
+      const rec = pubs.filter(p => norm(p.Statut).startsWith("publi") && toSec(p.Publie_le) && now - toSec(p.Publie_le) * 1000 < 30 * 60000);
+      if (rec.length) {
+        const f = (v, a, b) => Math.round((Number(v) || 0) * (1 + a + Math.random() * (b - a)) + Math.random() * 5);
+        await grist.docApi.applyUserActions([["BulkUpdateRecord", "Publications", rec.map(p => p.id),
+          {Likes: rec.map(p => f(p.Likes, .04, .15)), Partages: rec.map(p => f(p.Partages, .03, .12)), Reponses: rec.map(p => f(p.Reponses, .02, .10))}]]);
+        ecrit = true;
+      }
+    }
+    return ecrit;
+  } catch (e) { return false; } finally { moteurOccupe = false; }
+}
+
 // ---------- lecture des tables ----------
 async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
 async function charger() {
@@ -157,6 +192,7 @@ async function charger() {
   D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0));
   D.pub = pub || []; D.P = par && par[0] || null;
   D.cols = { inj: new Set(Object.keys(inj[0] || {})), par: new Set(Object.keys(D.P || {})), rem: rem !== null, remCols: rem ? rem.cols : new Set(), ech: ech !== null };
+  if (await moteurNuee(pub, D.P, true)) { D.pub = (await lire(T.pub)) || D.pub; }
   rendre();
 }
 function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
@@ -180,6 +216,8 @@ function barre() {
   $("infoReel").textContent = "Heure réelle " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
   $("btnPause").textContent = P?.Pause ? "Reprendre" : "Pause générale";
   $("btnPause").className = P?.Pause ? "noir" : "rouge";
+  $("btnAuto").textContent = !P?.Auto ? "Nuée : manuel" : "Nuée : auto";
+  $("btnAuto").className = !P?.Auto ? "arme" : "";
   if (H != null && Math.floor(H) !== minuteAff) { minuteAff = Math.floor(H); rendre(); }
 }
 
@@ -332,7 +370,7 @@ function vuePresse(H) {
   if (!D.pub.length) return `<p class="vide">Table « Publications » absente.</p>`;
   const P = D.P || {}, aVenir = postsAVenir();
   const publies = D.pub.filter(p => stPub(p) === "publie" && !estRep(p)).sort((a, b) => (toSec(b.Publie_le) || 0) - (toSec(a.Publie_le) || 0)).slice(0, 12);
-  return `<p style="margin:0 0 12px;max-width:900px">Mêmes posts que la régie presse d'ANI 5, qui doit rester ouverte : c'est elle qui publie à l'heure prévue${P.Auto === false ? " (<b>la régie est en mode manuel</b> : rien ne part tout seul)" : ""}. <b>Publier maintenant</b> envoie le post sur le fil des joueurs. <b>Reporter +5</b> décale le post et ses réponses de 5 minutes. <b>Retenir</b> l'empêche de partir.</p>
+  return `<p style="margin:0 0 12px;max-width:900px">Cette page publie elle-même les posts à leur heure (bouton « Nuée : auto » en haut), et les feuilles de route des animateurs prennent le relais si elle est fermée. La régie presse n'est plus nécessaire${!P.Auto ? " (<b>mode manuel</b> : rien ne part tout seul)" : ""}. <b>Publier maintenant</b> envoie le post sur le fil des joueurs. <b>Reporter +5</b> décale le post et ses réponses de 5 minutes. <b>Retenir</b> l'empêche de partir.</p>
     <div class="grille3"><div class="card" style="flex:2 1 520px"><h3>À venir (${aVenir.length})</h3>${aVenir.map(p => lignePost(p, H, true)).join("") || `<p class="vide">Rien à venir.</p>`}</div>
     <div class="card"><h3>Derniers publiés</h3>${publies.map(p => `<div class="ligne"><span class="num" style="font-weight:800;width:46px;flex:none">${heureScen(p.Publie_le)}</span><div style="flex:1 1 auto"><b style="font-size:14px">${esc(p.Auteur)}</b> <span class="lbl">${esc(p.Code)}</span><div style="font-size:14px;color:#3A3F48">${esc(court(p.Texte, 90))}</div>
       <button data-pubstat="${p.id}" data-v="Prêt" style="margin-top:6px" title="Retire le post du fil ; il repartira à son heure si elle est passée, sauf s'il est retenu">Dépublier</button></div></div>`).join("") || `<p class="vide">Aucun.</p>`}</div></div>`;
@@ -426,6 +464,7 @@ document.addEventListener("click", async ev => {
     const pd = toSec(P.Pause_debut), ajout = avecPd && pd ? Math.round((now - pd) / 6) / 10 : 0;   // minutes de pause, au dixième
     return majParam(avecPd ? {Pause: false, Pause_debut: null, Decalage_min: Number(P.Decalage_min || 0) + ajout} : {Pause: false});
   }
+  if (b.id === "btnAuto" && P) return majParam({Auto: !P.Auto});
   if (b.id === "btnT0") {
     if (arme !== "t0") { arme = "t0"; b.textContent = "Confirmer T0 ?"; b.className = "arme"; setTimeout(() => { arme = null; b.textContent = "T0 = maintenant"; b.className = ""; }, 4000); return; }
     arme = null; b.textContent = "T0 = maintenant"; b.className = "";
