@@ -10,7 +10,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | Facultatif : l'ancienne régie presse (même horloge, même publication). Inutile si la page Direction est ouverte. |
-| `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, MAESTRO, en cinq vues. |
+| `widgets/direction.html` | La page de la DIRANIM (ANI 1) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
