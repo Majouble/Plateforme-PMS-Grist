@@ -137,7 +137,7 @@ const ROLES = { "ANI 1": "DIRANIM (direction d'animation), national et presse", 
 // ---------- état ----------
 let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [] };
 let ani = null, sel = null, ouvert = null, lus = new Set(), sigCorps = "";
-const brouillons = {}, notes = {};                       // saisies en cours, conservées entre deux rafraîchissements
+const brouillons = {}, notes = {}, mails = {};      // mails : {objet, texte} modifiés avant l'envoi, par inject                       // saisies en cours, conservées entre deux rafraîchissements
 const params = new URLSearchParams(location.search);
 try { ani = params.get("ani") || localStorage.getItem("ani-code"); lus = new Set(JSON.parse(localStorage.getItem("ani-lus") || "[]")); } catch (e) {}
 
@@ -230,6 +230,13 @@ function blocReponse(m, dernierJoue) {
     <div class="actions"><div data-place="zoneRep" style="flex:1 1 260px"></div><span class="d"><button type="button" class="lien" data-act="classer" data-id="${m.id}">Classer sans répondre</button><button type="button" class="noir" data-act="repondre" data-id="${m.id}">Répondre</button></span></div>
     ${blocNote(r)}</div>`;
 }
+function editeurMail(r) {                 // le mail part tel qu'il est écrit ici ; le texte du chrono ne change pas
+  const e = mails[r.id] || {}, objet = e.objet ?? objetDe(r), texte = e.texte ?? String(r.Inject || ""), modifie = e.objet !== undefined || e.texte !== undefined;
+  return `<div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
+    <input data-mail-objet="${r.id}" data-cle="mo${r.id}" value="${esc(objet)}" aria-label="Objet du mail" style="font-weight:700">
+    <textarea data-mail-texte="${r.id}" data-cle="mt${r.id}" rows="4" aria-label="Texte du mail" style="font-size:17px">${esc(texte)}</textarea>
+    <span class="lbl" style="font-weight:500">Vous pouvez modifier le mail avant de l'envoyer.${modifie ? ` <button type="button" class="lien" data-act="origine" data-id="${r.id}">Revenir au texte du chrono</button>` : ""}</span></div>`;
+}
 function carteInject(r, H, titre, ms) {
   const s = statut(r, H), joue = fait(s), d = H == null ? null : Math.round(echeance(r) - H), m = moyen(r);
   const quand = joue ? (s === "annule" ? "Annulé" : r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
@@ -242,7 +249,7 @@ function carteInject(r, H, titre, ms) {
       : `<span class="bascule" role="group" aria-label="Moyen de l'inject">${[["Mail", "✉ Mail", "mail"], ["Téléphone", "📞 Téléphone", "tel"]].map(([v, l, k]) => `<button type="button" data-act="moyen" data-moyen="${v}" data-id="${r.id}" aria-pressed="${m === k}">${l}</button>`).join("")}</span>`} · ${esc(CEL[cel(r)])}</span></div>
     <div class="titre" style="margin-top:2px"><span class="grand num">${hhmm(T0_SCENARIO + echeance(r))}</span><span style="font-weight:700;color:${joue ? "#555B66" : "#A85A00"}">${quand}</span></div>
     <p style="margin:6px 0 0">Vous êtes <b>${esc(r.Emetteur)}</b> · vous ${m === "mail" ? "écrivez à" : m === "tel" ? "appelez" : "vous adressez à"} <b>${esc(cible)}</b></p>
-    ${joue ? bulles(r, ms) : `<p class="txt">${esc(r.Inject)}</p>`}
+    ${joue ? bulles(r, ms) : envoiPossible ? editeurMail(r) : `<p class="txt">${esc(r.Inject)}</p>`}
     ${!joue && r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500">${esc(r.Attendus)}</span></p>` : ""}
     ${!joue && r.Repliques ? `<div class="aide"><span><b>Si la cellule demande :</b> ${esc(r.Repliques)}</span></div>` : ""}
     ${!joue && r.Relance ? `<div class="aide rel"><span><b>Si elle ne réagit pas :</b> ${esc(r.Relance)}</span></div>` : ""}
@@ -339,7 +346,9 @@ const objetDe = r => court(String(r.Inject || "").split(/(?<=[.!?:])\s/)[0], 70)
 
 document.addEventListener("input", e => { const t = e.target;
   if (t.dataset.brouillon) brouillons[t.dataset.brouillon] = t.value;
-  if (t.dataset.note) notes[t.dataset.note] = t.value; });
+  if (t.dataset.note) notes[t.dataset.note] = t.value;
+  if (t.dataset.mailObjet) (mails[t.dataset.mailObjet] ||= {}).objet = t.value;
+  if (t.dataset.mailTexte) (mails[t.dataset.mailTexte] ||= {}).texte = t.value; });
 document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.closest(".pj-zone") || b.closest("[data-pj-msg]")) return;
   const d = b.dataset;
@@ -353,16 +362,19 @@ document.addEventListener("click", async e => {
   if (d.act === "utiliser" && m) { brouillons[m.id] = m.inj.Repliques || ""; sigCorps = ""; rendre(); return; }
   if (d.act === "note" && r) { await agir([ch(r, {Note_animateur: notes[r.id] ?? r.Note_animateur ?? ""})]); delete notes[r.id]; return; }
   if (d.act === "joue" && r) { if (await agir([ch(r, {Statut: "Joué", Heure_reelle: Date.now() / 1000, ...noteDe(r)})])) { sel = null; delete notes[r.id]; } return; }
+  if (d.act === "origine" && r) { delete mails[r.id]; sigCorps = ""; rendre(); return; }
   if (d.act === "moyen" && r) { if (d.moyen !== r.Moyen) await agir([ch(r, {Moyen: d.moyen})]); return; }
   if (d.act === "reporter" && r) { await agir([ch(r, {Report_min: Number(r.Report_min || 0) + 5, Statut: ""})]); return; }
   if (d.act === "retablir" && r) { await agir([ch(r, {Statut: "", Heure_reelle: null})]); return; }
   if (d.act === "envoyer" && r) {
     if (zEnvoi && zEnvoi.occupee()) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
     const cibles = cel(r) === "TOUS" ? JOUEURS : [cel(r)], pj = zEnvoi ? zEnvoi.valeur() : "";
-    const act = cibles.map(c => message({de: r.Emetteur, a: c, objet: objetDe(r), texte: r.Inject, n: r.N, pj}));
+    const e = mails[r.id] || {}, objet = (e.objet ?? objetDe(r)).trim() || objetDe(r), texte = (e.texte ?? String(r.Inject || "")).trim();
+    if (!texte) { erreur("Le mail est vide."); return; }
+    const act = cibles.map(c => message({de: r.Emetteur, a: c, objet, texte, n: r.N, pj}));
     act.push(ch(r, {Statut: "Joué", Heure_reelle: Date.now() / 1000, ...noteDe(r)}));
     b.disabled = true; rangerZones();
-    if (await agir(act)) { sel = null; ctxEnvoi = null; delete notes[r.id]; zEnvoi && zEnvoi.vider(); }
+    if (await agir(act)) { sel = null; ctxEnvoi = null; delete notes[r.id]; delete mails[r.id]; zEnvoi && zEnvoi.vider(); }
     b.disabled = false; return;
   }
   if ((d.act === "repondre" || d.act === "classer") && m) {
