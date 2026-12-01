@@ -267,10 +267,19 @@ function blocNote(r) {
   const v = notes[r.id] ?? r.Note_animateur ?? "";
   return `<div class="note"><span class="lbl">💬 Réaction de la cellule</span><textarea rows="2" data-note="${r.id}" data-cle="note${r.id}" placeholder="Ce que la cellule a répondu, décidé ou oublié…" aria-label="Réaction de la cellule, inject n°${esc(r.N)}">${esc(v)}</textarea><button type="button" data-act="note" data-id="${r.id}">Enregistrer</button></div>`;
 }
+// Menu « Rattacher à un inject » (message hors inject) : injects de la cellule, de tous les animateurs. Le fil entier
+// prend ce n° et passe à l'animateur de l'inject (les autres ne le voient plus).
+function choixRattachement(m, r) {
+  if (!D.msgCols.has("Inject")) return "";
+  const opts = D.inj.filter(i => cel(i) === r.Cellule || cel(i) === "TOUS")
+    .map(i => `<option value="${esc(i.N)}">n°${esc(i.N)} · ${hhmm(T0_SCENARIO + echeance(i))} · ${esc(nomCourt(i.Emetteur))} (${esc(String(i.Animateur || ""))})</option>`).join("");
+  return `<label class="lbl" style="display:flex;gap:8px;align-items:center;margin-top:8px">Rattacher à un inject
+    <select data-rattacher="${m.id}" style="flex:1 1 auto;min-height:34px"><option value="">Choisir…</option>${opts}</select></label>`;
+}
 function blocReponse(m, dernierJoue) {
   const r = m.inj;
   const contexte = r.libre
-    ? `<div class="ancien"><b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs de la ${esc(CEL[r.Cellule] || "")} le voient : répondez au nom de cet interlocuteur, ou classez-le.</div>`
+    ? `<div class="ancien"><b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs qui suivent cette cellule (${esc(CEL[r.Cellule] || "")}) le voient : répondez au nom de cet interlocuteur, classez-le, ou rattachez-le à un inject.</div>${choixRattachement(m, r)}`
     : m.nouveau
     ? `<div class="ancien"><b>Nouveau sujet</b> adressé à ${esc(m.A_nom)}. Rattaché à votre dernier échange avec ce contact : <b>n°${esc(r.N)}</b>, joué à ${heure(r.Heure_reelle)}.</div>`
     : dernierJoue && dernierJoue.id !== r.id && r.Heure_reelle ? `<div class="ancien"><b>Réponse à un inject précédent</b> : n°${esc(r.N)}, joué à ${heure(r.Heure_reelle)}. Vous jouiez ${esc(r.Emetteur)}.</div>` : "";
@@ -479,6 +488,12 @@ document.addEventListener("click", async e => {
     if (await agir(act)) { delete brouillons[m.id]; delete notes[m.inj.id]; ouvert = null; ctxRep = null; zRep && zRep.vider(); }
     b.disabled = false;
   }
+});
+document.addEventListener("change", async e => {
+  const s = e.target; if (!s.dataset || !s.dataset.rattacher || !s.value) return;
+  const m = rattache.attente.find(x => x.id === Number(s.dataset.rattacher)); if (!m) return;
+  const fil = Number(m.Fil) || m.id, ids = D.msg.filter(x => (Number(x.Fil) || x.id) === fil).map(x => x.id);
+  if (await agir([["BulkUpdateRecord", "Messages", ids, {Inject: ids.map(() => Number(s.value))}]])) { ouvert = null; sigCorps = ""; }
 });
 $("choixAni").onchange = e => { ani = e.target.value; sel = null; ouvert = null; sigCorps = ""; try { localStorage.setItem("ani-code", ani); } catch (x) {} remplirChoix(); rendre(); };
 $("formRem").addEventListener("submit", async ev => {
