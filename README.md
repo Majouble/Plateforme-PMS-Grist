@@ -13,6 +13,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/direction.html` | La page de la DIRANIM (ANI 1) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
 | `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
 | `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
+| `widgets/feuille-de-route.html` | Nouvelle feuille de route avec la messagerie intégrée : injects mail et téléphone distingués, envoi par la messagerie avec les documents de l'inject, réponses des cellules à traiter sur place (même sur un inject ancien), réaction de la cellule. Remplace `animateur.html` quand la messagerie est installée. |
 | `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie entre cellules (Rectorat, DSDEN 73, DSDEN 74, animation), accès par lien personnel, étanche par règles d'accès. Voir « Messagerie entre cellules ». |
 | `widgets/composants/pieces-jointes.js` | Composant pièces jointes de la messagerie (envoi, empreinte, lecture avec la clé du lien). |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
@@ -108,6 +109,8 @@ Tables utilisées (onglets du kit) :
 
 ### 3 ter. Page « Feuille de route » (animateurs)
 1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son code en haut (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANI%202` à l'URL (une page par animateur).
+
+   **Avec la messagerie** : remplacer `animateur.html` par `feuille-de-route.html` dans l'URL du widget (même accès complet). La page montre en haut les messages des cellules à traiter, la plus ancienne d'abord : réponse sur l'inject du jour, sur un inject ancien (bandeau orange « Réponse à un inject précédent ») ou nouveau sujet adressé à un de ses personnages (rattaché au dernier échange avec ce contact). Un inject « Mail » part par la messagerie (bouton « Envoyer ») avec les documents de l'inject joints d'office ; un inject téléphone se pointe « Appel passé ». La réaction de la cellule s'écrit sur chaque carte (colonne `Note_animateur`). Les messages adressés à un contact qu'aucun animateur ne joue restent dans la page Messagerie.
 2. Trois colonnes :
    - **à gauche, Mes injects** : la liste compacte, avec un filtre par cellule joueuse (Toutes, Rectorat, DSDEN 73, DSDEN 74) quand l'animateur en sert plusieurs. Un clic affiche l'inject au centre ;
    - **au centre, l'inject à jouer** : heure, délai, qui l'on joue, qui l'on contacte, le texte, les attendus, puis en bleu **Si la cellule demande** (répliques cohérentes avec la fiche de vérité) et en orange **Si elle ne réagit pas** (relance). Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et le champ **Réaction de la cellule** que la direction voit. En dessous : **Signaler à la direction** ;
