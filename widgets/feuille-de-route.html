@@ -93,6 +93,10 @@
   .it { padding:9px 8px; border-radius:6px; border-top:0; margin-top:2px; }
   .it.sel { background:#EEF0F3; box-shadow:inset 3px 0 0 #15181E; }
   .it.joue { opacity:1; color:#8A919C; } .it.joue b, .it.joue .qui { color:#8A919C; }
+  /* Injects d'un autre animateur de ma cellule (vue « Toute la cellule ») et régulation en réserve : lecture seule. */
+  .it.autre { color:#8A919C; } .it.autre b, .it.autre .qui { color:#8A919C; font-weight:600; }
+  .it.reserve { opacity:.5; } .it.reserve.sel { opacity:1; }
+  #vueListe button { min-height:30px; font-size:13px; }
   .st { font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; }
   .st.joue, .st.annule { background:none; color:#8A919C; padding:0; }
   .st.venir { border:0; color:#5F6672; background:none; padding:0; font-weight:500; }
@@ -121,7 +125,7 @@
 <main>
   <section id="gauche" style="display:flex;flex-direction:column;gap:14px">
     <button type="button" class="noir" id="btnNouveau" style="width:100%">+ Nouvel inject</button>
-    <div class="carte" style="padding:12px 12px 6px"><h2>Mes injects</h2><div id="liste"></div></div>
+    <div class="carte" style="padding:12px 12px 6px"><h2>Mes injects</h2><div id="vueListe" class="bascule" role="group" aria-label="Injects affichés" style="margin:2px 0 6px"></div><div id="liste"></div></div>
     <details class="carte" style="padding:8px 14px"><summary>Signaler à la direction</summary>
       <form id="formRem" style="display:flex;flex-direction:column;gap:8px;margin:6px 0 8px">
         <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
@@ -150,7 +154,7 @@
 
 <script>
 // MAESTRO · Feuille de route animateur avec messagerie intégrée.
-// Définit : rendu de la liste, du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
+// Définit : rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
 //           reporter, changer le moyen (mail ou téléphone), répondre, classer, noter la réaction) ;
 //           ajout d'un inject en direct ou planifié ;
 //           relais du moteur de publication Nuée.
@@ -294,6 +298,25 @@ function carteInject(r, H, titre, ms) {
     ${blocNote(r)}</div>`;
 }
 
+// Carte en lecture seule : inject d'un autre animateur de ma cellule, ou régulation en réserve.
+function carteLecture(r, H) {
+  const regul = norm(r.Statut).startsWith("reserv"), s = statut(r, H), joue = !regul && fait(s);
+  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || CEL[cel(r)];
+  const titre = regul ? "Régulation en réserve : à jouer seulement sur consigne de la DIRANIM" : `Inject joué par ${esc(String(r.Animateur || ""))} (pour information)`;
+  return `<div class="carte bloc histo"><div class="titre"><span class="lbl">${titre}</span><span class="droite lbl">n°${esc(r.N)} · ${moyen(r) === "mail" ? "✉ Mail" : "📞 Téléphone"} <span class="pillc c-${esc(cel(r))}">${esc(CEL[cel(r)] || "Toutes")}</span></span></div>
+    <div class="titre" style="margin-top:2px"><span class="grand num" style="color:#8A919C">${hhmm(T0_SCENARIO + echeance(r))}</span><span class="lbl">${regul ? "vers cette heure, si la direction le décide" : joue ? (r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : ""}</span></div>
+    <p style="margin:6px 0 0" title="${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b></p>
+    <p class="txt">${esc(r.Inject)}</p>
+    ${r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500">${esc(r.Attendus)}</span></p>` : ""}
+    ${r.Repliques ? `<div class="aide"><span><b>Si la cellule demande :</b> ${esc(r.Repliques)}</span></div>` : ""}</div>`;
+}
+// Cellules que je suis : celles où j'ai au moins 3 injects (ANIM 74, qui a 2 injects ESR pour le rectorat, suit la 74 seulement).
+function cellulesSuivies(mes) {
+  const n = {}; mes.forEach(r => { const c = cel(r); if (c !== "TOUS") n[c] = (n[c] || 0) + 1; });
+  return new Set(Object.keys(n).filter(c => n[c] >= 3));
+}
+let vueListe = "mes"; try { vueListe = localStorage.getItem("fdr-vue") === "cellule" ? "cellule" : "mes"; } catch (e) {}
+
 let rattache = {parInj: new Map(), attente: []};
 function rendre() {
   const H = minutesScenario(); barre(H);
@@ -307,19 +330,33 @@ function rendre() {
   $("consignes").innerHTML = cons.map(m => `<div class="consigne"><span class="num" style="font-weight:800">${heure(m.Heure)}</span><b>${esc(m.Auteur || "Direction")}</b>
     <span style="flex:1 1 260px;font-size:16px">${esc(m.Texte)}</span>${lus.has(m.id) ? `<span class="lbl" style="color:#C5CAD3">lu</span>` : `<button type="button" data-lu="${m.id}" style="min-height:34px">Lu</button>`}</div>`).join("");
 
-  // liste (nom de la cellule seulement si l'animateur en joue plusieurs)
-  const plusieurs = new Set(mes.map(cel).filter(c => c !== "TOUS")).size > 1;
-  $("liste").innerHTML = mes.map(r => { const s = enAttente.has(r.id) ? "repondre" : statut(r, H);
+  // liste : mes injects ; « Toute la cellule » ajoute ceux des autres animateurs de mes cellules ;
+  // la régulation en réserve de mes cellules est toujours là, en grisé léger (à jouer seulement sur consigne).
+  const suivies = cellulesSuivies(mes), autres = vueListe === "cellule" ? D.inj.filter(r => !memeAni(r.Animateur, ani) && suivies.has(cel(r))) : [];
+  const reserve = D.reg.filter(r => suivies.has(cel(r)) || memeAni(r.Animateur, ani));
+  const libCel = [...suivies].map(c => CEL[c]).join(" · ");
+  $("vueListe").hidden = !suivies.size;
+  $("vueListe").innerHTML = [["mes", "Les miens", "Mes injects et la régulation de ma cellule"], ["cellule", "Toute la cellule", "Ajoute les injects des autres animateurs : " + libCel]]
+    .map(([v, l, tt]) => `<button type="button" data-vue="${v}" aria-pressed="${vueListe === v}" title="${esc(tt)}">${esc(l)}</button>`).join("");
+  const plusieurs = new Set([...mes, ...autres].map(cel).filter(c => c !== "TOUS")).size > 1;
+  const ligneMienne = r => { const s = enAttente.has(r.id) ? "repondre" : statut(r, H);
     const retard = s === "jouer" && H != null && H - echeance(r) >= TOLERANCE;
     const lib = {repondre: "À répondre", joue: "Joué", annule: "Annulé", jouer: retard ? "En retard" : "À jouer", venir: "À venir"}[s];
-    return `<button type="button" class="it ${s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${(notes[r.id] ?? r.Note_animateur) ? '<span title="réaction notée">💬</span>' : ""}<span class="st ${retard ? "retard" : s}">${lib}</span></span><span class="qui">${esc(r.Emetteur)}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(CEL[cel(r)])}` : ""}</span></button>`; }).join("") || `<p class="vide">Aucun inject pour ${esc(ani || "?")}.</p>`;
+    return `<button type="button" class="it ${s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${(notes[r.id] ?? r.Note_animateur) ? '<span title="réaction notée">💬</span>' : ""}<span class="st ${retard ? "retard" : s}">${lib}</span></span><span class="qui">${esc(r.Emetteur)}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(CEL[cel(r)])}` : ""}</span></button>`; };
+  const ligneLecture = (r, regul) => { const s = regul ? "reserve" : statut(r, H);
+    const lib = regul ? "Réserve" : {joue: "Joué", annule: "Annulé"}[s] || "Prévu";
+    return `<button type="button" class="it ${regul ? "reserve" : "autre " + s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span><span class="st venir">${lib}</span></span><span class="qui">${esc(r.Emetteur)} · ${esc(String(r.Animateur || ""))}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(CEL[cel(r)])}` : ""}</span></button>`; };
+  const lignes = [...mes.map(r => [r, ligneMienne(r)]), ...autres.map(r => [r, ligneLecture(r, false)]), ...reserve.map(r => [r, ligneLecture(r, true)])]
+    .sort((a, b) => echeance(a[0]) - echeance(b[0]) || Number(a[0].N || 0) - Number(b[0].N || 0));
+  $("liste").innerHTML = lignes.map(x => x[1]).join("") || `<p class="vide">Aucun inject pour ${esc(ani || "?")}.</p>`;
 
   // centre : réponses en attente (la plus ancienne ouverte), puis l'inject choisi ou le prochain
   const prochain = mes.find(r => !fait(statut(r, H)));
   const dernierJoue = mes.filter(r => r.Heure_reelle).sort((a, b) => toSec(b.Heure_reelle) - toSec(a.Heure_reelle))[0];
   const choisi = mes.find(r => r.id === sel) || null;
+  const lu = choisi ? null : [...autres, ...reserve].find(r => r.id === sel) || null;     // inject d'un autre ou en réserve
   const mOuvert = att.find(m => m.id === ouvert) || att[0];
-  const sig = JSON.stringify([ani, sel, mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
+  const sig = JSON.stringify([ani, sel, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
     [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0))]);
   if (sig === sigCorps) return;                // rien de neuf : on ne touche pas aux saisies en cours
   sigCorps = sig;
@@ -329,10 +366,11 @@ function rendre() {
   const mGrand = choisi ? mChoisi : mOuvert;
   const replis = att.filter(m => m !== mGrand);
   const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">n°${esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
-  const revenir = choisi ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
+  const revenir = choisi || lu ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
   let h = "", carte = null;
   if (att.length) h += `<div><h2>À répondre (${att.length})</h2>${lignesAttente}${mGrand ? blocReponse(mGrand, dernierJoue) : ""}</div>`;
-  if (choisi && !mChoisi) { carte = choisi; h += `<div>${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${revenir}</div>`; }
+  if (lu) h += `<div>${carteLecture(lu, H)}${revenir}</div>`;
+  else if (choisi && !mChoisi) { carte = choisi; h += `<div>${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${revenir}</div>`; }
   else if (choisi) h += revenir;
   else if (prochain && !(mOuvert && mOuvert.inj.id === prochain.id)) { carte = prochain; h += carteInject(prochain, H, "Prochain inject", rattache.parInj.get(prochain.id) || []); }
   else if (!prochain) h += `<div class="carte"><h2>Plus rien à jouer</h2><p class="vide">Tous vos injects sont pointés.</p></div>`;
@@ -392,6 +430,7 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.closest(".pj-zone") || b.closest("[data-pj-msg]")) return;
   const d = b.dataset;
   if (d.sel) { sel = Number(d.sel) === sel ? null : Number(d.sel); rendre(); return; }
+  if (d.vue) { vueListe = d.vue; try { localStorage.setItem("fdr-vue", vueListe); } catch (x) {} sigCorps = ""; rendre(); return; }
   if (d.ouvrir) { ouvert = Number(d.ouvrir); sel = null; rendre(); return; }
   if (d.lu) { lus.add(Number(d.lu)); try { localStorage.setItem("ani-lus", JSON.stringify([...lus])); } catch (x) {} rendre(); return; }
   if (b.id === "badge") { $("centre").scrollIntoView({behavior: "smooth", block: "start"}); return; }
@@ -536,7 +575,9 @@ async function charger() {
   try {
     const [inj, rem, par, msg, docs] = await Promise.all([lire("Injects"), lire("Remontees"), lire("Parametres"), lire("Messages"), lire("Documents")]);
     if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
-    D.inj = inj.filter(r => !norm(r.Statut).startsWith("reserv")).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0)); D.cols = inj.cols;
+    const ordre = (a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0);
+    D.inj = inj.filter(r => !norm(r.Statut).startsWith("reserv")).sort(ordre); D.cols = inj.cols;
+    D.reg = inj.filter(r => norm(r.Statut).startsWith("reserv")).sort(ordre);       // régulation en réserve : lecture seule
     D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
     D.P = par && par[0] || null;
     D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs);
