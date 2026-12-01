@@ -134,7 +134,7 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 
 ## Messagerie entre cellules (facultatif)
 
-Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules ou à des interlocuteurs extérieurs (préfecture, mairie, établissement…), joués par l'animation. L'animation voit tout, répond « en tant que » le contact simulé, envoie des injects du chrono ou des injects en direct. Rien n'est installé tant qu'on ne clique pas sur « Installer » dans la page Admin (section 4).
+Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules ou à des interlocuteurs extérieurs (préfecture, mairie, établissement…), joués par l'animation. L'animation a un seul fil où chaque échange affiche l'interlocuteur et la cellule (filtres À traiter, Mes contacts, Tout), plus un onglet « Entre cellules » en lecture. Elle répond « en tant que » le contact simulé, envoie des injects du chrono ou des injects en direct. Rien n'est installé tant qu'on ne clique pas sur « Installer » dans la page Admin (section 4).
 
 **Accès par lien personnel (link key).** Chaque cellule joueuse entre par un lien qui porte sa clé (`…/p/N?cle_=…`), sans compte Grist. La clé suit la personne d'une page à l'autre du document. « Nouveau lien » dans la page Admin régénère la clé : l'ancien lien cesse aussitôt de fonctionner. Les formateurs se connectent avec leur compte et sont déclarés en `ANIM` avec leur e-mail ; les propriétaires sont toujours de l'équipe.
 

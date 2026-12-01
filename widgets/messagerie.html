@@ -142,7 +142,7 @@ const params = new URLSearchParams(location.search);
 
 let moi = null;                 // {cellule, nom, equipe, apercu}
 let D = { msg: [], inj: [], P: null, injCols: new Set() };
-let vue = "vide", filSel = null, onglet = "74", filtre = "", injPrep = null, injTous = false, dernierNb = null;
+let vue = "vide", filSel = null, onglet = "FIL", filtre = "", injPrep = null, injTous = false, dernierNb = null;
 let lus = new Set();
 
 const $ = id => document.getElementById(id);
@@ -241,7 +241,7 @@ function filsVisibles(tous) {
   if (!moi.equipe) {
     return tous.filter(f => filtre === "nonlus" ? f.ms.some(nonLu) : filtre === "envoyes" ? f.ms.some(m => celDe(m.De_cellule) === moi.cellule) : true);
   }
-  let l = onglet === "INTER" ? tous.filter(f => !f.anim && f.joueurs.length >= 2) : tous.filter(f => f.anim && f.cels.has(onglet));
+  let l = onglet === "INTER" ? tous.filter(f => !f.anim && f.joueurs.length >= 2) : tous.filter(f => f.anim);   // un seul fil : tous les échanges animation ↔ cellules
   if (onglet !== "INTER") {
     if (filtre === "") l = l.filter(f => f.aTraiter);
     if (filtre === "mes") l = l.filter(f => norm(aniDuFil(f)) === norm(moi.nom));
@@ -250,27 +250,27 @@ function filsVisibles(tous) {
 }
 function rendreOnglets(tous) {
   if (!moi.equipe) return;
-  const n = c => tous.filter(f => f.anim && f.cels.has(c) && f.aTraiter).length;
-  $("onglets").innerHTML = ORDRE.map(c => `<button class="onglet" role="tab" data-onglet="${c}" aria-selected="${onglet === c}" style="${onglet === c ? `border-bottom-color:${{ACAD: "#2346A0", "73": "#0F7B6C", "74": "#8A4FBF"}[c]}` : ""}">${esc(CEL[c])}${n(c) ? `<span class="badge">${n(c)}</span>` : ""}</button>`).join("")
+  const nb = tous.filter(f => f.anim && f.aTraiter).length;
+  $("onglets").innerHTML = `<button class="onglet" role="tab" data-onglet="FIL" aria-selected="${onglet === "FIL"}" style="${onglet === "FIL" ? "border-bottom-color:#C8102E" : ""}">Messagerie${nb ? `<span class="badge">${nb}</span>` : ""}</button>`
     + `<button class="onglet" role="tab" data-onglet="INTER" aria-selected="${onglet === "INTER"}" style="${onglet === "INTER" ? "border-bottom-color:#15181E" : ""}">Entre cellules (lecture)</button>`;
 }
 function rendreListe(tous) {
   $("filtres").innerHTML = (moi.equipe && onglet === "INTER") ? "" : filtresDispo().map(([k, l]) => `<button class="puce" data-filtre="${k}" aria-pressed="${filtre === k}">${l}</button>`).join("");
   const l = filsVisibles(tous);
-  if (!l.length) { $("liste").innerHTML = `<p class="vide">${moi.equipe && filtre === "" && onglet !== "INTER" ? "Rien à traiter pour cette cellule." : "Aucun message."}</p>`; return; }
+  if (!l.length) { $("liste").innerHTML = `<p class="vide">${moi.equipe && filtre === "" && onglet !== "INTER" ? "Rien à traiter." : "Aucun message."}</p>`; return; }
   $("liste").innerHTML = l.map(f => {
     const d = f.dernier, nl = moi.equipe ? f.aTraiter : f.ms.some(nonLu);
     let qui, tag;
     if (moi.equipe) {
-      qui = onglet === "INTER" ? f.joueurs.map(c => CEL[c]).join(" ↔ ") : `${CEL[onglet]} ↔ ${f.contact || "?"}`;
+      qui = onglet === "INTER" ? esc(f.joueurs.map(c => CEL[c]).join(" ↔ ")) : `${esc(f.contact || "?")} ${f.joueurs.map(pill).join(" ")}`;
       const a = aniDuFil(f);
       tag = onglet === "INTER" ? "" : f.aTraiter ? `<span class="st st-simu">à traiter${a ? " · " + esc(a) : ""}</span>` : `<span class="st st-ok">traité${a ? " · " + esc(a) : ""}</span>`;
     } else {
-      const p = autrePartie(f); qui = p.libelle;
+      const p = autrePartie(f); qui = esc(p.libelle);
       tag = p.cel === "ANIM" ? `<span class="st st-simu">extérieur</span>` : `<span class="st st-reel">cellule</span>`;
     }
     return `<div class="fil${f.id === filSel ? " sel" : ""}${nl ? " nonlu" : ""}" data-fil="${f.id}" tabindex="0" role="button">
-      <div class="t"><span class="num" style="font-weight:800;font-size:13px">${heure(d.Heure)}</span><b style="font-size:14px">${esc(qui)}</b>${tag}</div>
+      <div class="t"><span class="num" style="font-weight:800;font-size:13px">${heure(d.Heure)}</span><b style="font-size:14px">${qui}</b>${tag}</div>
       <div class="o">${esc(f.objet)}${f.ms.length > 1 ? ` <span class="lbl" style="display:inline">(${f.ms.length})</span>` : ""}</div>
       <div class="x">${esc(d.De_nom || NOM[celDe(d.De_cellule)])} : ${esc(court(d.Texte, 120))}</div></div>`;
   }).join("");
@@ -462,7 +462,7 @@ $("vueNouveau").addEventListener("submit", async e => {
   if (ok) {
     injPrep = null;
     const mien = D.msg.filter(m => (moi.equipe ? celDe(m.De_cellule) === "ANIM" : celDe(m.De_cellule) === moi.cellule)).sort((a, b) => b.id - a.id)[0];
-    if (moi.equipe && cibles.length === 1 && CEL[cibles[0]]) onglet = cibles[0];
+    if (moi.equipe) onglet = "FIL";
     if (moi.equipe) filtre = "tout";
     vue = mien ? "fil" : "vide"; filSel = mien ? (Number(mien.Fil) || mien.id) : null;
     info(cibles.length > 1 ? `Message envoyé à ${cibles.length} cellules.` : "Message envoyé."); setTimeout(() => info(""), 3000);
@@ -496,7 +496,7 @@ async function charger() {
       $("titre").textContent = "Messagerie " + (moi.equipe ? "animation" : NOM[moi.cellule]);
       $("sous").textContent = moi.apercu ? "aperçu propriétaire : l'étanchéité ne s'applique pas à vous" : moi.equipe ? `${moi.nom} · toutes les cellules, réponses au nom des contacts simulés` : "vous ne voyez que les messages envoyés ou reçus par votre cellule";
       try { lus = new Set(JSON.parse(localStorage.getItem("msg-lus-" + moi.cellule) || "[]")); $("signature").value = localStorage.getItem("msg-sig-" + moi.cellule) || ""; onglet = localStorage.getItem("msg-onglet") || onglet; } catch (e) {}
-      if (!CEL[onglet] && onglet !== "INTER") onglet = "74";
+      if (onglet !== "INTER") onglet = "FIL";
       if (!moi.equipe) filtre = "";
     }
     const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
