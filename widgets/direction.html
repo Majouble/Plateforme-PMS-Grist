@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction d'animation (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#fff; }
+  button { font:600 14px "Public Sans",system-ui,sans-serif; min-height:38px; padding:0 12px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
+  button:hover { background:#F3F4F6; } button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
+  button.noir { background:#15181E; color:#fff; border-color:#15181E; } button.rouge { background:#C8102E; color:#fff; border-color:#C8102E; }
+  button.arme { background:#E07B00; color:#fff; border-color:#E07B00; }
+  input, select, textarea { font:15px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lbl { font-size:13px; color:#555B66; font-weight:600; margin:0; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  .barre { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #DADDE2; padding:10px 18px; display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
+  .barre .groupe { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .etat { font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; background:#E0F1EE; color:#0A5F54; }
+  .etat.pause { background:#FFE2BD; color:#8A4500; } .etat.off { background:#C8102E; color:#fff; }
+  .onglets { display:flex; gap:4px; padding:10px 18px 0; border-bottom:1px solid #DADDE2; flex-wrap:wrap; }
+  .onglets button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; font-size:15px; }
+  .onglets button[aria-selected="true"] { border-bottom-color:#15181E; }
+  main { padding:18px; }
+  .card { border:1px solid #DADDE2; border-radius:10px; padding:14px 16px; background:#fff; }
+  .card h3 { margin:0 0 4px; font-size:17px; font-weight:800; }
+  .ligne { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-top:1px solid #ECEEF1; }
+  .ligne.clic { cursor:pointer; } .ligne.clic:hover { background:#F7F8FA; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+  .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-TOUS { background:#ECEEF1; color:#434955; }
+  .st { font-size:12px; font-weight:700; padding:1px 7px; border-radius:4px; white-space:nowrap; flex:none; }
+  .st-joue { background:#ECEEF1; color:#434955; } .st-avenir { color:#2346A0; border:1px solid #9FB0DC; }
+  .st-alancer { background:#FFF0DC; color:#8A4500; } .st-retard { background:#C8102E; color:#fff; }
+  .st-sansrep { background:#F1E8F8; color:#6A3699; } .st-annule { background:#ECEEF1; color:#555B66; text-decoration:line-through; }
+  .grille3 { display:flex; gap:16px; flex-wrap:wrap; align-items:flex-start; }
+  .grille3 > * { flex:1 1 320px; }
+  .piste { position:relative; height:40px; border-bottom:1px dashed #DADDE2; }
+  .point { position:absolute; top:50%; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; padding:0; min-height:0; border:2px solid; }
+  .point.grand { width:28px; height:28px; margin:-14px 0 0 -14px; font-size:12px; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .point.sel { outline:3px solid #15181E; outline-offset:2px; }
+  .maintenant { position:absolute; top:0; bottom:0; width:2px; background:#C8102E; z-index:2; pointer-events:none; }
+  .compteurs { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+  .compteurs .card { padding:8px 12px; }
+  .compteurs b { font-size:22px; font-weight:800; }
+  .barreH { height:10px; background:#ECEEF1; border-radius:5px; flex:1 1 auto; } .barreH div { height:10px; border-radius:5px; }
+  #detail { position:fixed; top:0; right:0; bottom:0; width:min(420px, 100%); background:#fff; border-left:1px solid #DADDE2; box-shadow:-8px 0 24px rgba(0,0,0,.08); padding:18px; overflow:auto; z-index:20; display:none; }
+  #detail.ouvert { display:block; }
+  .msg { margin:10px 18px; padding:10px 12px; border-radius:8px; background:#FDECEE; color:#8E0C21; display:none; }
+  .vide { color:#555B66; font-size:14px; padding:8px 0; }
+  @media (max-width:700px) { .g15 { display:none; } .horloge-grande { font-size:56px !important; } main { padding:12px; } }
+</style>
+</head>
+<body>
+<div class="barre">
+  <div style="display:flex;gap:10px;align-items:center"><span class="exo">EXERCICE</span><b style="font-size:17px">Direction d'animation</b></div>
+  <div class="groupe"><span class="num" id="hScen" style="font-size:26px;font-weight:800">--:--</span><span class="num" id="hPlus" style="font-weight:800;color:#C8102E"></span><span class="etat" id="etat">…</span></div>
+  <span class="lbl num" id="infoReel"></span>
+  <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button></div>
+  <div class="groupe"><span class="lbl">Décaler tout</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
+  <button id="btnT0" title="Fixe le début de l'exercice (14h00 scénario) à maintenant, pour la régie presse et la direction">T0 = maintenant</button>
+</div>
+<div class="onglets" role="tablist">
+  <button role="tab" data-vue="tour" aria-selected="true">Tour de contrôle</button>
+  <button role="tab" data-vue="ani" aria-selected="false">Par animateur</button>
+  <button role="tab" data-vue="cel" aria-selected="false">Par cellule</button>
+  <label class="lbl" style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="chkPointage" checked> Pointage par les animateurs (sinon : joué à l'heure prévue)</label>
+</div>
+<div class="msg" id="msg"></div>
+<main id="vue"></main>
+<section style="padding:0 18px 24px">
+  <div class="card" style="max-width:900px">
+    <h3>Noter une remontée</h3>
+    <form id="formRem" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+      <select id="remAuteur" aria-label="Auteur"><option>Direction</option><option>ANI 2</option><option>ANI 3</option><option>ANI 4</option><option>ANI 5</option><option>ANI 6</option><option>OBS A</option><option>OBS B</option></select>
+      <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
+      <input id="remTexte" aria-label="Remontée" placeholder="Ce qui se passe dans la cellule…" style="flex:1 1 280px">
+      <button class="noir" type="submit">Ajouter</button>
+    </form>
+  </div>
+</section>
+<aside id="detail" aria-label="Détail de l'inject"></aside>
+
+<script>
+// Widget « Direction d'animation » pour Grist. Accès requis : accès complet au document.
+// Lit les tables Injects (chrono maître), Echeances, Remontees, Parametres (horloge partagée avec la régie presse)
+// et Publications (état du fil). Aucune donnée n'est stockée ailleurs que dans le document Grist.
+{
+const T0_SCENARIO = 14 * 60, DUREE = 120, TOLERANCE = 2, PERIODE_MS = 5000;
+const T = { inj: "Injects", ech: "Echeances", rem: "Remontees", par: "Parametres", pub: "Publications" };
+const CEL = { ACAD: ["Rectorat", "#2346A0"], "73": ["DSDEN 73", "#0F7B6C"], "74": ["DSDEN 74", "#8A4FBF"], TOUS: ["Toutes", "#5B6270"] };
+const ROLES = { "ANI 1": "Direction et régulation", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 5": "Presse, réseaux, familles", "ANI 6": "Renfort terrain 73/74" };
+const LIB = { joue: "Joué", avenir: "À venir", alancer: "À lancer", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
+
+let D = { inj: [], ech: [], rem: [], pub: [], P: null, cols: {} }, vue = "tour", sel = null, arme = null, minuteAff = null;
+try { vue = localStorage.getItem("dir-vue") || "tour"; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+const hhmm = m => { m = Math.floor(m); const h = Math.floor(m / 60), mm = ((m % 60) + 60) % 60; return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); };
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const court = (s, n = 110) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+const cel = r => { const c = String(r.Cellule ?? "").trim().toUpperCase(); return CEL[c] ? c : "TOUS"; };
+const pill = c => `<span class="pill c-${c}">${CEL[c][0]}</span>`;
+const pointage = () => $("chkPointage").checked;
+
+// ---------- horloge partagée ----------
+function minutesScenario() {          // minutes écoulées depuis 14h00 scénario (pause = horloge figée)
+  const P = D.P; if (!P) return null;
+  const debut = toSec(P.Debut); if (debut == null) return null;
+  const pd = toSec(P.Pause_debut);
+  const ref = P.Pause && pd ? pd : Date.now() / 1000;
+  return (ref - debut) / 60 - Number(P.Decalage_min || 0);
+}
+
+function heureScen(v) {              // heure réelle (Grist) → heure scénario affichée
+  const t = toSec(v), debut = toSec(D.P?.Debut);
+  if (t == null) return "";
+  if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  return hhmm(T0_SCENARIO + (t - debut) / 60 - Number(D.P.Decalage_min || 0));
+}
+
+// ---------- statut d'un inject ----------
+function echeance(r) { return Number(r.H_plus || 0) + Number(r.Report_min || 0); }
+function statut(r, H) {
+  const n = norm(r.Statut);
+  if (n.startsWith("jou")) return "joue";
+  if (n.startsWith("pas")) return "sansrep";
+  if (n.startsWith("annul")) return "annule";
+  if (H == null) return "avenir";
+  const e = echeance(r);
+  if (H < e) return "avenir";
+  if (!pointage()) return "joue";
+  return H - e < TOLERANCE ? "alancer" : "retard";
+}
+const actif = s => s === "alancer" || s === "retard";
+
+// ---------- lecture des tables ----------
+async function lire(nom) { try { return lignes(await grist.docApi.fetchTable(nom)); } catch (e) { return null; } }
+async function charger() {
+  const [inj, ech, rem, par, pub] = await Promise.all([lire(T.inj), lire(T.ech), lire(T.rem), lire(T.par), lire(T.pub)]);
+  if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
+  erreur("");
+  D.inj = inj.sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
+  D.ech = (ech || []).sort((a, b) => Number(a.H_plus || 0) - Number(b.H_plus || 0));
+  D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0));
+  D.pub = pub || []; D.P = par && par[0] || null;
+  D.cols = { inj: new Set(Object.keys(inj[0] || {})), par: new Set(Object.keys(D.P || {})), rem: rem !== null, ech: ech !== null };
+  rendre();
+}
+function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+async function agir(actions) {
+  try { await grist.docApi.applyUserActions(actions); erreur(""); }
+  catch (e) { erreur("Erreur d'écriture : " + e.message); }
+  await charger();
+}
+
+// ---------- barre du haut ----------
+function barre() {
+  const H = minutesScenario(), P = D.P;
+  $("hScen").textContent = H == null ? "--:--" : hhmm(T0_SCENARIO + H);
+  $("hPlus").textContent = H == null ? "" : (H < 0 ? "H" + Math.ceil(H) : "H+" + Math.floor(H));
+  const e = $("etat");
+  if (!P || toSec(P.Debut) == null) { e.className = "etat off"; e.textContent = "PAS DE T0"; }
+  else if (P.Pause) { e.className = "etat pause"; e.textContent = "PAUSE"; }
+  else { e.className = "etat"; e.textContent = "EN COURS"; }
+  const dec = Number(P?.Decalage_min || 0);
+  $("decalage").textContent = (dec > 0 ? "+" : "") + Math.round(dec * 10) / 10 + " min";
+  $("infoReel").textContent = "Heure réelle " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  $("btnPause").textContent = P?.Pause ? "Reprendre" : "Pause générale";
+  $("btnPause").className = P?.Pause ? "noir" : "rouge";
+  if (H != null && Math.floor(H) !== minuteAff) { minuteAff = Math.floor(H); rendre(); }
+}
+
+// ---------- éléments communs ----------
+function ligneInject(r, H, avecAni = true) {
+  const s = statut(r, H), c = cel(r);
+  return `<div class="ligne clic" data-inj="${r.id}">
+    <span class="num" style="font-weight:800;width:46px;flex:none">${hhmm(T0_SCENARIO + echeance(r))}</span>
+    <div style="flex:1 1 auto">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:2px"><span class="lbl num">n°${esc(r.N)}</span>${pill(c)}${avecAni ? `<span class="lbl">${esc(r.Animateur)}</span>` : ""}<span class="st st-${s}">${LIB[s]}</span>${Number(r.Report_min) ? `<span class="lbl">reporté +${Number(r.Report_min)}</span>` : ""}</div>
+      <div style="font-size:14px"><b>${esc(r.Emetteur)}</b> → ${esc(r.Destinataire)} · ${esc(r.Moyen)}</div>
+      <div style="font-size:14px;color:#3A3F48">${esc(court(r.Inject))}</div>
+    </div></div>`;
+}
+function phases() {
+  const out = []; let prec = null;
+  D.inj.forEach(r => { const p = String(r.Phase ?? ""); if (p && p !== prec) { out.push([p, Number(r.H_plus || 0)]); prec = p; } });
+  return out;
+}
+function styleDot(s, coul) {
+  return { joue: "background:#A3A9B3;border-color:#A3A9B3", avenir: `background:#fff;border-color:${coul}`, alancer: "background:#E07B00;border-color:#E07B00;box-shadow:0 0 0 4px #FFE2BD",
+    retard: "background:#C8102E;border-color:#C8102E;box-shadow:0 0 0 4px #F6C9D0", sansrep: "background:#8A4FBF;border-color:#8A4FBF", annule: "background:#fff;border-color:#C5CAD3;border-style:dashed" }[s];
+}
+function charge(c, H) { return H == null ? 0 : D.inj.filter(r => (cel(r) === c || cel(r) === "TOUS") && echeance(r) <= H && echeance(r) > H - 15 && statut(r, H) !== "annule").length; }
+
+// ---------- vue 1 : tour de contrôle ----------
+function vueTour(H) {
+  const tot = D.inj.length, joues = D.inj.filter(r => statut(r, H) === "joue").length, retard = D.inj.filter(r => statut(r, H) === "retard").length;
+  const publies = D.pub.filter(p => norm(p.Statut).startsWith("publi") && !String(p.Reponse_a ?? "").trim()).length;
+  const ph = phases(), bornes = ph.map(p => p[1]).concat([DUREE]);
+  const x = h => Math.max(0, Math.min(100, h / DUREE * 100));
+  const bandes = ph.map((p, k) => `<div style="position:absolute;top:0;height:28px;left:${x(bornes[k])}%;width:${x(bornes[k + 1]) - x(bornes[k])}%;background:${k % 2 ? "#fff" : "#F7F8FA"};border-left:1px solid #DADDE2;overflow:hidden"><span class="lbl" style="position:absolute;top:5px;left:6px;white-space:nowrap">${esc(p[0])}</span></div>`).join("");
+  const graduations = [0, 15, 30, 45, 60, 75, 90, 105, 120].map(m => `<span class="lbl num${m % 30 ? " g15" : ""}" style="position:absolute;left:${x(m)}%;transform:translateX(-50%)">${hhmm(T0_SCENARIO + m)}</span>`).join("");
+  const pistes = ["ACAD", "73", "74"].map(c => `<div style="display:flex;align-items:center"><span class="pill c-${c}" style="width:84px;text-align:center;flex:none">${CEL[c][0]}</span>
+    <div class="piste" style="flex:1 1 auto">${D.inj.filter(r => cel(r) === c || cel(r) === "TOUS").map(r => { const s = statut(r, H);
+      return `<button class="point${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="n°${esc(r.N)} · ${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" aria-label="Inject ${esc(r.N)}" style="left:${x(echeance(r))}%;${styleDot(s, CEL[c][1])}"></button>`; }).join("")}</div></div>`).join("");
+  const now = H == null ? "" : `<div class="maintenant" style="left:calc(84px + (100% - 84px) * ${x(H) / 100})"></div>`;
+  const prochains = D.inj.filter(r => { const s = statut(r, H); return actif(s) || (s === "avenir" && H != null && echeance(r) <= H + 10); });
+  const ech = D.ech.map(e => {
+    const et = norm(e.Etat), tenu = et.startsWith("ten"), manq = et.startsWith("man"), depasse = H != null && H >= Number(e.H_plus || 0);
+    const s = tenu ? ["joue", "Tenue"] : manq ? ["retard", "Manquée"] : depasse ? ["retard", "Attendue"] : ["avenir", "À venir"];
+    return `<div class="ligne" style="align-items:center"><span class="num" style="font-weight:800;width:46px;flex:none">${esc(e.Heure)}</span>
+      <div style="flex:1 1 auto"><div style="font-size:14px;font-weight:600">${esc(e.Libelle)}</div><div class="lbl">${pill(CEL[String(e.Cellule ?? "").toUpperCase()] ? String(e.Cellule).toUpperCase() : "TOUS")} ${esc(e.Commentaire || "")}</div></div>
+      <span class="st st-${s[0]}">${s[1]}</span><button data-ech="${e.id}" title="Changer l'état" style="flex:none">${tenu ? "Rétablir" : "Tenue"}</button></div>`;
+  }).join("") || `<p class="vide">Aucune échéance (table « Echeances »).</p>`;
+  const charges = ["ACAD", "73", "74"].map(c => { const n = charge(c, H);
+    return `<div style="display:flex;gap:10px;align-items:center;margin-top:8px">${pill(c)}<div class="barreH"><div style="width:${Math.min(100, n * 12)}%;background:${CEL[c][1]}"></div></div><span class="num" style="font-weight:700;width:70px;text-align:right">${n} inject${n > 1 ? "s" : ""}</span></div>`; }).join("");
+  const rems = D.rem.slice(0, 8).map(m => `<div class="ligne"><span class="num" style="font-weight:800;width:46px;flex:none">${heureScen(m.Heure)}</span><div><div class="lbl">${esc(m.Auteur)} ${CEL[String(m.Cellule ?? "").toUpperCase()] ? pill(String(m.Cellule).toUpperCase()) : ""}</div><div style="font-size:14px">${esc(m.Texte)}</div></div></div>`).join("")
+    || `<p class="vide">${D.cols.rem ? "Aucune remontée pour l'instant." : "Table « Remontees » absente."}</p>`;
+  const prochainPost = D.pub.filter(p => norm(p.Statut).startsWith("pr") && !String(p.Reponse_a ?? "").trim()).sort((a, b) => Number(a.H_plus) - Number(b.H_plus))[0];
+  const retenus = D.pub.filter(p => norm(p.Statut).startsWith("ret")).length;
+  const presse = D.pub.length ? `<p style="margin:6px 0 0;font-size:14px">${publies} posts publiés${retenus ? ` · ${retenus} retenu${retenus > 1 ? "s" : ""}` : ""}.</p>` +
+      (prochainPost ? `<p style="margin:4px 0 0;font-size:14px">Prochain : <b class="num">${hhmm(T0_SCENARIO + Number(prochainPost.H_plus))}</b> · ${esc(prochainPost.Auteur)} · ${esc(court(prochainPost.Texte, 70))}</p>` : "")
+    : `<p class="vide">Table « Publications » absente.</p>`;
+  return `<div style="display:flex;gap:28px;flex-wrap:wrap;align-items:flex-start">
+    <div style="flex:1 1 230px;max-width:300px">
+      <p class="lbl">Heure scénario</p>
+      <div class="num horloge-grande" style="font-size:76px;line-height:1;font-weight:800">${H == null ? "--:--" : hhmm(T0_SCENARIO + H)}</div>
+      <div class="num" style="font-size:20px;font-weight:800;color:#C8102E">${H == null ? "" : "H+" + Math.max(0, Math.floor(H))} <span style="color:#15181E;font-weight:600;font-size:15px">sur 2 h</span></div>
+      <div class="compteurs">
+        <div class="card"><b class="num">${joues}</b><span class="lbl num">/${tot}</span><p class="lbl">joués</p></div>
+        <div class="card" style="${retard ? "border-color:#C8102E" : ""}"><b class="num" style="${retard ? "color:#C8102E" : ""}">${retard}</b><p class="lbl">en retard</p></div>
+        <div class="card"><b class="num">${publies}</b><p class="lbl">posts Nuée</p></div>
+      </div>
+    </div>
+    <div style="flex:999 1 560px">
+      <p class="lbl" style="margin-bottom:8px">Déroulé par cellule joueuse · cliquer un point pour le détail</p>
+      <div style="display:flex"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:28px">${bandes}</div></div>
+      <div style="position:relative">${now}${pistes}</div>
+      <div style="display:flex;margin-top:6px"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:20px">${graduations}</div></div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px">${["joue", "avenir", "alancer", "retard", "sansrep"].map(s => `<span class="lbl" style="display:flex;gap:5px;align-items:center"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid;${styleDot(s, "#2346A0")}"></span>${LIB[s].toLowerCase()}</span>`).join("")}</div>
+    </div>
+  </div>
+  <div class="grille3" style="margin-top:22px">
+    <div class="card"><h3>Maintenant et dans les 10 min</h3>${prochains.map(r => ligneInject(r, H)).join("") || `<p class="vide">Rien à lancer.</p>`}</div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card"><h3>Échéances</h3>${ech}</div>
+      <div class="card"><h3>Charge des cellules</h3><p class="lbl" style="font-weight:500">injects reçus ces 15 dernières minutes</p>${charges}</div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card"><h3>Remontées du terrain</h3>${rems}</div>
+      <div class="card"><h3>Presse · fil Nuée</h3>${presse}</div>
+    </div>
+  </div>`;
+}
+
+// ---------- vue 2 : couloirs par animateur ----------
+function vueAni(H) {
+  const centre = H == null ? 30 : Math.max(30, Math.min(DUREE - 30, H)), a = centre - 30, b = centre + 30;
+  const x = h => (h - a) / (b - a) * 100;
+  const anis = [...new Set(D.inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort();
+  const grad = []; for (let m = Math.ceil(a / 10) * 10; m <= b; m += 10) grad.push(m);
+  const rangs = anis.map(ani => {
+    const mes = D.inj.filter(r => String(r.Animateur).trim() === ani);
+    const ret = mes.filter(r => statut(r, H) === "retard").length, alancer = mes.filter(r => statut(r, H) === "alancer").length;
+    const etat = ret ? `<span style="color:#C8102E;font-weight:700">${ret} en retard</span>` : alancer ? `<span style="color:#8A4500;font-weight:700">à lancer</span>` : `<span class="lbl">à jour</span>`;
+    const pts = mes.filter(r => echeance(r) >= a - 1 && echeance(r) <= b + 1).map(r => { const s = statut(r, H), c = cel(r), coul = CEL[c][1];
+      const st = { joue: `background:${coul};color:#fff;opacity:.45;border-color:${coul}`, avenir: `background:#fff;color:${coul};border-color:${coul}` }[s] || styleDot(s, coul) + ";color:#fff";
+      return `<button class="point grand num${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" style="left:${x(echeance(r))}%;${st}">${esc(r.N)}</button>`; }).join("");
+    return `<div style="display:flex;align-items:stretch;border-top:1px solid #ECEEF1;min-height:64px">
+      <div style="width:190px;flex:none;padding:8px 0"><div style="font-weight:800">${esc(ani)}</div><div class="lbl" style="font-weight:500">${esc(ROLES[ani] || "")}</div><div style="font-size:13px">${etat}</div></div>
+      <div style="position:relative;flex:1 1 auto;overflow:hidden">${pts}</div></div>`;
+  }).join("");
+  const now = H == null ? "" : `<div class="maintenant" style="left:calc(190px + (100% - 190px) * ${x(H) / 100})"></div>`;
+  return `<p class="lbl" style="margin-bottom:8px">Fenêtre de ${hhmm(T0_SCENARIO + a)} à ${hhmm(T0_SCENARIO + b)} · couleur = cellule visée · pâle = joué · cerclé = à venir</p>
+    <div style="overflow-x:auto"><div style="min-width:760px;position:relative">
+      <div style="display:flex"><div style="width:190px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:22px">${grad.map(m => `<span class="lbl num" style="position:absolute;left:${x(m)}%;transform:translateX(-50%)">${hhmm(T0_SCENARIO + m)}</span>`).join("")}</div></div>
+      <div style="position:relative">${now}${rangs}</div>
+    </div></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">${Object.keys(CEL).map(pill).join("")}</div>`;
+}
+
+// ---------- vue 3 : par cellule ----------
+function vueCel(H) {
+  return `<div class="grille3">${["ACAD", "73", "74"].map(c => {
+    const mes = D.inj.filter(r => cel(r) === c || cel(r) === "TOUS");
+    const joues = mes.filter(r => statut(r, H) === "joue");
+    const chauds = mes.filter(r => actif(statut(r, H)));
+    const suivants = mes.filter(r => statut(r, H) === "avenir").slice(0, 4);
+    const rem = D.rem.find(m => String(m.Cellule ?? "").toUpperCase() === c);
+    const ech = D.ech.filter(e => String(e.Cellule ?? "").toUpperCase() === c && !norm(e.Etat).startsWith("ten") && H != null && H >= Number(e.H_plus || 0));
+    return `<div class="card" style="padding:0;overflow:hidden">
+      <div style="padding:14px 16px;background:${CEL[c][1]};color:#fff"><div style="font-size:21px;font-weight:800">${CEL[c][0]}</div>
+        <div style="font-size:14px">${joues.length}/${mes.length} injects joués · ${charge(c, H)} reçus en 15 min</div></div>
+      <div style="padding:6px 16px 14px">
+        ${ech.map(e => `<p style="margin:8px 0 0;font-size:14px;font-weight:700;color:#C8102E">Échéance non tenue : ${esc(e.Heure)} · ${esc(e.Libelle)}</p>`).join("")}
+        ${rem ? `<p style="margin:8px 0 0;font-size:14px"><span class="lbl" style="display:inline">${esc(rem.Auteur)} :</span> ${esc(rem.Texte)}</p>` : ""}
+        <p class="lbl" style="margin-top:12px">En cours et à venir</p>${chauds.concat(suivants).map(r => ligneInject(r, H)).join("") || `<p class="vide">Rien à venir.</p>`}
+        <p class="lbl" style="margin-top:12px">Derniers joués</p>${joues.slice(-3).reverse().map(r => `<div style="font-size:14px;margin-top:4px"><span class="num" style="font-weight:700">${hhmm(T0_SCENARIO + echeance(r))}</span> · n°${esc(r.N)} · ${esc(court(r.Emetteur, 44))}</div>`).join("") || `<p class="vide">Aucun.</p>`}
+      </div></div>`;
+  }).join("")}</div>`;
+}
+
+// ---------- panneau de détail ----------
+function detail(H) {
+  const p = $("detail"), r = D.inj.find(x => x.id === sel);
+  if (!r) { p.classList.remove("ouvert"); return; }
+  if (p.contains(document.activeElement) && document.activeElement.tagName === "TEXTAREA") return;
+  const s = statut(r, H), c = cel(r);
+  p.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center"><span class="num" style="font-size:22px;font-weight:800">n°${esc(r.N)} · ${hhmm(T0_SCENARIO + echeance(r))}</span><button data-fermer="1" aria-label="Fermer">Fermer</button></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${pill(c)}<span class="st st-${s}">${LIB[s]}</span><span class="lbl">${esc(r.Animateur)} · ${esc(r.Moyen)} · ${esc(r.Phase)}</span></div>
+    <p style="margin:14px 0 0;font-weight:700">${esc(r.Emetteur)} → ${esc(r.Destinataire)}</p>
+    <p style="margin:6px 0 0;font-size:16px">${esc(r.Inject)}</p>
+    ${r.Attendus ? `<p class="lbl" style="margin-top:14px">Attendus</p><p style="margin:2px 0 0">${esc(r.Attendus)}</p>` : ""}
+    ${r.Observations ? `<p class="lbl" style="margin-top:14px">Observations</p><p style="margin:2px 0 0">${esc(r.Observations)}</p>` : ""}
+    ${r.Heure_reelle ? `<p class="lbl" style="margin-top:14px">Joué à ${heureScen(r.Heure_reelle)} (heure scénario)</p>` : ""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px">
+      <button class="noir" data-act="Joué">Joué</button><button data-act="Pas de réponse">Pas de réponse</button>
+      <button data-rep="5">Reporter +5</button><button data-act="Annulé">Annuler</button><button data-act="">Rétablir</button></div>
+    ${D.cols.inj.has("Note_animateur") ? `<p class="lbl" style="margin-top:16px">Note</p><textarea id="note" rows="3" style="width:100%">${esc(r.Note_animateur || "")}</textarea><button data-note="1" style="margin-top:6px">Enregistrer la note</button>` : ""}`;
+  p.classList.add("ouvert");
+}
+
+// ---------- rendu ----------
+function rendre() {
+  const H = minutesScenario();
+  document.querySelectorAll(".onglets button[data-vue]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.vue === vue)));
+  $("vue").innerHTML = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vueTour(H);
+  detail(H);
+}
+
+// ---------- actions ----------
+const PAR = () => D.P;
+function majParam(champs) { const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; } return agir([["UpdateRecord", T.par, P.id, champs]]); }
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const P = PAR();
+  if (b.dataset.vue) { vue = b.dataset.vue; try { localStorage.setItem("dir-vue", vue); } catch (e) {} rendre(); return; }
+  if (b.dataset.inj) { sel = Number(b.dataset.inj); rendre(); return; }
+  if (b.dataset.fermer) { sel = null; rendre(); return; }
+  if (b.dataset.d && P) return majParam({Decalage_min: Number(P.Decalage_min || 0) + Number(b.dataset.d)});
+  if (b.id === "btnPause" && P) {
+    const now = Date.now() / 1000, avecPd = D.cols.par.has("Pause_debut");
+    if (!P.Pause) return majParam(avecPd ? {Pause: true, Pause_debut: now} : {Pause: true});
+    const pd = toSec(P.Pause_debut), ajout = avecPd && pd ? Math.round((now - pd) / 6) / 10 : 0;   // minutes de pause, au dixième
+    return majParam(avecPd ? {Pause: false, Pause_debut: null, Decalage_min: Number(P.Decalage_min || 0) + ajout} : {Pause: false});
+  }
+  if (b.id === "btnT0") {
+    if (arme !== "t0") { arme = "t0"; b.textContent = "Confirmer T0 ?"; b.className = "arme"; setTimeout(() => { arme = null; b.textContent = "T0 = maintenant"; b.className = ""; }, 4000); return; }
+    arme = null; b.textContent = "T0 = maintenant"; b.className = "";
+    const ch = {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0, Pause: false}; if (D.cols.par.has("Pause_debut")) ch.Pause_debut = null;
+    return majParam(ch);
+  }
+  const r = D.inj.find(x => x.id === sel);
+  if (r && b.dataset.act !== undefined) {
+    const ch = {Statut: b.dataset.act};
+    if (D.cols.inj.has("Heure_reelle")) ch.Heure_reelle = b.dataset.act === "Joué" ? Date.now() / 1000 : null;
+    return agir([["UpdateRecord", T.inj, r.id, ch]]);
+  }
+  if (r && b.dataset.rep) {
+    if (!D.cols.inj.has("Report_min")) { erreur("Ajouter une colonne numérique « Report_min » à la table Injects pour reporter."); return; }
+    return agir([["UpdateRecord", T.inj, r.id, {Report_min: Number(r.Report_min || 0) + Number(b.dataset.rep), Statut: ""}]]);
+  }
+  if (r && b.dataset.note) return agir([["UpdateRecord", T.inj, r.id, {Note_animateur: $("note").value}]]);
+  if (b.dataset.ech) {
+    const e = D.ech.find(x => x.id === Number(b.dataset.ech)); if (!e) return;
+    return agir([["UpdateRecord", T.ech, e.id, {Etat: norm(e.Etat).startsWith("ten") ? "" : "Tenue"}]]);
+  }
+});
+$("formRem").addEventListener("submit", async ev => {
+  ev.preventDefault();
+  const t = $("remTexte").value.trim(); if (!t) return;
+  if (!D.cols.rem) { erreur("Créer la table « Remontees » (Heure, Auteur, Cellule, Texte) pour noter les remontées."); return; }
+  await agir([["AddRecord", T.rem, null, {Heure: Date.now() / 1000, Auteur: $("remAuteur").value, Cellule: $("remCel").value, Texte: t}]]);
+  $("remTexte").value = "";
+});
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && sel) { sel = null; rendre(); } });
+$("chkPointage").onchange = () => { try { localStorage.setItem("dir-pointage", $("chkPointage").checked ? "1" : "0"); } catch (e) {} rendre(); };
+try { if (localStorage.getItem("dir-pointage") === "0") $("chkPointage").checked = false; } catch (e) {}
+
+grist.ready({requiredAccess: "full"});
+grist.onRecords(() => charger());
+setInterval(charger, PERIODE_MS);
+setInterval(barre, 1000);
+charger().then(barre);
+}
+</script>
+</body>
+</html>

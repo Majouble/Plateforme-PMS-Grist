@@ -122,8 +122,9 @@ async function cycle() {
 
 function afficher(pubs, maintenant) {
   const debut = toSec(P.Debut), dec = Number(P.Decalage_min || 0);
-  $("horloge").textContent = debut == null ? "--:--" : hhmm(T0_SCENARIO + (maintenant / 1000 - debut) / 60 - dec);
-  $("decalage").textContent = (dec > 0 ? "+" : "") + dec + " min";
+  const pd = toSec(P.Pause_debut), ref = P.Pause && pd ? pd * 1000 : maintenant;   // pause = horloge figée
+  $("horloge").textContent = debut == null ? "--:--" : hhmm(T0_SCENARIO + (ref / 1000 - debut) / 60 - dec);
+  $("decalage").textContent = (dec > 0 ? "+" : "") + Math.round(dec * 10) / 10 + " min";
   $("infoDebut").textContent = debut == null ? "Début non défini" : "T0 réel : " + new Date(debut * 1000).toLocaleString("fr-FR", {weekday: "short", hour: "2-digit", minute: "2-digit"});
   const etat = $("etat");
   if (debut == null) { etat.className = "etat off"; etat.textContent = "PAS DE T0"; }
@@ -159,9 +160,14 @@ document.addEventListener("click", async ev => {
   if (b.dataset.pub) await agir([["UpdateRecord", TABLE, Number(b.dataset.pub), {Statut: "Publié", Publie_le: Date.now() / 1000}]]);
   else if (b.dataset.stat) await agir([["UpdateRecord", TABLE, Number(b.dataset.stat), {Statut: b.dataset.v}]]);
   else if (b.dataset.d) await agir([["UpdateRecord", PARAM, P.id, {Decalage_min: Number(P.Decalage_min || 0) + Number(b.dataset.d)}]]);
-  else if (b.id === "btnPause") await agir([["UpdateRecord", PARAM, P.id, {Pause: !P.Pause}]]);
+  else if (b.id === "btnPause") {
+    // Avec la colonne Pause_debut, la durée de la pause s'ajoute au décalage à la reprise : rien ne part en rafale.
+    const avecPd = "Pause_debut" in P, now = Date.now() / 1000, pd = toSec(P.Pause_debut);
+    if (!P.Pause) await agir([["UpdateRecord", PARAM, P.id, avecPd ? {Pause: true, Pause_debut: now} : {Pause: true}]]);
+    else await agir([["UpdateRecord", PARAM, P.id, avecPd ? {Pause: false, Pause_debut: null, Decalage_min: Number(P.Decalage_min || 0) + (pd ? Math.round((now - pd) / 6) / 10 : 0)} : {Pause: false}]]);
+  }
   else if (b.id === "btnAuto") await agir([["UpdateRecord", PARAM, P.id, {Auto: !P.Auto}]]);
-  else if (b.id === "btnStart") await agir([["UpdateRecord", PARAM, P.id, {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0}]]);
+  else if (b.id === "btnStart") await agir([["UpdateRecord", PARAM, P.id, Object.assign({Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0, Pause: false}, "Pause_debut" in P ? {Pause_debut: null} : {})]]);
   else return;
   cycle();
 });

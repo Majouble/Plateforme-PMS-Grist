@@ -8,6 +8,7 @@ Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | La régie de l'animateur presse : publication automatique, pause, décalage, publication manuelle. |
+| `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, en trois vues. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
 Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'est pas versionné dans ce dépôt public : il est conservé à part par l'équipe d'animation. Colonnes attendues : voir ci-dessous.
@@ -22,7 +23,7 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 
 ### 1. Créer le document et importer les tables
 1. Créer un document Grist vide.
-2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications et Parametres ; 149 posts, 152 commentaires et 4 notes de la communauté). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables `Publications` et `Parametres` (les widgets les utilisent).
+2. **Ajouter → Importer depuis un fichier** : le filage `Kit_Grist_Nuee.xlsx` (onglets Publications, Parametres, Injects, Echeances et Remontees ; 150 posts, 156 commentaires et 5 notes de la communauté ; les 82 injects du chrono maître). Grist crée une table par onglet. Préférer le format .xlsx aux CSV : ouvrir un CSV puis le réenregistrer dans Excel casse les accents. Garder les noms de tables (les widgets les utilisent).
 3. Régler les types de colonnes :
 
 **Publications**
@@ -50,6 +51,7 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 | Debut | Date et heure (Europe/Paris) |
 | Decalage_min | Numérique |
 | Pause, Auto, Engagement_auto | Booléen |
+| Pause_debut | Date et heure (vide) : remplie pendant une pause. À la reprise, la durée de la pause s'ajoute au décalage, pour la régie comme pour la direction : rien ne part en rafale |
 
 ### 2. Page « Fil » (joueurs)
 1. **Ajouter → Ajouter une page → Personnalisé**, table `Publications`.
@@ -64,6 +66,25 @@ Activation de GitHub Pages (une seule fois) : **Settings → Pages → Build and
 1. Nouvelle page avec un widget personnalisé sur `Publications`, code de `widgets/regie.html`, accès **Accès complet au document**.
 2. Conseillé : ajouter sur la même page une vue tableau de `Publications` pour corriger un texte en direct.
 
+### 3 bis. Page « Direction » (directeur d'animation)
+Tables utilisées (onglets du kit) :
+
+| Table | Colonnes | Remarque |
+|---|---|---|
+| `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (ACAD, 73, 74, TOUS), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate** | copie du « Chrono maître » |
+| `Echeances` | Heure, H_plus, Libelle, Cellule, Source, Etat (Choix : Tenue, Manquée ; vide = automatique), Commentaire | points de situation, audioconférence, points presse |
+| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte | ce que les animateurs et observateurs signalent ; supprimer la ligne de test |
+
+1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction.html`, accès **Accès complet au document**.
+2. Trois onglets :
+   - **Tour de contrôle** : horloge scénario, frise des injects par cellule avec le trait « maintenant », ce qui part dans les 10 minutes, échéances, charge des cellules (injects reçus en 15 min), remontées, état du fil Nuée ;
+   - **Par animateur** : une ligne par ANI sur une heure glissante, pour voir qui est en retard ;
+   - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte.
+3. Un clic sur un inject ouvre son détail : **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
+4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et « T0 = maintenant » s'appliquent aux deux. « T0 = maintenant » demande une confirmation (deuxième clic).
+5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.
+6. Les animateurs peuvent pointer eux-mêmes leurs injects dans une vue tableau de `Injects` filtrée sur leur code ANI (colonnes Statut et Note_animateur), en attendant leur feuille de route dédiée.
+
 ### 4. Règles d'accès (indispensable)
 Le lien public donne accès à tout le document. Sans ces règles, les joueurs verraient les publications à venir.
 
@@ -74,7 +95,7 @@ Menu **Règles d'accès** :
    - Permissions : **tout refuser** (L, M, C, S barrés)
 2. **Colonnes `Notes_animation`, `Inject_chrono`, `Cible`, `H_plus` de `Publications`** → règle de colonne :
    - Condition : `user.Access == VIEWER` → refuser la **lecture**
-3. **Table `Parametres`** → Condition : `user.Access == VIEWER` → tout refuser.
+3. **Tables `Parametres`, `Injects`, `Echeances` et `Remontees`** → Condition : `user.Access == VIEWER` → tout refuser. Les joueurs ne doivent jamais voir le chronogramme.
 
 Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un lecteur** (ou ouvrir le lien public en navigation privée). Seules les lignes « Publié » doivent apparaître, page Fil comme page de données brutes.
 
@@ -83,7 +104,7 @@ Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un l
 - Donner aux cellules le lien direct de la page Fil (`…/p/N`), en mode intégré (`?embed=true`) ou avec ton paramètre de page unique habituel.
 
 ## Le jour J
-1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché.
+1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides ; `Echeances.Etat` vide.
 2. **À T0 (14h00 scénario)** : cliquer **▶ T0 = maintenant** dans la régie. L'horloge affiche l'heure scénario.
 3. **Pendant le jeu**, la régie publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. L'animateur peut :
    - **⏸ Pause** : plus rien ne part, le fil reste figé ;
