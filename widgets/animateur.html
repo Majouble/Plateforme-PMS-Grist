@@ -255,8 +255,8 @@ function rendre() {
         ${r.Relance ? `<div style="margin-top:8px;background:#FDF1E6;border-left:4px solid #E07B00;padding:8px 12px;border-radius:6px;font-size:14px"><b style="color:#A85A00">Si elle ne réagit pas :</b> ${esc(r.Relance)}</div>` : ""}
         ${r.Heure_reelle ? `<p class="lbl" style="margin-top:12px">Joué à ${heureScen(r.Heure_reelle)}</p>` : ""}
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
-          <button class="noir" data-act="Joué">Joué maintenant</button><button data-act="Pas de réponse">Pas de réponse</button>
-          <button data-rep="5">Reporter +5</button>${fait(s) ? `<button data-act="">Rétablir</button>` : ""}</div>
+          <button data-act="Joué" class="${s === "joue" ? "etat-joue" : s === "alancer" ? "etat-alancer" : s === "retard" ? "etat-retard" : ""}">Joué maintenant</button><button data-act="Pas de réponse" class="${s === "sansrep" ? "etat-sansrep" : ""}">Pas de réponse</button>
+          <button data-rep="5" class="${Number(r.Report_min || 0) && !fait(s) ? "etat-reporte" : ""}">Reporter +5</button>${fait(s) ? `<button data-act="">Rétablir</button>` : ""}</div>
         ${D.cols.has("Note_animateur") ? `<p class="lbl" style="margin-top:12px">Réaction de la cellule</p>
           <textarea id="note" rows="2" style="width:100%" placeholder="Ce que la cellule a répondu, décidé ou oublié…">${esc(r.Note_animateur || "")}</textarea>
           <button data-note="1" style="margin-top:6px">Enregistrer</button>` : ""}

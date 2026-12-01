@@ -147,6 +147,17 @@ function statut(r, H) {
   return H - e < TOLERANCE ? "alancer" : "retard";
 }
 const actif = s => s === "alancer" || s === "retard";
+// Boutons du détail : tous blancs ; celui qui correspond à l'état de l'inject prend sa couleur
+// (joué vert, pas de réponse rouge, annulé gris, reporté orange) ; « Joué » est cerclé quand c'est l'heure.
+function boutonsEtat(r) {
+  const s = statut(r, minutesScenario()), rep = Number(r.Report_min || 0);
+  const b = (attr, lib, cls) => `<button ${attr}${cls ? ` class="${cls}" aria-pressed="true"` : ""}>${lib}</button>`;
+  return b('data-act="Joué"', "Joué", s === "joue" ? "etat-joue" : s === "alancer" ? "etat-alancer" : s === "retard" ? "etat-retard" : "")
+    + b('data-act="Pas de réponse"', "Pas de réponse", s === "sansrep" ? "etat-sansrep" : "")
+    + b('data-rep="5"' + (rep ? ` title="Déjà reporté de ${rep} min"` : ""), "Reporter +5", rep && s !== "joue" && s !== "annule" ? "etat-reporte" : "")
+    + b('data-act="Annulé"', "Annuler", s === "annule" ? "etat-annule" : "")
+    + b('data-act=""', "Rétablir", "");
+}
 const reserve = r => norm(r.Statut).startsWith("reserv");      // inject de régulation pas encore déclenché
 const regul = r => norm(r.Phase).startsWith("regul");
 
@@ -390,7 +401,7 @@ function vueReg(H) {
       <div style="font-size:14px;margin-top:4px"><b>${esc(r.Emetteur)}</b> → ${esc(r.Destinataire)}</div>
       <div style="font-size:14px;margin-top:2px">${esc(r.Inject)}</div>
       ${r.Observations ? `<div class="lbl" style="margin-top:6px">${esc(r.Observations)}</div>` : ""}
-      <button class="noir" data-jouer="${r.id}" style="margin-top:8px">Jouer maintenant</button></div>`; };
+      <button data-jouer="${r.id}" style="margin-top:8px">Jouer maintenant</button></div>`; };
   const etat = c => { const mes = D.inj.filter(r => cel(r) === c || cel(r) === "TOUS");
     const ret = mes.filter(r => statut(r, H) === "retard").length, srep = mes.filter(r => statut(r, H) === "sansrep").length;
     const ech = D.ech.filter(e => String(e.Cellule ?? "").toUpperCase() === c && !norm(e.Etat).startsWith("ten") && H != null && H >= Number(e.H_plus || 0)).length;
@@ -420,8 +431,7 @@ function detail(H) {
     ${r.Relance ? `<p class="lbl" style="margin-top:14px;color:#A85A00">Si la cellule ne réagit pas</p><p style="margin:2px 0 0">${esc(r.Relance)}</p>` : ""}
     ${r.Heure_reelle ? `<p class="lbl" style="margin-top:14px">Joué à ${heureScen(r.Heure_reelle)} (heure scénario)</p>` : ""}
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px">
-      <button class="noir" data-act="Joué">Joué</button><button data-act="Pas de réponse">Pas de réponse</button>
-      <button data-rep="5">Reporter +5</button><button data-act="Annulé">Annuler</button><button data-act="">Rétablir</button>${regul(r) ? `<button data-act="Réserve">Remettre en réserve</button>` : ""}</div>
+      ${boutonsEtat(r)}${regul(r) ? `<button data-act="Réserve">Remettre en réserve</button>` : ""}</div>
     ${D.cols.inj.has("Note_animateur") ? `<p class="lbl" style="margin-top:16px">Note</p><textarea id="note" rows="3" style="width:100%">${esc(r.Note_animateur || "")}</textarea><button data-note="1" style="margin-top:6px">Enregistrer la note</button>` : ""}`;
   p.classList.add("ouvert");
 }

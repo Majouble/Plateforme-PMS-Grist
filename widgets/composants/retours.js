@@ -52,7 +52,16 @@
   const css = `
   button { transition: filter .1s, box-shadow .1s, opacity .15s; }
   button:active:not(:disabled) { filter: brightness(.88); box-shadow: inset 0 2px 4px rgba(0,0,0,.18); }
-  .retour-encours { opacity: .55 !important; cursor: progress !important; }
+  /* en cours d'enregistrement : bouton bleu clair */
+  .retour-encours { background: #EAF1FB !important; border-color: #2346A0 !important; color: #2346A0 !important; cursor: progress !important; }
+  /* état de l'inject porté par le bouton correspondant (pages Direction, Animateur, Feuille de route) */
+  button.etat-joue, .etat-joue { background: #E6F4EA; border: 1px solid #1E7B34; color: #14532D; font-weight: 700; }
+  button.etat-sansrep, .etat-sansrep { background: #FDECEC; border: 1px solid #C8102E; color: #8E0C21; font-weight: 700; }
+  button.etat-annule, .etat-annule { background: #ECEEF1; border: 1px solid #8A919C; color: #3D434D; font-weight: 700; }
+  button.etat-reporte, .etat-reporte { background: #FDF1E6; border: 1px solid #E07B00; color: #A85A00; font-weight: 700; }
+  button.etat-alancer { border: 2px solid #15181E; font-weight: 800; }
+  button.etat-retard { border: 2px solid #C8102E; color: #8E0C21; font-weight: 800; }
+  .etat-pastille { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; }
   #retourBandeau { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 12px); z-index: 9999;
     max-width: min(560px, calc(100% - 24px)); padding: 10px 16px; border-radius: 10px; background: #15181E; color: #fff;
     font: 600 15px/1.35 system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.22); opacity: 0; pointer-events: none;
