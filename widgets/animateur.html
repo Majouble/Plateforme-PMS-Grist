@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feuille de route animateur (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#fff; }
+  button { font:600 15px "Public Sans",system-ui,sans-serif; min-height:44px; padding:0 14px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
+  button:hover { background:#F3F4F6; } button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
+  button.noir { background:#15181E; color:#fff; border-color:#15181E; }
+  input, select, textarea { font:16px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lbl { font-size:13px; color:#555B66; font-weight:600; margin:0; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  .barre { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #DADDE2; padding:10px 18px; display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
+  .etat { font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; background:#E0F1EE; color:#0A5F54; }
+  .etat.pause { background:#FFE2BD; color:#8A4500; } .etat.off { background:#C8102E; color:#fff; }
+  main { padding:18px; display:flex; flex-direction:column; gap:18px; }
+  .card { border:1px solid #DADDE2; border-radius:10px; padding:16px 18px; background:#fff; }
+  .card h3 { margin:0 0 4px; font-size:18px; font-weight:800; }
+  .ligne { display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid #ECEEF1; flex-wrap:wrap; }
+  .ligne.clic { cursor:pointer; } .ligne.clic:hover { background:#F7F8FA; } .ligne.sel { background:#EEF2FB; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; }
+  .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-TOUS { background:#ECEEF1; color:#434955; }
+  .st { font-size:12px; font-weight:700; padding:1px 7px; border-radius:4px; white-space:nowrap; flex:none; }
+  .st-joue { background:#ECEEF1; color:#434955; } .st-avenir { color:#2346A0; border:1px solid #9FB0DC; }
+  .st-alancer { background:#FFF0DC; color:#8A4500; } .st-retard { background:#C8102E; color:#fff; }
+  .st-sansrep { background:#F1E8F8; color:#6A3699; } .st-annule { background:#ECEEF1; color:#555B66; text-decoration:line-through; }
+  .consigne { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 16px; border-radius:10px; background:#15181E; color:#fff; }
+  .colonnes { display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+  .msg { margin:10px 18px 0; padding:10px 12px; border-radius:8px; background:#FDECEE; color:#8E0C21; display:none; }
+  .vide { color:#555B66; font-size:14px; padding:6px 0; }
+</style>
+</head>
+<body>
+<div class="barre">
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="exo">EXERCICE</span>
+    <label class="lbl" for="choixAni">Feuille de route</label>
+    <select id="choixAni" style="font-weight:800"></select>
+    <span class="lbl" id="role" style="font-weight:500"></span></div>
+  <div style="display:flex;gap:10px;align-items:baseline"><span class="num" id="hScen" style="font-size:26px;font-weight:800">--:--</span><span class="num" id="hPlus" style="font-weight:800;color:#C8102E"></span><span class="etat" id="etat">…</span></div>
+  <span class="lbl" id="resume"></span>
+</div>
+<div class="msg" id="msg"></div>
+<main>
+  <div id="consignes"></div>
+  <div class="colonnes">
+    <div style="flex:999 1 560px;display:flex;flex-direction:column;gap:18px">
+      <div id="carte"></div>
+      <div class="card"><h3>Mes injects</h3><div id="liste"></div></div>
+    </div>
+    <div style="flex:1 1 320px;display:flex;flex-direction:column;gap:18px">
+      <div class="card"><h3 id="ctxTitre">Ce que la cellule a déjà reçu</h3><p class="lbl" style="font-weight:500">des autres animateurs, pour rester cohérent</p><div id="contexte"></div></div>
+      <div class="card"><h3>Signaler à la direction</h3>
+        <form id="formRem" style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
+          <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
+          <textarea id="remTexte" rows="3" aria-label="Remontée" placeholder="Ex. : la cellule n'a pas rappelé, réponse hors sujet, cellule saturée…"></textarea>
+          <button class="noir" type="submit">Envoyer</button>
+        </form></div>
+    </div>
+  </div>
+</main>
+
+<script>
+// Widget « Feuille de route animateur » pour Grist. Accès requis : accès complet au document.
+// Un animateur choisit son code (ANI 2…) ou l'URL le fixe : animateur.html?ani=ANI%202
+// Tables : Injects (chrono maître), Remontees (consignes de la direction, colonne Pour), Parametres (horloge partagée).
+{
+const T0_SCENARIO = 14 * 60, TOLERANCE = 2, PERIODE_MS = 5000;
+const T = { inj: "Injects", rem: "Remontees", par: "Parametres" };
+const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74", TOUS: "Toutes" };
+const ROLES = { "ANI 1": "Direction et régulation", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 5": "Presse, réseaux, familles", "ANI 6": "Renfort terrain 73/74" };
+const LIB = { joue: "Joué", avenir: "À venir", alancer: "À jouer maintenant", retard: "En retard", sansrep: "Pas de réponse", annule: "Annulé" };
+
+let D = { inj: [], rem: [], P: null, cols: new Set(), remCols: new Set() }, ani = null, sel = null, lus = new Set(), minuteAff = null;
+const params = new URLSearchParams(location.search);
+try { ani = params.get("ani") || localStorage.getItem("ani-code"); lus = new Set(JSON.parse(localStorage.getItem("ani-lus") || "[]")); } catch (e) {}
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+const hhmm = m => { m = Math.floor(m); const h = Math.floor(m / 60), mm = ((m % 60) + 60) % 60; return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); };
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const court = (s, n = 110) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+const cel = r => { const c = String(r.Cellule ?? "").trim().toUpperCase(); return CEL[c] ? c : "TOUS"; };
+const pill = c => `<span class="pill c-${c}">${CEL[c]}</span>`;
+const memeAni = (a, b) => norm(a) === norm(b);
+
+function minutesScenario() {
+  const P = D.P; if (!P) return null;
+  const debut = toSec(P.Debut); if (debut == null) return null;
+  const pd = toSec(P.Pause_debut), ref = P.Pause && pd ? pd : Date.now() / 1000;
+  return (ref - debut) / 60 - Number(P.Decalage_min || 0);
+}
+function heureScen(v) {
+  const t = toSec(v), debut = toSec(D.P?.Debut);
+  if (t == null) return ""; if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
+  return hhmm(T0_SCENARIO + (t - debut) / 60 - Number(D.P.Decalage_min || 0));
+}
+const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
+function statut(r, H) {
+  const n = norm(r.Statut);
+  if (n.startsWith("jou")) return "joue"; if (n.startsWith("pas")) return "sansrep"; if (n.startsWith("annul")) return "annule";
+  if (H == null || H < echeance(r)) return "avenir";
+  return H - echeance(r) < TOLERANCE ? "alancer" : "retard";
+}
+const fait = s => s === "joue" || s === "sansrep" || s === "annule";
+
+async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
+async function charger() {
+  const [inj, rem, par] = await Promise.all([lire(T.inj), lire(T.rem), lire(T.par)]);
+  if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
+  erreur("");
+  D.inj = inj.sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0)); D.cols = inj.cols;
+  D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
+  D.P = par && par[0] || null;
+  remplirChoix(); rendre();
+}
+function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+async function agir(actions) {
+  try { await grist.docApi.applyUserActions(actions); erreur(""); } catch (e) { erreur("Erreur d'écriture : " + e.message); }
+  await charger();
+}
+
+function remplirChoix() {
+  const codes = [...new Set(D.inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort();
+  if (!ani || !codes.some(c => memeAni(c, ani))) ani = codes.find(c => c !== "ANI 1") || codes[0] || null;
+  else ani = codes.find(c => memeAni(c, ani));
+  const s = $("choixAni");
+  if (s.options.length !== codes.length) s.innerHTML = codes.map(c => `<option>${esc(c)}</option>`).join("");
+  s.value = ani || "";
+  $("role").textContent = ROLES[ani] || "";
+}
+
+function barre(H) {
+  $("hScen").textContent = H == null ? "--:--" : hhmm(T0_SCENARIO + H);
+  $("hPlus").textContent = H == null ? "" : (H < 0 ? "H" + Math.ceil(H) : "H+" + Math.floor(H));
+  const e = $("etat"), P = D.P;
+  if (!P || toSec(P.Debut) == null) { e.className = "etat off"; e.textContent = "PAS DE T0"; }
+  else if (P.Pause) { e.className = "etat pause"; e.textContent = "PAUSE"; }
+  else { e.className = "etat"; e.textContent = "EN COURS"; }
+}
+
+function delai(r, H) {
+  if (H == null) return "";
+  const d = Math.round(echeance(r) - H);
+  if (d > 0) return `dans ${d} min`;
+  if (d === 0) return "maintenant";
+  return `retard de ${-d} min`;
+}
+
+function rendre() {
+  const H = minutesScenario(); barre(H);
+  const mes = D.inj.filter(r => memeAni(r.Animateur, ani));
+  const prochain = mes.find(r => !fait(statut(r, H)));
+  const r = mes.find(x => x.id === sel) || prochain;
+  const joues = mes.filter(x => statut(x, H) === "joue").length;
+  $("resume").textContent = `${joues}/${mes.length} injects joués`;
+
+  // consignes de la direction
+  const cons = D.rem.filter(m => { const p = norm(m.Pour); return p && (p === "tous" || memeAni(m.Pour, ani)); }).slice(0, 3);
+  $("consignes").innerHTML = cons.map(m => `<div class="consigne"><span class="num" style="font-weight:800">${heureScen(m.Heure)}</span><span style="font-weight:800">${esc(m.Auteur || "Direction")}</span>
+    <span style="flex:1 1 280px;font-size:16px">${esc(m.Texte)}</span>${lus.has(m.id) ? `<span class="lbl" style="color:#C5CAD3">lu</span>` : `<button data-lu="${m.id}" style="background:#fff">Lu</button>`}</div>`).join("");
+  $("consignes").style.display = cons.length ? "flex" : "none"; $("consignes").style.flexDirection = "column"; $("consignes").style.gap = "8px";
+
+  // carte principale
+  if (!r) { $("carte").innerHTML = `<div class="card"><h3>Plus rien à jouer</h3><p class="vide">Tous vos injects sont pointés.</p></div>`; }
+  else {
+    const s = statut(r, H), c = cel(r), coul = { avenir: "#2346A0", alancer: "#E07B00", retard: "#C8102E" }[s] || "#C5CAD3";
+    const focus = document.activeElement && document.activeElement.id === "note";
+    if (!(focus && $("carte").dataset.id == r.id)) {
+      $("carte").dataset.id = r.id;
+      $("carte").innerHTML = `<div class="card" style="border:2px solid ${coul};padding:22px">
+        <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;justify-content:space-between">
+          <div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap"><span class="num" style="font-size:44px;font-weight:800;line-height:1">${hhmm(T0_SCENARIO + echeance(r))}</span>
+            <span class="num" style="font-size:20px;font-weight:700;color:${coul}">${fait(s) ? LIB[s] : delai(r, H)}</span>${r.id !== prochain?.id ? `<button data-prochain="1">Revenir au prochain</button>` : ""}</div>
+          <span class="lbl num" style="font-size:14px">n°${esc(r.N)} · ${esc(r.Moyen)} · ${pill(c)}</span></div>
+        <p style="margin:16px 0 0;font-size:17px">Vous êtes <b>${esc(r.Emetteur)}</b></p>
+        <p style="margin:2px 0 0;font-size:17px">Vous contactez <b>${esc(r.Destinataire)}</b> (${CEL[c]})</p>
+        <p style="margin:16px 0 0;font-size:22px;line-height:1.4;font-weight:600">${esc(r.Inject)}</p>
+        <div style="display:flex;gap:22px;flex-wrap:wrap;margin-top:16px">
+          ${r.Attendus ? `<div style="flex:1 1 260px"><p class="lbl">Attendus</p><p style="margin:2px 0 0;font-size:15px">${esc(r.Attendus)}</p></div>` : ""}
+          ${r.Observations ? `<div style="flex:1 1 200px"><p class="lbl">Observations</p><p style="margin:2px 0 0;font-size:15px">${esc(r.Observations)}</p></div>` : ""}
+        </div>
+        ${r.Heure_reelle ? `<p class="lbl" style="margin-top:12px">Joué à ${heureScen(r.Heure_reelle)}</p>` : ""}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:20px">
+          <button class="noir" data-act="Joué">Joué maintenant</button><button data-act="Pas de réponse">Pas de réponse</button>
+          <button data-rep="5">Reporter +5</button>${fait(s) ? `<button data-act="">Rétablir</button>` : ""}</div>
+        ${D.cols.has("Note_animateur") ? `<p class="lbl" style="margin-top:16px">Réaction de la cellule</p>
+          <textarea id="note" rows="2" style="width:100%" placeholder="Ce que la cellule a répondu, décidé ou oublié…">${esc(r.Note_animateur || "")}</textarea>
+          <button data-note="1" style="margin-top:6px">Enregistrer</button>` : ""}
+      </div>`;
+    }
+  }
+
+  // liste
+  $("liste").innerHTML = mes.map(x => { const s = statut(x, H);
+    return `<div class="ligne clic${r && x.id === r.id ? " sel" : ""}" data-inj="${x.id}" style="${s === "joue" || s === "annule" ? "opacity:.6" : ""}">
+      <span class="num" style="font-weight:800;width:46px;flex:none">${hhmm(T0_SCENARIO + echeance(x))}</span><span class="lbl num" style="width:38px;flex:none">n°${esc(x.N)}</span>${pill(cel(x))}
+      <span style="flex:1 1 200px;font-size:14px">${esc(court(x.Emetteur, 60))} → ${esc(court(x.Destinataire, 40))}</span>
+      ${x.Heure_reelle ? `<span class="lbl num">joué à ${heureScen(x.Heure_reelle)}</span>` : ""}<span class="st st-${s}">${LIB[s] === "À jouer maintenant" ? "À jouer" : LIB[s]}</span></div>`; }).join("") || `<p class="vide">Aucun inject pour ${esc(ani)}.</p>`;
+
+  // contexte de la cellule visée
+  if (r) {
+    const c = cel(r);
+    $("ctxTitre").textContent = `Ce que ${c === "TOUS" ? "les cellules ont" : CEL[c] + " a"} déjà reçu`;
+    const ctx = D.inj.filter(x => !memeAni(x.Animateur, ani) && (c === "TOUS" || cel(x) === c || cel(x) === "TOUS") && echeance(x) <= (H ?? -1) && statut(x, H) !== "annule").slice(-6).reverse();
+    $("contexte").innerHTML = ctx.map(x => `<div class="ligne" style="align-items:flex-start"><span class="num" style="font-weight:800;width:46px;flex:none">${hhmm(T0_SCENARIO + echeance(x))}</span>
+      <div style="flex:1 1 200px"><p class="lbl">${esc(x.Animateur)} · ${esc(court(x.Emetteur, 50))}</p><p style="margin:2px 0 0;font-size:14px">${esc(court(x.Inject, 140))}</p>${x.Note_animateur ? `<p style="margin:2px 0 0;font-size:13px;color:#555B66">Réaction : ${esc(x.Note_animateur)}</p>` : ""}</div></div>`).join("") || `<p class="vide">Rien pour l'instant.</p>`;
+  }
+}
+
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button, .ligne.clic"); if (!b) return;
+  if (b.dataset.inj) { sel = Number(b.dataset.inj); rendre(); window.scrollTo({top: 0, behavior: "smooth"}); return; }
+  if (b.dataset.prochain) { sel = null; rendre(); return; }
+  if (b.dataset.lu) { lus.add(Number(b.dataset.lu)); try { localStorage.setItem("ani-lus", JSON.stringify([...lus])); } catch (e) {} rendre(); return; }
+  const H = minutesScenario(), mes = D.inj.filter(r => memeAni(r.Animateur, ani));
+  const r = mes.find(x => x.id === sel) || mes.find(x => !fait(statut(x, H))); if (!r) return;
+  if (b.dataset.act !== undefined) {
+    const ch = {Statut: b.dataset.act}; if (D.cols.has("Heure_reelle")) ch.Heure_reelle = b.dataset.act === "Joué" ? Date.now() / 1000 : null;
+    if (b.dataset.act && D.cols.has("Note_animateur") && $("note")) ch.Note_animateur = $("note").value;
+    sel = null; return agir([["UpdateRecord", T.inj, r.id, ch]]);
+  }
+  if (b.dataset.rep) {
+    if (!D.cols.has("Report_min")) { erreur("Ajouter une colonne numérique « Report_min » à la table Injects pour reporter."); return; }
+    return agir([["UpdateRecord", T.inj, r.id, {Report_min: Number(r.Report_min || 0) + Number(b.dataset.rep), Statut: ""}]]);
+  }
+  if (b.dataset.note) return agir([["UpdateRecord", T.inj, r.id, {Note_animateur: $("note").value}]]);
+});
+$("choixAni").onchange = e => { ani = e.target.value; sel = null; try { localStorage.setItem("ani-code", ani); } catch (x) {} remplirChoix(); rendre(); };
+$("formRem").addEventListener("submit", async ev => {
+  ev.preventDefault(); const t = $("remTexte").value.trim(); if (!t) return;
+  if (!D.remCols.size) { erreur("Table « Remontees » absente."); return; }
+  await agir([["AddRecord", T.rem, null, {Heure: Date.now() / 1000, Auteur: ani, Cellule: $("remCel").value, Texte: t}]]);
+  $("remTexte").value = "";
+});
+
+grist.ready({requiredAccess: "full"});
+grist.onRecords(() => charger());
+setInterval(charger, PERIODE_MS);
+setInterval(() => { const H = minutesScenario(); barre(H); if (H != null && Math.floor(H) !== minuteAff) { minuteAff = Math.floor(H); rendre(); } }, 1000);
+charger();
+}
+</script>
+</body>
+</html>

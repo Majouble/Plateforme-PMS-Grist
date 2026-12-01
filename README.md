@@ -9,6 +9,7 @@ Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
 | `widgets/regie.html` | La régie de l'animateur presse : publication automatique, pause, décalage, publication manuelle. |
 | `widgets/direction.html` | La page du directeur d'animation (ANI 1) : suivi du chronogramme complet, en trois vues. |
+| `widgets/animateur.html` | La feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
 Le filage de l'exercice (table `Publications`, fichier `Kit_Grist_Nuee.xlsx`) n'est pas versionné dans ce dépôt public : il est conservé à part par l'équipe d'animation. Colonnes attendues : voir ci-dessous.
@@ -73,7 +74,7 @@ Tables utilisées (onglets du kit) :
 |---|---|---|
 | `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (ACAD, 73, 74, TOUS), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate** | copie du « Chrono maître » |
 | `Echeances` | Heure, H_plus, Libelle, Cellule, Source, Etat (Choix : Tenue, Manquée ; vide = automatique), Commentaire | points de situation, audioconférence, points presse |
-| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte | ce que les animateurs et observateurs signalent ; supprimer la ligne de test |
+| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANI 2… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
 
 1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction.html`, accès **Accès complet au document**.
 2. Trois onglets :
@@ -83,7 +84,13 @@ Tables utilisées (onglets du kit) :
 3. Un clic sur un inject ouvre son détail : **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
 4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et « T0 = maintenant » s'appliquent aux deux. « T0 = maintenant » demande une confirmation (deuxième clic).
 5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.
-6. Les animateurs peuvent pointer eux-mêmes leurs injects dans une vue tableau de `Injects` filtrée sur leur code ANI (colonnes Statut et Note_animateur), en attendant leur feuille de route dédiée.
+6. Le formulaire du bas sert aussi à **envoyer une consigne** à un animateur (liste « Consigne pour »).
+
+### 3 ter. Page « Feuille de route » (animateurs)
+1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son code en haut (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANI%202` à l'URL (une page par animateur).
+2. En grand : le prochain inject à jouer, avec l'heure, le délai (« dans 6 min », « retard de 3 min »), qui l'on joue, qui l'on contacte, le texte à dire, les attendus. Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et un champ **Réaction de la cellule** que la direction voit dans le détail de l'inject.
+3. Au-dessus : les consignes de la direction (bouton **Lu**). À droite : ce que la cellule visée a déjà reçu des autres animateurs, avec leurs notes, pour rester cohérent. En bas à droite : **Signaler à la direction** (arrive dans les remontées du tour de contrôle).
+4. Un clic sur une ligne de « Mes injects » l'affiche en grand ; « Revenir au prochain » ramène à l'inject suivant.
 
 ### 4. Règles d'accès (indispensable)
 Le lien public donne accès à tout le document. Sans ces règles, les joueurs verraient les publications à venir.
