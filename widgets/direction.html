@@ -71,7 +71,7 @@
   <button role="tab" data-vue="cel" aria-selected="false">Par cellule</button>
   <button role="tab" data-vue="reg" aria-selected="false">Régulation</button>
   <button role="tab" data-vue="presse" aria-selected="false">Presse Nuée</button>
-  <label class="lbl" style="margin-left:auto;display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="chkPointage" checked> Pointage par les animateurs (sinon : joué à l'heure prévue)</label>
+  
 </div>
 <div class="msg" id="msg"></div>
 <main id="vue"></main>
@@ -115,7 +115,7 @@ const court = (s, n = 110) => { s = String(s ?? ""); return s.length > n ? s.sli
 const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
 const cel = r => { const c = String(r.Cellule ?? "").trim().toUpperCase(); return CEL[c] ? c : "TOUS"; };
 const pill = c => `<span class="pill c-${c}">${CEL[c][0]}</span>`;
-const pointage = () => $("chkPointage").checked;
+const pointage = () => true;   // l'état d'un inject vient uniquement des animateurs (option « joué à l'heure prévue » retirée le 02/12)
 
 // ---------- horloge partagée ----------
 function minutesScenario() {          // minutes écoulées depuis 14h00 scénario (pause = horloge figée)
@@ -543,8 +543,6 @@ $("formRem").addEventListener("submit", async ev => {
   $("remTexte").value = ""; $("remPour").value = "";
 });
 document.addEventListener("keydown", ev => { if (ev.key === "Escape" && sel) { sel = null; rendre(); } });
-$("chkPointage").onchange = () => { try { localStorage.setItem("dir-pointage", $("chkPointage").checked ? "1" : "0"); } catch (e) {} rendre(); };
-try { if (localStorage.getItem("dir-pointage") === "0") $("chkPointage").checked = false; } catch (e) {}
 
 grist.ready({requiredAccess: "full"});
 grist.onRecords(() => charger());
