@@ -14,6 +14,7 @@
 //   « numéro:empreinte:nom » dans la colonne texte PJ_envoi ; la colonne PJ (formule) ne garde que les numéros dont
 //   l'empreinte SHA-1 correspond au fichier enregistré par Grist. Deviner un numéro ne suffit pas.
 // - Lecture : GET /attachments/<n>/download avec le jeton ET la clé du lien (&cle_=…), car le jeton ne la porte pas.
+//   Si la page ne donne pas la clé, elle est lue dans la ligne « Comptes » de la personne (accès par lien).
 //   Grist ne sert une pièce qu'à qui peut lire une cellule qui la cite : l'étanchéité des messages s'applique.
 // - Documents de l'exercice (équipe d'animation) : la pièce est déjà dans Grist (table Documents). Le widget la
 //   télécharge, calcule son empreinte et cite son numéro : rien n'est renvoyé, et aucun fichier local n'est nécessaire.
@@ -37,6 +38,28 @@
     const j = await grist.docApi.getAccessToken({readOnly: false});
     jetonCache = {token: j.token, baseUrl: j.baseUrl, expire: Date.now() + (j.ttlMsecs || 60000)};
     return jetonCache;
+  }
+  // Clé du lien personnel (?cle_=…) : le jeton du widget ne la porte pas. Quand la page ne la fournit pas
+  // (feuille de route, document de l'exercice), on la lit dans la seule ligne de « Comptes » visible par la
+  // personne connectée par lien. Elle ne sert qu'en second essai, si Grist a refusé la pièce sans elle.
+  let clePromesse = null;
+  function cleAuto() {
+    if (!clePromesse) clePromesse = (async () => {
+      try {
+        const t = await grist.docApi.fetchTable("Comptes");
+        const cles = (t.Cle || []).map(c => String(c || "").trim()).filter(Boolean);
+        return cles.length === 1 ? cles[0] : "";    // plusieurs lignes visibles = propriétaire : pas besoin de clé
+      } catch (e) { return ""; }
+    })();
+    return clePromesse;
+  }
+  // GET d'une pièce : d'abord tel quel, puis avec la clé du lien si Grist refuse.
+  async function telecharger(id, cleLien) {
+    const j = await jeton();
+    const adresse = cle => `${j.baseUrl}/attachments/${id}/download?auth=${encodeURIComponent(j.token)}${cle ? `&${CHAMP_LIEN}_=${encodeURIComponent(cle)}` : ""}`;
+    let r = await fetch(adresse(cleLien));
+    if (!r.ok && !cleLien) { const cle = await cleAuto(); if (cle) r = await fetch(adresse(cle)); }
+    return r;
   }
   async function empreinte(fichier) {
     const h = await crypto.subtle.digest("SHA-1", await fichier.arrayBuffer());
@@ -92,8 +115,7 @@
       if (pieces.some(p => p.id === id && p.etat !== "erreur")) return;
       const p = {nom: nom || `pièce ${id}`, taille: 0, etat: "envoi"}; pieces.push(p); dessiner();
       try {
-        const j = await jeton();
-        const r = await fetch(`${j.baseUrl}/attachments/${id}/download?auth=${encodeURIComponent(j.token)}`);
+        const r = await telecharger(id, "");
         if (!r.ok) throw new Error(`document inaccessible (${r.status})`);
         const brut = await r.blob(), dispo = r.headers.get("Content-Disposition") || "";
         const m = dispo.match(/filename\*=UTF-8''([^;]+)/i) || dispo.match(/filename="?([^";]+)"?/i);
@@ -128,8 +150,7 @@
   function idsDe(valeur) { return Array.isArray(valeur) ? valeur.filter(v => typeof v === "number") : []; }   // ["L", 1, 2] → [1, 2]
   async function charger(id, nom, cleLien) {
     if (!cacheBlob.has(id)) cacheBlob.set(id, (async () => {
-      const j = await jeton();
-      const r = await fetch(`${j.baseUrl}/attachments/${id}/download?auth=${encodeURIComponent(j.token)}${cleLien ? `&${CHAMP_LIEN}_=${encodeURIComponent(cleLien)}` : ""}`);
+      const r = await telecharger(id, cleLien);
       if (!r.ok) { cacheBlob.delete(id); throw new Error(`pièce inaccessible (${r.status})`); }
       const brut = await r.blob(), sur = AFFICHABLES[extension(nom)];
       const blob = sur ? new Blob([brut], {type: sur}) : new Blob([brut], {type: "application/octet-stream"});

@@ -102,7 +102,11 @@ let D = { inj: [], rem: [], pub: [], P: null, cols: new Set(), remCols: new Set(
 let celFiltre = "", histCel = "", srcFiltre = "tout";     // filtres d'affichage (mémorisés sur le poste)
 try { celFiltre = localStorage.getItem("ani-cel") || ""; srcFiltre = localStorage.getItem("ani-src") || "tout"; } catch (e) {}
 const params = new URLSearchParams(location.search);
-try { ani = params.get("ani") || localStorage.getItem("ani-code"); lus = new Set(JSON.parse(localStorage.getItem("ani-lus") || "[]")); } catch (e) {}
+// Lien propre à un animateur (?ani=ANIM%2073, page créée par Admin) : la page reste sur cet animateur, sans lire
+// ni écrire le choix mémorisé du poste, pour qu'une autre page ouverte sur le même poste ne la fasse pas changer.
+const FIGE = !!params.get("ani");
+const CLE_LUS = FIGE ? "ani-lus-" + params.get("ani") : "ani-lus";
+try { ani = params.get("ani") || localStorage.getItem("ani-code"); lus = new Set(JSON.parse(localStorage.getItem(CLE_LUS) || "[]")); } catch (e) {}
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -199,7 +203,7 @@ function remplirChoix() {
   else ani = codes.find(c => memeAni(c, ani));
   const s = $("choixAni");
   if (s.options.length !== codes.length) s.innerHTML = codes.map(c => `<option>${esc(c)}</option>`).join("");
-  s.value = ani || "";
+  s.value = ani || ""; s.disabled = FIGE; s.title = FIGE ? "Page propre à cet animateur (lien dédié)" : "";
   $("role").textContent = ROLES[ani] || "";
 }
 
@@ -302,7 +306,7 @@ document.addEventListener("click", async ev => {
   if (b.dataset.hcel) { histCel = b.dataset.hcel; rendre(); return; }
   if (b.dataset.fsrc) { srcFiltre = b.dataset.fsrc; try { localStorage.setItem("ani-src", srcFiltre); } catch (e) {} rendre(); return; }
   if (b.dataset.prochain) { sel = null; histCel = ""; rendre(); return; }
-  if (b.dataset.lu) { lus.add(Number(b.dataset.lu)); try { localStorage.setItem("ani-lus", JSON.stringify([...lus])); } catch (e) {} rendre(); return; }
+  if (b.dataset.lu) { lus.add(Number(b.dataset.lu)); try { localStorage.setItem(CLE_LUS, JSON.stringify([...lus])); } catch (e) {} rendre(); return; }
   const H = minutesScenario(), mes = D.inj.filter(r => memeAni(r.Animateur, ani));
   const r = mes.find(x => x.id === sel) || mes.find(x => !fait(statut(x, H))); if (!r) return;
   if (b.dataset.act !== undefined) {
@@ -316,7 +320,7 @@ document.addEventListener("click", async ev => {
   }
   if (b.dataset.note) return agir([["UpdateRecord", T.inj, r.id, {Note_animateur: $("note").value}]]);
 });
-$("choixAni").onchange = e => { ani = e.target.value; sel = null; try { localStorage.setItem("ani-code", ani); } catch (x) {} remplirChoix(); rendre(); };
+$("choixAni").onchange = e => { ani = e.target.value; sel = null; if (!FIGE) { try { localStorage.setItem("ani-code", ani); } catch (x) {} } remplirChoix(); rendre(); };
 $("formRem").addEventListener("submit", async ev => {
   ev.preventDefault(); const t = $("remTexte").value.trim(); if (!t) return;
   if (!D.remCols.size) { erreur("Table « Remontees » absente."); return; }

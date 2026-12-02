@@ -363,12 +363,20 @@ const PAGES = [
   {nom: "Direction", fichier: "direction.html", table: "Injects", acces: "full", texte: "MAESTRO · DIRANIM : chronogramme, régulation, Nuée"},
   {nom: "Feuille de route", fichier: "animateur.html", table: "Injects", acces: "full", texte: "MAESTRO · une page pour tous les animateurs"},
 ];
+// Une page « Feuille de route » par animateur (codes lus dans la colonne Animateur des Injects) : chaque page a son
+// propre lien (feuille-de-route.html?ani=…), et deux pages ouvertes sur le même poste ne se gênent pas.
+async function pagesAnimateurs() {
+  let codes = [];
+  try { const t = await grist.docApi.fetchTable("Injects"); codes = [...new Set((t.Animateur || []).map(a => String(a ?? "").trim()).filter(Boolean))].sort(); } catch (e) {}
+  return codes.map(c => ({nom: "Feuille de route · " + c, fichier: "feuille-de-route.html?ani=" + encodeURIComponent(c), table: "Injects", acces: "full",
+    texte: "MAESTRO · page propre à " + c + " (son lien, sans choix d'animateur)"}));
+}
 let pagesEtat = [];
 $("baseUrl").value = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
 async function etatPages() {
   const vues = await lire("_grist_Views") || [], secs = await lire("_grist_Views_section") || [], tables = await lire("_grist_Tables") || [];
   const urlDe = s => { try { return JSON.parse(JSON.parse(s.options || "{}").customView || "{}").url || ""; } catch (e) { return ""; } };
-  pagesEtat = PAGES.map(p => {
+  pagesEtat = [...PAGES, ...await pagesAnimateurs()].map(p => {
     const t = tables.find(x => x.tableId === p.table);
     const sec = secs.find(s => s.parentKey === "custom" && urlDe(s).endsWith("/" + p.fichier));
     const vue = sec && vues.find(v => v.id === sec.parentId);

@@ -195,7 +195,12 @@ let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: nul
 let ani = null, sel = null, ouvert = null, lus = new Set(), sigCorps = "";
 const brouillons = {}, notes = {}, mails = {};      // mails : {objet, texte} modifiés avant l'envoi, par inject                       // saisies en cours, conservées entre deux rafraîchissements
 const params = new URLSearchParams(location.search);
-try { ani = params.get("ani") || localStorage.getItem("ani-code"); lus = new Set(JSON.parse(localStorage.getItem("ani-lus") || "[]")); } catch (e) {}
+// Lien propre à un animateur (?ani=ANIM%2073, page créée par Admin) : la page reste sur cet animateur, sans lire
+// ni écrire le choix mémorisé du poste, pour qu'une autre page ouverte sur le même poste ne la fasse pas changer.
+const FIGE = !!params.get("ani");
+const CLE_LUS = FIGE ? "ani-lus-" + params.get("ani") : "ani-lus";
+const CLE_VUE = FIGE ? "fdr-vue-" + params.get("ani") : "fdr-vue";
+try { ani = params.get("ani") || localStorage.getItem("ani-code"); lus = new Set(JSON.parse(localStorage.getItem(CLE_LUS) || "[]")); } catch (e) {}
 
 // ---------- outils ----------
 const $ = id => document.getElementById(id);
@@ -353,7 +358,7 @@ function cellulesSuivies(mes) {
   const n = {}; mes.forEach(r => { const c = cel(r); if (c !== "TOUS") n[c] = (n[c] || 0) + 1; });
   return new Set(Object.keys(n).filter(c => n[c] >= 3));
 }
-let vueListe = "mes"; try { vueListe = localStorage.getItem("fdr-vue") === "cellule" ? "cellule" : "mes"; } catch (e) {}
+let vueListe = "mes"; try { vueListe = localStorage.getItem(CLE_VUE) === "cellule" ? "cellule" : "mes"; } catch (e) {}
 
 let rattache = {parInj: new Map(), attente: []};
 function rendre() {
@@ -505,9 +510,9 @@ document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.closest(".pj-zone") || b.closest("[data-pj-msg]")) return;
   const d = b.dataset;
   if (d.sel) { sel = Number(d.sel) === sel ? null : Number(d.sel); rendre(); return; }
-  if (d.vue) { vueListe = d.vue; try { localStorage.setItem("fdr-vue", vueListe); } catch (x) {} sigCorps = ""; rendre(); return; }
+  if (d.vue) { vueListe = d.vue; try { localStorage.setItem(CLE_VUE, vueListe); } catch (x) {} sigCorps = ""; rendre(); return; }
   if (d.ouvrir) { ouvert = Number(d.ouvrir); sel = null; rendre(); return; }
-  if (d.lu) { lus.add(Number(d.lu)); try { localStorage.setItem("ani-lus", JSON.stringify([...lus])); } catch (x) {} rendre(); return; }
+  if (d.lu) { lus.add(Number(d.lu)); try { localStorage.setItem(CLE_LUS, JSON.stringify([...lus])); } catch (x) {} rendre(); return; }
   if (b.id === "badge") { $("centre").scrollIntoView({behavior: "smooth", block: "start"}); return; }
   if (!d.act) return;
   if (d.act === "prochain") { sel = null; rendre(); return; }
@@ -551,7 +556,7 @@ document.addEventListener("change", async e => {
   const fil = Number(m.Fil) || m.id, ids = D.msg.filter(x => (Number(x.Fil) || x.id) === fil).map(x => x.id);
   if (await agir([["BulkUpdateRecord", "Messages", ids, {Inject: ids.map(() => Number(s.value))}]])) { ouvert = null; sigCorps = ""; }
 });
-$("choixAni").onchange = e => { ani = e.target.value; sel = null; ouvert = null; sigCorps = ""; try { localStorage.setItem("ani-code", ani); } catch (x) {} remplirChoix(); rendre(); };
+$("choixAni").onchange = e => { ani = e.target.value; sel = null; ouvert = null; sigCorps = ""; if (!FIGE) { try { localStorage.setItem("ani-code", ani); } catch (x) {} } remplirChoix(); rendre(); };
 $("formRem").addEventListener("submit", async ev => {
   ev.preventDefault(); const t = $("remTexte").value.trim(); if (!t) return;
   if (!D.remCols.size) { erreur("Table « Remontees » absente."); return; }
@@ -648,7 +653,7 @@ function remplirChoix() {
   else ani = codes.find(c => memeAni(c, ani));
   const s = $("choixAni");
   if (s.options.length !== codes.length) s.innerHTML = codes.map(c => `<option>${esc(c)}</option>`).join("");
-  s.value = ani || ""; $("role").textContent = ROLES[ani] || "";
+  s.value = ani || ""; s.disabled = FIGE; s.title = FIGE ? "Page propre à cet animateur (lien dédié)" : ""; $("role").textContent = ROLES[ani] || "";
 }
 let occupe = false;
 async function charger() {
