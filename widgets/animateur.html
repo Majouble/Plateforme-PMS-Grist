@@ -7,6 +7,7 @@
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
+<script src="composants/etats.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -236,7 +237,7 @@ function rendre() {
   // carte principale
   if (!r) { $("carte").innerHTML = `<div class="card"><h3>Plus rien à jouer</h3><p class="vide">Tous vos injects sont pointés.</p></div>`; }
   else {
-    const s = statut(r, H), c = cel(r), coul = { avenir: "#2346A0", alancer: "#E07B00", retard: "#C8102E" }[s] || "#C5CAD3";
+    const s = statut(r, H), c = cel(r), coul = (Etats.COULEURS[s] || {bord: "#C5CAD3"}).bord;
     const focus = document.activeElement && document.activeElement.id === "note";
     if (!(focus && $("carte").dataset.id == r.id)) {
       $("carte").dataset.id = r.id;

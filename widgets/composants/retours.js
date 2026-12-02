@@ -59,7 +59,7 @@
   button.etat-sansrep, .etat-sansrep { background: #FDECEC; border: 1px solid #C8102E; color: #8E0C21; font-weight: 700; }
   button.etat-annule, .etat-annule { background: #ECEEF1; border: 1px solid #8A919C; color: #3D434D; font-weight: 700; }
   button.etat-reporte, .etat-reporte { background: #FDF1E6; border: 1px solid #E07B00; color: #A85A00; font-weight: 700; }
-  button.etat-alancer { border: 2px solid #15181E; font-weight: 800; }
+  button.etat-alancer { border: 2px solid #E07B00; color: #A85A00; font-weight: 800; }
   button.etat-retard { border: 2px solid #C8102E; color: #8E0C21; font-weight: 800; }
   .etat-pastille { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; }
   #retourBandeau { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 12px); z-index: 9999;

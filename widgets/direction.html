@@ -7,6 +7,7 @@
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
+<script src="composants/etats.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -253,10 +254,7 @@ function phases() {
   D.inj.filter(r => !regul(r)).forEach(r => { const p = String(r.Phase ?? ""); if (p && p !== prec) { out.push([p, Number(r.H_plus || 0)]); prec = p; } });
   return out;
 }
-function styleDot(s, coul) {
-  return { joue: "background:#A3A9B3;border-color:#A3A9B3", avenir: `background:#fff;border-color:${coul}`, alancer: "background:#E07B00;border-color:#E07B00;box-shadow:0 0 0 4px #FFE2BD",
-    retard: "background:#C8102E;border-color:#C8102E;box-shadow:0 0 0 4px #F6C9D0", sansrep: "background:#8A4FBF;border-color:#8A4FBF", annule: "background:#fff;border-color:#C5CAD3;border-style:dashed" }[s];
-}
+function styleDot(s, coul) { return Etats.point(s); }   // code couleur commun : composants/etats.js
 function charge(c, H) { return H == null ? 0 : D.inj.filter(r => (cel(r) === c || cel(r) === "TOUS") && echeance(r) <= H && echeance(r) > H - 15 && statut(r, H) !== "annule").length; }
 
 // ---------- vue 1 : tour de contrôle ----------
@@ -269,7 +267,7 @@ function vueTour(H) {
   const graduations = [0, 15, 30, 45, 60, 75, 90, 105, 120].map(m => `<span class="lbl num${m % 30 ? " g15" : ""}" style="position:absolute;left:${x(m)}%;transform:translateX(-50%)">${hhmm(T0_SCENARIO + m)}</span>`).join("");
   const pistes = ["ACAD", "73", "74"].map(c => `<div style="display:flex;align-items:center"><span class="pill c-${c}" style="width:84px;text-align:center;flex:none">${CEL[c][0]}</span>
     <div class="piste" style="flex:1 1 auto">${D.inj.filter(r => cel(r) === c || cel(r) === "TOUS").map(r => { const s = statut(r, H);
-      return `<button class="point${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="n°${esc(r.N)} · ${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" aria-label="Inject ${esc(r.N)}" style="left:${x(echeance(r))}%;${styleDot(s, CEL[c][1])}"></button>`; }).join("")}</div></div>`).join("");
+      return `<button class="point${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="n°${esc(r.N)} · ${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" aria-label="Inject ${esc(r.N)}" style="left:${x(echeance(r))}%;${styleDot(s, CEL[c][1])}">${Etats.SYMBOLES[s] || ""}</button>`; }).join("")}</div></div>`).join("");
   const now = H == null ? "" : `<div class="maintenant" style="left:calc(84px + (100% - 84px) * ${x(H) / 100})"></div>`;
   const prochains = D.inj.filter(r => { const s = statut(r, H); return actif(s) || (s === "avenir" && H != null && echeance(r) <= H + 10); });
   const ech = D.ech.map(e => {
@@ -303,7 +301,7 @@ function vueTour(H) {
       <div style="display:flex"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:28px">${bandes}</div></div>
       <div style="position:relative">${now}${pistes}</div>
       <div style="display:flex;margin-top:6px"><div style="width:84px;flex:none"></div><div style="position:relative;flex:1 1 auto;height:20px">${graduations}</div></div>
-      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px">${["joue", "avenir", "alancer", "retard", "sansrep"].map(s => `<span class="lbl" style="display:flex;gap:5px;align-items:center"><span style="display:inline-block;width:11px;height:11px;border-radius:50%;border:2px solid;${styleDot(s, "#2346A0")}"></span>${LIB[s].toLowerCase()}</span>`).join("")}</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:8px">${["joue", "avenir", "alancer", "retard", "sansrep"].map(s => `<span class="lbl" style="display:flex;gap:5px;align-items:center"><span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;border:2px solid;font:900 9px/1 system-ui,sans-serif;${styleDot(s, "#2346A0")}">${Etats.SYMBOLES[s] || ""}</span>${LIB[s].toLowerCase()}</span>`).join("")}</div>
     </div>
   </div>
   <div class="grille3" style="margin-top:22px">
@@ -331,7 +329,7 @@ function vueAni(H) {
     const ret = mes.filter(r => statut(r, H) === "retard").length, alancer = mes.filter(r => statut(r, H) === "alancer").length;
     const etat = ret ? `<span style="color:#C8102E;font-weight:700">${ret} en retard</span>` : alancer ? `<span style="color:#8A4500;font-weight:700">à lancer</span>` : `<span class="lbl">à jour</span>`;
     const pts = mes.filter(r => echeance(r) >= a - 1 && echeance(r) <= b + 1).map(r => { const s = statut(r, H), c = cel(r), coul = CEL[c][1];
-      const st = { joue: `background:${coul};color:#fff;opacity:.45;border-color:${coul}`, avenir: `background:#fff;color:${coul};border-color:${coul}` }[s] || styleDot(s, coul) + ";color:#fff";
+      const st = Etats.point(s);
       return `<button class="point grand num${sel === r.id ? " sel" : ""}" data-inj="${r.id}" title="${hhmm(T0_SCENARIO + echeance(r))} · ${esc(r.Emetteur)}" style="left:${x(echeance(r))}%;${st}">${esc(r.N)}</button>`; }).join("");
     return `<div style="display:flex;align-items:stretch;border-top:1px solid #ECEEF1;min-height:64px">
       <div style="width:190px;flex:none;padding:8px 0"><div style="font-weight:800">${esc(ani)}</div><div class="lbl" style="font-weight:500">${esc(ROLES[ani] || "")}</div><div style="font-size:13px">${etat}</div></div>
