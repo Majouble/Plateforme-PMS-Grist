@@ -6,7 +6,7 @@
 //
 // Numéro de version : à incrémenter à chaque mise à jour publiée (majeure.mineure.correctif, puis date de publication).
 (function () {
-  const VERSION = "1.4.2 (02/12/2026)";
+  const VERSION = "1.5.0 (02/12/2026)";
   const NOM = "Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle";
   window.MAESTRO_VERSION = VERSION;
 

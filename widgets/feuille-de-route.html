@@ -9,6 +9,7 @@
 <script src="composants/entete.js"></script>
 <script src="composants/etats.js"></script>
 <script src="composants/pieces-jointes.js"></script>
+<script src="composants/annuaire.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
   body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F4F5F7; }
@@ -319,6 +320,11 @@ function editeurMail(r) {                 // le mail part tel qu'il est écrit i
     <textarea data-mail-texte="${r.id}" data-cle="mt${r.id}" rows="4" aria-label="Texte du mail" style="font-size:17px">${esc(texte)}</textarea>
     <span class="lbl" style="font-weight:500">Vous pouvez modifier le mail avant de l'envoyer.${modifie ? ` <button type="button" class="lien" data-act="origine" data-id="${r.id}">Revenir au texte du chrono</button>` : ""}</span></div>`;
 }
+// numéro de la cellule destinataire, lu dans l'annuaire (composants/annuaire.js), à côté du destinataire
+function telCible(r) {
+  const n = window.Annuaire && cel(r) !== "TOUS" ? Annuaire.numeroPour(cel(r), r.Destinataire) : null;
+  return n ? ` <a class="num" href="tel:${esc(n.lien)}" title="${esc([n.nom, n.fonction].filter(Boolean).join(" · "))}" style="margin-left:8px;font-weight:800;color:#0A5F54;text-decoration:none;white-space:nowrap">📞 ${esc(n.telephone)}</a>` : "";
+}
 function carteInject(r, H, titre, ms) {
   const s = statut(r, H), joue = fait(s), d = H == null ? null : Math.round(echeance(r) - H), m = moyen(r);
   const quand = joue ? (s === "annule" ? "Annulé" : r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
@@ -332,7 +338,7 @@ function carteInject(r, H, titre, ms) {
   return `<div class="carte bloc ${joue ? "histo" : d != null && d < 0 ? "retard" : "prochain"}"><div class="titre"><span class="lbl">${titre}</span><span class="droite lbl" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">n°${esc(r.N)} · ${joue ? (m === "mail" ? '<b style="color:#2346A0">✉ Mail</b>' : m === "tel" ? '<b style="color:#0A5F54">📞 Téléphone</b>' : esc(r.Moyen))
       : `<span class="bascule" role="group" aria-label="Moyen de l'inject">${[["Mail", "✉ Mail", "mail"], ["Téléphone", "📞 Téléphone", "tel"]].map(([v, l, k]) => `<button type="button" data-act="moyen" data-moyen="${v}" data-id="${r.id}" aria-pressed="${m === k}">${l}</button>`).join("")}</span>`} <span class="pillc c-${cel(r)}">${esc(CEL[cel(r)])}</span></span></div>
     <div class="titre" style="margin-top:2px"><span class="grand num">${hhmm(T0_SCENARIO + echeance(r))}</span><span style="font-weight:700;color:${joue ? "#8A919C" : d != null && d < 0 ? "#C8102E" : "#5F6672"}">${quand}</span></div>
-    <p style="margin:6px 0 0" title="Vous jouez ${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b></p>
+    <p style="margin:6px 0 0" title="Vous jouez ${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b>${joue ? "" : telCible(r)}</p>
     ${joue ? bulles(r, ms) : envoiPossible ? editeurMail(r) : `<p class="txt">${esc(r.Inject)}</p>`}
     ${!joue && r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500">${esc(r.Attendus)}</span></p>` : ""}
     ${!joue && r.Repliques ? `<div class="aide"><span><b>Si la cellule demande :</b> ${esc(r.Repliques)}</span></div>` : ""}
@@ -408,7 +414,7 @@ function rendre() {
   const apres = !ref ? null : choisi ? ordre[iRef + 1] || null : ordre.slice(iRef + 1).find(r => !fait(statut(r, H))) || null;
   suivreListe(choisi || lu || prochain);
   const sig = JSON.stringify([avant && [avant.id, avant.Statut], apres && apres.id, ani, sel, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
-    [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0))]);
+    [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0)), window.Annuaire && Annuaire.lignes().map(a => a.Cellule + a.Telephone + a.Nom + a.Fonction).join()]);
   if (sig === sigCorps) return;                // rien de neuf : on ne touche pas aux saisies en cours
   sigCorps = sig;
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.cle : null;

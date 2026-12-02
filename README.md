@@ -19,6 +19,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/composants/pieces-jointes.js` | Composant pièces jointes de la messagerie (envoi, empreinte, lecture avec la clé du lien). |
 | `widgets/composants/entete.js` | Ligne d'en-tête : nom développé de MAESTRO et numéro de version (constante `VERSION`, à incrémenter à chaque mise à jour publiée). |
 | `widgets/composants/etats.js` | Code couleur commun des états d'inject (couleur + symbole) : à venir bleu ○, à lancer orange ▶, en retard rouge !, joué vert ✓, pas de réponse cerclé rouge ?, annulé gris ×. |
+| `widgets/composants/annuaire.js` | Bouton « 📞 Annuaire » en haut des pages (Direction, Feuille de route, Animateur, Messagerie) : liste des numéros avec recherche ; sur la feuille de route, numéro de la cellule destinataire à côté du destinataire de l'inject. Lit la table `Annuaire`. |
 | `widgets/composants/retours.js` | Retour visuel des boutons : effet d'appui, bouton atténué pendant l'enregistrement, bandeau « ✓ … » de confirmation (rouge en cas d'échec). Ne change pas le comportement des widgets. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
@@ -216,3 +217,9 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 - **Pièges volontaires** : deux fausses informations (InfoAlerte France à H+44 et H+94), un chiffre non officiel de la mairie (H+73), des mineurs filmés (H+71), un décès appris par les collègues sur les réseaux (H+76). À relier à la grille d'observation (« communication »).
 - **Test à blanc** conseillé avec un compte lecteur et un poste régie, en avançant avec le bouton +5 de l'horloge scénario pour faire partir les publications sans attendre. Remettre ensuite les statuts à « Prêt » et vider `Publie_le` avant le jour J.
 - Le widget de régie charge `grist-plugin-api.js` depuis docs.getgrist.com. Sur une instance Grist interne sans accès Internet, remplacer cette adresse par celle de l'instance (`https://<instance>/grist-plugin-api.js`) dans les deux widgets.
+
+### Annuaire téléphonique
+1. Page Admin, section 4 : **Installer ce qui manque** ajoute la table `Annuaire` (Cellule, Nom, Fonction, Telephone, Remarque, Visible_joueurs), sa page, et 4 règles d'accès : l'équipe voit tout ; une cellule joueuse ne voit que les lignes cochées `Visible_joueurs`, sans pouvoir rien modifier.
+2. Remplir la table : directement dans la page « Annuaire », ou en important un classeur qui a un onglet « Annuaire » (page Admin, section 1 ; l'import remplace tout l'annuaire).
+3. Cellule `ANIM` : équipe d'animation et interlocuteurs qu'elle simule (préfecture, mairie, IEN…), avec le numéro de l'animateur qui les joue ; `ACAD`, `73`, `74` : cellules joueuses.
+4. Sur la feuille de route, le numéro affiché est celui de la ligne de la cellule destinataire dont la Fonction (ou le Nom) ressemble au destinataire de l'inject, sinon la première ligne de cette cellule.

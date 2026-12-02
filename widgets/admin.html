@@ -109,13 +109,13 @@ function log(t) { const j = $("journal"); j.style.display = "block"; j.textConte
 const TYPES = {
   Numeric: ["N", "H_plus", "Report_min", "Decalage_min", "Likes", "Partages", "Reponses", "Vues"],
   "DateTime:Europe/Paris": ["Heure_reelle", "Publie_le", "Debut", "Pause_debut", "Remontees.Heure"],
-  Bool: ["Pause", "Auto", "Engagement_auto", "Certifie"],
+  Bool: ["Pause", "Auto", "Engagement_auto", "Certifie", "Visible_joueurs"],
 };
 const typeDe = (col, table) => Object.keys(TYPES).find(t => TYPES[t].includes(col) || TYPES[t].includes(table + "." + col)) || "Text";
 const CLE = { Injects: "N", Publications: "Code" };                 // mise à jour ligne à ligne par cette colonne
 const ETAT_JEU = { Injects: ["Statut", "Heure_reelle", "Report_min", "Note_animateur", "Constate"],
                    Publications: ["Statut", "Publie_le", "Likes", "Partages", "Reponses", "Vues"] };
-const DEFAUT = { Injects: true, Publications: true, Echeances: true, Remontees: false, Parametres: false };
+const DEFAUT = { Injects: true, Publications: true, Echeances: true, Remontees: false, Parametres: false, Annuaire: true };
 // En-têtes du chronogramme (onglet « Chrono maître ») → colonnes Grist
 const ENTETES = { "n°": "N", "n": "N", "heureprevue": "Heure_prevue", "h+": "H_plus", "phase": "Phase", "animateur": "Animateur",
   "emetteursimule": "Emetteur", "emetteur": "Emetteur", "moyen": "Moyen", "destinataire": "Destinataire", "cellule": "Cellule",
@@ -187,7 +187,7 @@ $("fichier").onchange = async e => {
   try {
     const wb = XLSX.read(await f.arrayBuffer(), {type: "array", cellDates: true});
     const tables = wb.SheetNames.some(n => norm(n) === "chronomaitre") ? depuisChrono(wb) : depuisKit(wb);
-    if (!Object.keys(tables).length) throw new Error("aucun onglet reconnu (Injects, Publications, Echeances, Remontees, Parametres ou Chrono maître)");
+    if (!Object.keys(tables).length) throw new Error("aucun onglet reconnu (Injects, Publications, Echeances, Remontees, Parametres, Annuaire ou Chrono maître)");
     plan = {tables, choix: {}};
     for (const n of Object.keys(tables)) plan.choix[n] = DEFAUT[n] !== false || (await lire(n)) === null;   // table absente : on la crée
     await apercu();
@@ -434,9 +434,11 @@ const MSG_TABLES = {
   Comptes: [["Cellule", "Choice"], ["Nom", "Text"], ["Email", "Text"], ["Cle", "Text"]],
   // documents fictifs de l'exercice, déposés une fois par un propriétaire ; l'animation les joint sans fichier local.
   // Aucune règle propre : la règle « toutes les tables » les cache à tout ce qui n'est pas l'équipe.
+  // annuaire téléphonique : l'équipe voit tout ; une cellule joueuse ne voit que les lignes cochées Visible_joueurs
+  Annuaire: [["Cellule", "Choice"], ["Nom", "Text"], ["Fonction", "Text"], ["Telephone", "Text"], ["Remarque", "Text"], ["Visible_joueurs", "Bool"]],
   Documents: [["Nom", "Text"], ["Inject", "Numeric"], ["Fichier", "Attachments"], ["Fichier_nom", "Text", '$Fichier[0].fileName if $Fichier else ""'], ["Note", "Text"]],
 };
-const PAGES_GARDEES = ["Documents"];        // tables créées dont la page reste (dépôt des fichiers par un propriétaire)
+const PAGES_GARDEES = ["Documents", "Annuaire"];        // tables créées dont la page reste (dépôt des fichiers par un propriétaire)
 const MSG_ATTRIBUTS = [
   {name: "Compte", tableId: "Comptes", lookupColId: "Cle", charId: "LinkKey.cle"},
   {name: "Membre", tableId: "Comptes", lookupColId: "Email", charId: "Email"},
@@ -458,6 +460,10 @@ const MSG_REGLES = [
   {table: "Publications", cols: "*", formule: HORS_EQUIPE + ' and rec.Statut != "Publié"', perms: "-CRUD", texte: "Nuée : seuls les posts publiés sont visibles hors équipe"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Nuée : personne hors équipe ne modifie les posts"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "+R", texte: "Nuée : les posts publiés restent lisibles par tous (fil public)"},
+  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ["ACAD", "73", "74"]', perms: "-CRUD", texte: "Annuaire : rien pour qui n'est ni de l'équipe ni d'une cellule"},
+  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and not rec.Visible_joueurs', perms: "-CRUD", texte: "Annuaire : une cellule ne voit que les numéros cochés « Visible_joueurs »"},
+  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Annuaire : modifiable par l'équipe seulement"},
+  {table: "Annuaire", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Annuaire : lecture des numéros cochés accordée aux cellules"},
   {table: "*", cols: "*", formule: HORS_EQUIPE, perms: "-CRUDS", texte: "Tout le reste (chrono, échéances, remontées, structure, autres tables) : aucun accès hors équipe"},
 ];
 let msgEtat = null;
@@ -543,9 +549,11 @@ $("btnMsg").onclick = async () => {
     const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
     // pages créées d'office par AddTable : retirées (les données restent dans « Données brutes »), pour qu'une cellule ne voie que ses pages
     for (const t of tabs.filter(x => crees.includes(x.tableId) && !PAGES_GARDEES.includes(x.tableId) && x.primaryViewId)) await agir([["RemoveView", t.primaryViewId]]);
-    const colCel = cols.find(c => c.parentId === tRef.Comptes && c.colId === "Cellule");
-    if (colCel && !String(colCel.widgetOptions || "").includes("ANIM"))
-      await agir([["UpdateRecord", "_grist_Tables_column", colCel.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74", "ANIM"]})}]]);
+    for (const t of ["Comptes", "Annuaire"]) {
+      const colCel = cols.find(c => c.parentId === tRef[t] && c.colId === "Cellule");
+      if (colCel && colCel.type === "Choice" && !String(colCel.widgetOptions || "").includes("ANIM"))
+        await agir([["UpdateRecord", "_grist_Tables_column", colCel.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74", "ANIM"]})}]]);
+    }
     // 2. page Messagerie
     if (!msgEtat.pageMsg) {
       const base = $("baseUrl").value.trim().replace(/\/?$/, "/");
