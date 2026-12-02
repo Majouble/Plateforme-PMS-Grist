@@ -82,6 +82,14 @@
     <div class="ligne"><button id="btnVider">Vider la messagerie…</button>
       <span id="viderConf" hidden><span class="ko" id="viderTexte"></span><button class="rouge" id="btnViderOui">Oui, tout supprimer</button><button id="btnViderNon">Annuler</button></span></div>
   </div>
+  <div class="card">
+    <h2>5. Pièces jointes de l'exercice</h2>
+    <p class="aide">Sélectionnez ou glissez ici <b>tous les fichiers d'un coup</b> (Ctrl+A dans le dossier) : documents des injects et médias du fil Nuée. Chaque fichier est rangé tout seul. Un fichier dont le nom commence par le code d'un post (<code>P049_…</code>, <code>M001_…</code>) va dans la colonne Image de ce post. Les autres vont dans la table Documents : la ligne de même nom est complétée, sinon une ligne est créée (n° d'inject lu dans <code>n034_…</code>). Si vous ajoutez <code>Documents_a_importer_dans_Grist.csv</code>, ses n° d'inject et notes sont repris. Un fichier déjà présent est remplacé. Rien n'est envoyé avant « Envoyer ».</p>
+    <label id="pjZone" style="display:block;border:2px dashed #C5CAD3;border-radius:10px;padding:18px;text-align:center;cursor:pointer;color:#555B66">
+      <input type="file" id="pjFichiers" multiple hidden>Cliquer pour choisir les fichiers, ou les glisser ici</label>
+    <div id="pjPlan" style="margin-top:12px"></div>
+    <div class="ligne" style="margin-top:10px"><button class="noir" id="btnPj" disabled>Envoyer</button></div>
+  </div>
   <div class="journal" id="journal"></div>
 </main>
 
@@ -584,6 +592,82 @@ $("btnViderOui").onclick = async () => {
     log(`Messagerie : ${m.length} message(s) supprimé(s). Les pièces jointes qu'ils citaient ne sont plus servies ; Grist les efface ensuite (pièces inutilisées).`);
   } catch (err) { log("ERREUR réinitialisation : " + err.message); }
   $("btnViderOui").disabled = false; $("viderConf").hidden = true; $("btnVider").disabled = false;
+};
+
+// ---------- 5. pièces jointes : dépôt groupé ----------
+// Range chaque fichier : code de post en tête du nom (P049_…) → Publications.Image ; sinon → Documents (Fichier).
+// Envoi par l'API du document (POST /attachments avec le jeton du widget), puis écriture de la cellule.
+let pjFichiers = [];
+const PJ_IGNORES = /\.(md|zip)$/i;
+function lireCsv(texte) {                 // CSV simple : virgules, guillemets doublés
+  const lignesCsv = [];
+  let champ = "", ligne = [], guill = false;
+  for (let i = 0; i < texte.length; i++) {
+    const c = texte[i];
+    if (guill) { if (c === '"' && texte[i + 1] === '"') { champ += '"'; i++; } else if (c === '"') guill = false; else champ += c; }
+    else if (c === '"') guill = true;
+    else if (c === ",") { ligne.push(champ); champ = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && texte[i + 1] === "\n") i++; ligne.push(champ); lignesCsv.push(ligne); ligne = []; champ = ""; }
+    else champ += c;
+  }
+  if (champ || ligne.length) { ligne.push(champ); lignesCsv.push(ligne); }
+  const [tete, ...corps] = lignesCsv.filter(l => l.some(x => x.trim()));
+  return corps.map(l => Object.fromEntries((tete || []).map((t, i) => [t.trim(), (l[i] ?? "").trim()])));
+}
+async function planPj() {
+  const [pubs, docs] = await Promise.all([lire("Publications"), lire("Documents")]);
+  const codes = new Map((pubs || []).map(r => [String(r.Code || "").toUpperCase(), r]));
+  const csv = pjFichiers.find(f => /\.csv$/i.test(f.name));
+  const infosCsv = csv ? new Map(lireCsv(await csv.text()).filter(r => r.Nom).map(r => [r.Nom, r])) : new Map();
+  return pjFichiers.filter(f => !PJ_IGNORES.test(f.name) && !/\.csv$/i.test(f.name)).map(f => {
+    const code = (f.name.match(/^([A-Z]\d{3})_/) || [])[1];
+    if (code && codes.has(code)) return {f, table: "Publications", ids: [codes.get(code).id], dest: "post " + code};
+    if (!docs) return {f, table: null, dest: "table Documents absente : installez d'abord la messagerie (section 4)"};
+    const memes = docs.filter(r => r.Nom === f.name || r.Fichier_nom === f.name);
+    const info = infosCsv.get(f.name);
+    const inject = info && info.Inject !== "" ? Number(info.Inject) : memes[0]?.Inject ?? (Number((f.name.match(/^n0*(\d+)_/i) || [])[1]) || null);
+    return {f, table: "Documents", ids: memes.map(r => r.id), inject, note: info ? info.Note : null,
+      dest: (memes.length ? "Documents, ligne existante" : "Documents, nouvelle ligne") + (inject ? " · n°" + inject : " · sans inject (menu seulement)")};
+  });
+}
+async function afficherPlanPj() {
+  const plan = await planPj();
+  const taille = n => n > 1048576 ? (n / 1048576).toFixed(1) + " Mo" : Math.ceil(n / 1024) + " ko";
+  $("pjPlan").innerHTML = plan.length ? `<table><tr><th>Fichier</th><th>Taille</th><th>Destination</th></tr>${plan.map(p =>
+    `<tr><td>${esc(p.f.name)}</td><td class="num">${taille(p.f.size)}</td><td class="${p.table ? "" : "ko"}">${esc(p.dest)}</td></tr>`).join("")}</table>` : `<p class="lbl">Aucun fichier à envoyer.</p>`;
+  $("btnPj").disabled = !plan.some(p => p.table);
+  $("btnPj").textContent = `Envoyer ${plan.filter(p => p.table).length} fichier(s)`;
+}
+function choisirPj(liste) { pjFichiers = [...liste]; afficherPlanPj(); }
+$("pjFichiers").onchange = e => choisirPj(e.target.files);
+$("pjZone").ondragover = e => { e.preventDefault(); $("pjZone").style.borderColor = "#2346A0"; };
+$("pjZone").ondragleave = () => { $("pjZone").style.borderColor = "#C5CAD3"; };
+$("pjZone").ondrop = e => { e.preventDefault(); $("pjZone").style.borderColor = "#C5CAD3"; choisirPj(e.dataTransfer.files); };
+$("btnPj").onclick = async () => {
+  const b = $("btnPj"); b.disabled = true;
+  try {
+    const plan = (await planPj()).filter(p => p.table);
+    if (plan.some(p => p.table === "Publications")) {
+      const cols = await colonnesDe("Publications");
+      if (cols && !cols.has("Image")) { await agir([["AddColumn", "Publications", "Image", {type: "Attachments"}]]); log("Publications : colonne Image (pièces jointes) ajoutée"); }
+    }
+    let n = 0;
+    for (const p of plan) {
+      const j = await grist.docApi.getAccessToken({readOnly: false});
+      const fd = new FormData(); fd.append("upload", p.f, p.f.name);
+      const r = await fetch(`${j.baseUrl}/attachments?auth=${encodeURIComponent(j.token)}`, {method: "POST", body: fd, headers: {"X-Requested-With": "XMLHttpRequest"}});
+      if (!r.ok) { log(`ÉCHEC ${p.f.name} : envoi refusé (${r.status})`); continue; }
+      const id = (await r.json())[0];
+      if (p.table === "Publications") await agir([["UpdateRecord", "Publications", p.ids[0], {Image: ["L", id]}]]);
+      else if (p.ids.length) await agir([["BulkUpdateRecord", "Documents", p.ids, Object.assign({Fichier: p.ids.map(() => ["L", id])},
+        p.inject ? {Inject: p.ids.map(() => p.inject)} : {}, p.note ? {Note: p.ids.map(() => p.note)} : {})]]);
+      else await agir([["AddRecord", "Documents", null, {Nom: p.f.name, Inject: p.inject, Note: p.note || "", Fichier: ["L", id]}]]);
+      n++; log(`${p.f.name} → ${p.dest}`);
+      b.textContent = `Envoi… ${n}/${plan.length}`;
+    }
+    log(`Pièces jointes : ${n} fichier(s) envoyé(s) sur ${plan.length}.`);
+  } catch (err) { log("ERREUR pièces jointes : " + err.message); }
+  await afficherPlanPj();
 };
 
 async function etatDoc() {
