@@ -10,6 +10,7 @@
 <script src="composants/etats.js"></script>
 <script src="composants/pieces-jointes.js"></script>
 <script src="composants/annuaire.js"></script>
+<script src="composants/son.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
   body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F4F5F7; }
@@ -372,6 +373,7 @@ function rendre() {
   const mes = D.inj.filter(r => memeAni(r.Animateur, ani));
   rattache = rattacher(mes);
   const att = rattache.attente, enAttente = new Set(att.map(m => m.inj.id));
+  if (window.Son && messagerie()) Son.surveiller(att.map(m => m.id), ani);      // carillon : nouveau message à répondre
   const b = $("badge"); b.hidden = !messagerie(); b.textContent = `✉ ${att.length} à répondre`; b.classList.toggle("on", att.length > 0);
 
   // consignes de la direction (3 dernières)

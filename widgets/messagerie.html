@@ -8,6 +8,7 @@
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
 <script src="composants/annuaire.js"></script>
+<script src="composants/son.js"></script>
 <script src="composants/pieces-jointes.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -544,6 +545,9 @@ async function charger() {
     const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
     if (!msg) { erreur("Table « Messages » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
     D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.msgCols = msg.cols; D.P = par && par[0] || null;
+    // carillon à l'arrivée d'un message adressé à ma cellule (à l'animation pour l'équipe), composant composants/son.js
+    const chezMoi = moi.equipe ? "ANIM" : moi.cellule;
+    if (window.Son) Son.surveiller(D.msg.filter(m => celDe(m.A_cellule) === chezMoi && celDe(m.De_cellule) !== chezMoi).map(m => m.id), chezMoi);
     if (moi.equipe) { const [inj, docs] = await Promise.all([lire("Injects"), lire("Documents")]); D.inj = inj || []; D.injCols = inj ? inj.cols : new Set(); D.docs = documentsDe(docs); }
     zonesPJ();
     // contacts proposés : contacts simulés déjà rencontrés (+ émetteurs du chrono pour l'animation)
