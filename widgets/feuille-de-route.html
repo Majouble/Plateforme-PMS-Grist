@@ -319,8 +319,8 @@ function carteInject(r, H, titre, ms) {
   const quand = joue ? (s === "annule" ? "Annulé" : r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
   const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || CEL[cel(r)];
   const envoiPossible = m === "mail" && messagerie();
-  // boutons blancs ; celui de l'action attendue est cerclé quand c'est l'heure (noir), rouge en retard ; une fois joué : pastille verte
-  const cercle = d == null || d > 0 ? "" : d < 0 ? " etat-retard" : " etat-alancer";
+  // boutons blancs tant que l'inject n'est pas joué ; une fois joué : pastille verte « ✓ Joué à … »
+  const cercle = "";
   const actions = joue ? `<span class="etat-pastille ${s === "annule" ? "etat-annule" : "etat-joue"}">${s === "annule" ? "Annulé" : "✓ " + esc(quand)}</span><button type="button" class="lien" data-act="retablir" data-id="${r.id}">Rétablir (non joué)</button>`
     : envoiPossible ? `<button type="button" class="${cercle.trim()}" data-act="envoyer" data-id="${r.id}">✉ Envoyer</button><button type="button" data-act="joue" data-id="${r.id}">Joué par téléphone</button>`
     : `<button type="button" class="${cercle.trim()}" data-act="joue" data-id="${r.id}">${m === "tel" ? "📞 Appel passé" : "Joué"}</button>${D.cols.has("Report_min") ? `<button type="button" class="${Number(r.Report_min || 0) ? "etat-reporte" : ""}" data-act="reporter" data-id="${r.id}"${Number(r.Report_min || 0) ? ` title="Déjà reporté de ${Number(r.Report_min)} min"` : ""}>Reporter +5</button>` : ""}`;

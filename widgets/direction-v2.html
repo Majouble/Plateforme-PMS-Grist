@@ -181,11 +181,11 @@ function statut(r, H) {
 }
 const actif = s => s === "alancer" || s === "retard";
 // Boutons du détail : tous blancs ; celui qui correspond à l'état de l'inject prend sa couleur
-// (joué vert, pas de réponse rouge, annulé gris, reporté orange) ; « Joué » est cerclé quand c'est l'heure.
+// (joué vert, pas de réponse rouge, annulé gris, reporté orange). Tant que rien n'est fait, tout reste blanc.
 function boutonsEtat(r) {
   const s = statut(r, minutesScenario()), rep = Number(r.Report_min || 0);
   const b = (attr, lib, cls) => `<button ${attr}${cls ? ` class="${cls}" aria-pressed="true"` : ""}>${lib}</button>`;
-  return b('data-act="Joué"', "Joué", s === "joue" ? "etat-joue" : s === "alancer" ? "etat-alancer" : s === "retard" ? "etat-retard" : "")
+  return b('data-act="Joué"', "Joué", s === "joue" ? "etat-joue" : "")
     + b('data-act="Pas de réponse"', "Pas de réponse", s === "sansrep" ? "etat-sansrep" : "")
     + b('data-rep="5"' + (rep ? ` title="Déjà reporté de ${rep} min"` : ""), "Reporter +5", rep && s !== "joue" && s !== "annule" ? "etat-reporte" : "")
     + b('data-act="Annulé"', "Annuler", s === "annule" ? "etat-annule" : "")
