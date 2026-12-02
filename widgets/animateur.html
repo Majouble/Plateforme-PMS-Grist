@@ -204,6 +204,7 @@ function remplirChoix() {
   else ani = codes.find(c => memeAni(c, ani));
   const s = $("choixAni");
   if (s.options.length !== codes.length) s.innerHTML = codes.map(c => `<option>${esc(c)}</option>`).join("");
+  if (window.Annuaire) Annuaire.animateur(ani);
   s.value = ani || ""; s.disabled = FIGE; s.title = FIGE ? "Page propre à cet animateur (lien dédié)" : "";
   $("role").textContent = ROLES[ani] || "";
 }

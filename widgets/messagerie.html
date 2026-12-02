@@ -535,6 +535,7 @@ async function charger() {
       const id = await identifier();
       if (id.erreur) { erreur(id.erreur); return; }
       moi = id; erreur("");
+      if (window.Annuaire && moi.equipe && params.get("ani")) Annuaire.animateur(params.get("ani"));   // annuaire filtré pour l'animateur nommé dans le lien
       $("grille").hidden = false; $("onglets").hidden = !moi.equipe; $("btnInjects").hidden = !moi.equipe; $("blocSig").hidden = moi.equipe;
       $("titre").textContent = "Messagerie " + (moi.equipe ? "animation" : NOM[moi.cellule]);
       $("sous").textContent = moi.apercu ? "aperçu propriétaire : l'étanchéité ne s'applique pas à vous" : moi.equipe ? `${moi.nom} · toutes les cellules, réponses au nom des contacts simulés` : "vous ne voyez que les messages envoyés ou reçus par votre cellule";

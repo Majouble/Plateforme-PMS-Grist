@@ -177,7 +177,7 @@ function depuisKit(wb) {
   for (const nom of wb.SheetNames) {
     if (!(nom in DEFAUT)) continue;
     const t = lireTableau(feuille(wb, nom));
-    t.lignes.forEach(r => t.cols.forEach(c => { const ty = typeDe(c, nom); if (ty === "Numeric") r[c] = versNombre(r[c]); else if (ty.startsWith("DateTime")) r[c] = versDate(r[c]); else if (r[c] instanceof Date) r[c] = r[c].toTimeString().slice(0, 5); if (ty === "Bool" && r[c] != null) r[c] = r[c] === true || /^(true|vrai|1|oui)$/i.test(String(r[c])); if (ty === "ChoiceList") r[c] = ["L", ...String(r[c] ?? "").split(/[\s,;]+/).filter(Boolean)]; }));
+    t.lignes.forEach(r => t.cols.forEach(c => { const ty = typeDe(c, nom); if (ty === "Numeric") r[c] = versNombre(r[c]); else if (ty.startsWith("DateTime")) r[c] = versDate(r[c]); else if (r[c] instanceof Date) r[c] = r[c].toTimeString().slice(0, 5); if (ty === "Bool" && r[c] != null) r[c] = r[c] === true || /^(true|vrai|1|oui)$/i.test(String(r[c])); if (ty === "ChoiceList") r[c] = ["L", ...String(r[c] ?? "").split(/[,;\n]+/).map(x => x.trim()).filter(Boolean)]; }));
     out[nom] = t;
   }
   return out;
@@ -556,9 +556,14 @@ $("btnMsg").onclick = async () => {
     const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
     // pages créées d'office par AddTable : retirées (les données restent dans « Données brutes »), pour qu'une cellule ne voie que ses pages
     for (const t of tabs.filter(x => crees.includes(x.tableId) && !PAGES_GARDEES.includes(x.tableId) && x.primaryViewId)) await agir([["RemoveView", t.primaryViewId]]);
+    // choix de Visible_par : les cellules joueuses, puis les animateurs de la colonne Animateur des Injects
     const colVis = cols.find(c => c.parentId === tRef.Annuaire && c.colId === "Visible_par");
-    if (colVis && !String(colVis.widgetOptions || "").includes("ACAD"))
-      await agir([["UpdateRecord", "_grist_Tables_column", colVis.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74"]})}]]);
+    if (colVis) {
+      const inj = await lire("Injects") || [];
+      const choix = ["ACAD", "73", "74", ...[...new Set(inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort()];
+      let avant = []; try { avant = JSON.parse(colVis.widgetOptions || "{}").choices || []; } catch (e) {}
+      if (choix.some(c => !avant.includes(c))) await agir([["UpdateRecord", "_grist_Tables_column", colVis.id, {widgetOptions: JSON.stringify({choices: [...new Set([...avant, ...choix])]})}]]);
+    }
     for (const t of ["Comptes", "Annuaire"]) {
       const colCel = cols.find(c => c.parentId === tRef[t] && c.colId === "Cellule");
       if (colCel && colCel.type === "Choice" && !String(colCel.widgetOptions || "").includes("ANIM"))

@@ -1,9 +1,13 @@
 // MAESTRO · composant « annuaire » : bouton « 📞 Annuaire » dans la barre du haut, qui ouvre la liste des numéros.
 //
-// Définit : window.Annuaire = { lignes(), numeroPour(cellule, destinataire) }
+// Définit : window.Annuaire = { lignes(), numeroPour(cellule, destinataire), animateur(code) }
 //   lignes() → les lignes de la table Annuaire lues au dernier chargement (celles que la personne a le droit de voir) ;
 //   numeroPour(cellule, destinataire) → {nom, fonction, telephone} : le numéro le plus probable pour joindre
 //     une cellule (ligne dont le nom ou la fonction ressemble au destinataire, sinon première ligne de la cellule).
+//   animateur(code) : la page dit quel animateur l'utilise (ANIM 73…). Une ligne dont Visible_par cite au moins un
+//     animateur n'est montrée qu'aux animateurs cités ; sans animateur cité, tous les animateurs la voient.
+//     Ce tri est fait par le widget (tous les animateurs entrent avec le même accès « équipe ») : c'est un
+//     filtre d'affichage, pas une règle d'accès. Les pages Direction n'appellent pas animateur() et voient tout.
 // Utilise : grist.docApi.fetchTable("Annuaire") (lecture seule). Colonnes : Cellule, Nom, Fonction, Telephone, Remarque,
 //   Visible_par. Ce que chacun voit est décidé par les règles d'accès de Grist (page Admin, section 4) :
 //   l'équipe d'animation voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans « Visible_par »
@@ -14,7 +18,8 @@
   const PERIODE_MS = 60000;
   const NOMS = {ANIM: "Animation (interlocuteurs simulés)", ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74"};
   const ORDRE = ["ANIM", "ACAD", "73", "74"];
-  let donnees = [], bouton = null, fenetre = null;
+  let donnees = [], bouton = null, fenetre = null, monAni = "";
+  const CELLULES = new Set(["ACAD", "73", "74"]);
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -44,7 +49,8 @@
     try {
       const t = await grist.docApi.fetchTable("Annuaire");
       donnees = (t.id || []).map((id, i) => ({id, Cellule: celDe(t.Cellule && t.Cellule[i]), Nom: (t.Nom || [])[i], Fonction: (t.Fonction || [])[i],
-        Telephone: (t.Telephone || [])[i], Remarque: (t.Remarque || [])[i]})).filter(r => r.Nom || r.Fonction || r.Telephone);
+        Telephone: (t.Telephone || [])[i], Remarque: (t.Remarque || [])[i],
+        Pour: (Array.isArray((t.Visible_par || [])[i]) ? t.Visible_par[i].slice(1) : []).map(x => String(x).trim())})).filter(r => r.Nom || r.Fonction || r.Telephone);
     } catch (e) { donnees = []; }
     poserBouton();
     if (fenetre && !fenetre.hidden) dessiner();
@@ -60,12 +66,22 @@
       bouton.onclick = ouvrir;
       barre.appendChild(bouton);
     }
-    bouton.hidden = !donnees.length;
+    bouton.hidden = !visibles().length;
   }
+
+  // filtre d'affichage par animateur (voir en tête) ; les cellules joueuses sont déjà filtrées par Grist
+  const memeCode = (a, b) => norm(a) === norm(b);
+  function visible(r) {
+    if (!monAni) return true;
+    const anis = r.Pour.filter(x => !CELLULES.has(x.toUpperCase()));
+    return !anis.length || anis.some(x => memeCode(x, monAni));
+  }
+  function visibles() { return donnees.filter(visible); }
+  function animateur(code) { const c = String(code || "").trim(); if (c === monAni) return; monAni = c; poserBouton(); if (fenetre && !fenetre.hidden) dessiner(); }
 
   function dessiner() {
     const q = norm(fenetre.querySelector("input").value);
-    const vues = donnees.filter(r => !q || norm([r.Nom, r.Fonction, r.Remarque, r.Telephone, NOMS[r.Cellule] || r.Cellule].join(" ")).includes(q));
+    const vues = visibles().filter(r => !q || norm([r.Nom, r.Fonction, r.Remarque, r.Telephone, NOMS[r.Cellule] || r.Cellule].join(" ")).includes(q));
     const groupes = [...new Set([...ORDRE, ...vues.map(r => r.Cellule)])].filter(c => vues.some(r => r.Cellule === c));
     fenetre.querySelector("#annuaireListe").innerHTML = !vues.length ? `<p class="vide">Aucun numéro${q ? " pour cette recherche" : ""}.</p>`
       : groupes.map(c => `<h3>${esc(NOMS[c] || c || "Autres")}</h3>` + vues.filter(r => r.Cellule === c).map(r => `<div class="ligne-a">
@@ -93,14 +109,14 @@
 
   function numeroPour(cellule, destinataire) {
     const c = celDe(cellule), d = norm(destinataire);
-    const parmi = donnees.filter(r => r.Cellule === c && r.Telephone);
+    const parmi = visibles().filter(r => r.Cellule === c && r.Telephone);
     if (!parmi.length) return null;
     const proche = d && parmi.find(r => { const n = norm(r.Nom), f = norm(r.Fonction); return (n && (n.includes(d) || d.includes(n))) || (f && (f.includes(d) || d.includes(f))); });
     const r = proche || parmi[0];
     return {nom: r.Nom || r.Fonction, fonction: r.Fonction, telephone: r.Telephone, lien: telLien(r.Telephone)};
   }
 
-  window.Annuaire = {lignes: () => donnees.slice(), numeroPour};
+  window.Annuaire = {lignes: () => visibles(), numeroPour, animateur};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", charger); else charger();
   setInterval(charger, PERIODE_MS);
 })();
