@@ -176,7 +176,12 @@
       const o = await charger(id, nom, cle);
       // un clic télécharge toujours le fichier (02/12, demande de l'équipe d'animation)
       const a = document.createElement("a"); a.href = o.url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-    } catch (err) { b.title = err.message; b.textContent = "⚠ " + err.message; }
+    } catch (err) {
+      // Certaines versions de Grist ne tiennent pas compte de la clé du lien quand un widget télécharge un fichier :
+      // la pièce reste alors lisible dans le tableau Grist « Pièces jointes » de la page (cellule 📎, bouton Télécharger).
+      b.title = err.message + " : ouvrez la pièce depuis le tableau « Pièces jointes » de la page (clic sur le 📎 du message, puis Télécharger).";
+      b.textContent = "⚠ " + nom + " : ouvrir depuis le tableau « Pièces jointes »";
+    }
   });
 
   window.PiecesJointes = {creerZone, afficher, CHAMP_LIEN};
