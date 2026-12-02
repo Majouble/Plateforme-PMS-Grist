@@ -2,8 +2,9 @@
 //
 // Définit : window.Annuaire = { lignes(), numeroPour(cellule, destinataire), animateur(code) }
 //   lignes() → les lignes de la table Annuaire lues au dernier chargement (celles que la personne a le droit de voir) ;
-//   numeroPour(cellule, destinataire) → {nom, fonction, telephone} : le numéro le plus probable pour joindre
-//     une cellule (ligne dont le nom ou la fonction ressemble au destinataire, sinon première ligne de la cellule).
+//   numeroPour(cellule, destinataire) → {nom, fonction, telephone} si l'intitulé du destinataire désigne clairement
+//     une ligne de la cellule (même nom ou même fonction, ou nom contenu mot pour mot), sinon null.
+//   Un élément portant data-annuaire="texte" ouvre l'annuaire, la recherche préremplie avec ce texte.
 //   animateur(code) : la page dit quel animateur l'utilise (ANIM 73…). Une ligne dont Visible_par cite au moins un
 //     animateur n'est montrée qu'aux animateurs cités ; sans animateur cité, tous les animateurs la voient.
 //     Ce tri est fait par le widget (tous les animateurs entrent avec le même accès « équipe ») : c'est un
@@ -89,7 +90,7 @@
           ${r.Telephone ? `<a class="num" href="tel:${esc(telLien(r.Telephone))}">${esc(r.Telephone)}</a>` : `<span class="vide">—</span>`}</div>`).join("")).join("");
   }
 
-  function ouvrir() {
+  function ouvrir(recherche) {
     if (!fenetre) {
       fenetre = document.createElement("div");
       fenetre.id = "annuaireFond"; fenetre.hidden = true;
@@ -101,22 +102,39 @@
       fenetre.addEventListener("click", e => { if (e.target === fenetre || e.target.closest("[data-fermer=annuaire]")) fermer(); });
       document.addEventListener("keydown", e => { if (e.key === "Escape" && !fenetre.hidden) fermer(); });
     }
+    fenetre.querySelector("input").value = typeof recherche === "string" ? recherche : "";
     fenetre.hidden = false; dessiner();
     fenetre.querySelector("input").focus();
     charger();
   }
   function fermer() { fenetre.hidden = true; }
 
+  // Numéro à afficher sur une carte d'inject. On ne propose un numéro que si l'intitulé du destinataire
+  // désigne clairement une ligne de l'annuaire ; sinon, rien (la carte propose d'ouvrir l'annuaire).
+  // 1.5.7 : avant, « A-DASEN 74 » trouvait la ligne « DASEN » (simple inclusion) et, faute de correspondance,
+  // la première ligne de la cellule était affichée sans le dire : un numéro faux présenté comme sûr.
+  const MOTS_CELLULE = new Set(["dsden", "rectorat", "73", "74", "38"]);
+  const SIGLES = [[/\bsecretariat general\b/g, "sg"], [/\bdir(ecteur|ectrice)? (de )?cab(inet)?\b/g, "dircab"],
+                  [/\bdirecteur adjoint de cabinet\b/g, "dircab adj"], [/\bcommunication\b/g, "dircom"]];
+  const intitule = s => { let t = norm(s); SIGLES.forEach(([re, sigle]) => { t = t.replace(re, sigle); });
+    return t.replace(/\bdir cab\b/g, "dircab").split(" ").filter(m => m && !MOTS_CELLULE.has(m)).join(" "); };
+  const contientMots = (texte, mots) => !!mots && (" " + texte + " ").includes(" " + mots + " ");
   function numeroPour(cellule, destinataire) {
-    const c = celDe(cellule), d = norm(destinataire);
+    const c = celDe(cellule), d = intitule(destinataire);
+    if (!d) return null;
     const parmi = visibles().filter(r => r.Cellule === c && r.Telephone);
-    if (!parmi.length) return null;
-    const proche = d && parmi.find(r => { const n = norm(r.Nom), f = norm(r.Fonction); return (n && (n.includes(d) || d.includes(n))) || (f && (f.includes(d) || d.includes(f))); });
-    const r = proche || parmi[0];
+    // 1. intitulé identique au nom ou à la fonction ; 2. nom ou fonction contenu mot pour mot, le plus long l'emporte
+    const exact = parmi.find(r => intitule(r.Nom) === d) || parmi.find(r => intitule(r.Fonction) === d);
+    const proches = parmi.map(r => ({r, l: Math.max(contientMots(d, intitule(r.Nom)) ? intitule(r.Nom).length : 0,
+                                                     contientMots(d, intitule(r.Fonction)) ? intitule(r.Fonction).length : 0)}))
+      .filter(x => x.l > 0).sort((a, b) => b.l - a.l);
+    const r = exact || (proches[0] && proches[0].r);
+    if (!r) return null;
     return {nom: r.Nom || r.Fonction, fonction: r.Fonction, telephone: r.Telephone, lien: telLien(r.Telephone)};
   }
 
-  window.Annuaire = {lignes: () => visibles(), numeroPour, animateur};
+  document.addEventListener("click", e => { const b = e.target.closest("[data-annuaire]"); if (b) { e.preventDefault(); ouvrir(b.dataset.annuaire); } });
+  window.Annuaire = {lignes: () => visibles(), numeroPour, animateur, ouvrir};
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", charger); else charger();
   setInterval(charger, PERIODE_MS);
 })();
