@@ -527,9 +527,20 @@ document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === 
 $("signature").addEventListener("change", () => { try { localStorage.setItem("msg-sig-" + moi.cellule, $("signature").value); } catch (e) {} });
 
 // ---------- chargement ----------
-let occupe = false;
-async function charger() {
-  if (occupe) return; occupe = true;
+// Un seul chargement à la fois. Une demande qui arrive pendant un chargement (rafraîchissement automatique
+// pendant un envoi, par exemple) en relance un juste après : la promesse rendue ne se résout qu'une fois
+// chargées des données postérieures à la demande. Sans cela, un message tout juste envoyé pouvait
+// ne pas s'afficher avant le rafraîchissement suivant, et l'écran ouvrait l'ancienne conversation.
+let chargementEnCours = null, chargementSuivant = null;
+function charger() {
+  if (!chargementEnCours) {
+    chargementEnCours = chargerUneFois().finally(() => { chargementEnCours = null; });
+    return chargementEnCours;
+  }
+  if (!chargementSuivant) chargementSuivant = chargementEnCours.then(() => { chargementSuivant = null; return charger(); });
+  return chargementSuivant;
+}
+async function chargerUneFois() {
   try {
     if (!moi) {
       const id = await identifier();
@@ -558,7 +569,7 @@ async function charger() {
     const html = [...noms].sort().map(n => `<option value="${esc(n)}">`).join("");
     if ($("contacts").innerHTML !== html) $("contacts").innerHTML = html;
     rendre();
-  } finally { occupe = false; }
+  } catch (e) { erreur("Chargement impossible : " + e.message); }
 }
 
 grist.ready({requiredAccess: "full"});
