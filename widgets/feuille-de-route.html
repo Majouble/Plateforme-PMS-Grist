@@ -324,7 +324,9 @@ function editeurMail(r) {                 // le mail part tel qu'il est écrit i
 // numéro de la cellule destinataire, lu dans l'annuaire (composants/annuaire.js), à côté du destinataire
 function telCible(r) {
   const n = window.Annuaire && cel(r) !== "TOUS" ? Annuaire.numeroPour(cel(r), r.Destinataire) : null;
-  return n ? ` <a class="num" href="tel:${esc(n.lien)}" title="${esc([n.nom, n.fonction].filter(Boolean).join(" · "))}" style="margin-left:8px;font-weight:800;color:#0A5F54;text-decoration:none;white-space:nowrap">📞 ${esc(n.telephone)}</a>` : "";
+  if (n) return ` <a class="num" href="tel:${esc(n.lien)}" title="${esc([n.nom, n.fonction].filter(Boolean).join(" · "))}" style="margin-left:8px;font-weight:800;color:#0A5F54;text-decoration:none;white-space:nowrap">📞 ${esc(n.telephone)}</a>`;
+  // pas de ligne qui corresponde clairement : on ouvre l'annuaire de la cellule plutôt que d'afficher un numéro au hasard
+  return window.Annuaire && cel(r) !== "TOUS" && Annuaire.lignes().length ? ` <button type="button" class="lien" data-ouvrir="annuaire" data-annuaire="${esc(CEL[cel(r)] || "")}" style="margin-left:8px">📞 Annuaire</button>` : "";
 }
 function carteInject(r, H, titre, ms) {
   const s = statut(r, H), joue = fait(s), d = H == null ? null : Math.round(echeance(r) - H), m = moyen(r);
