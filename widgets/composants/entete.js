@@ -1,13 +1,13 @@
 // MAESTRO · composant « en-tête » : nom développé de l'outil et numéro de version, en haut de chaque page.
 //
 // Définit : window.MAESTRO_VERSION (texte), et une petite ligne grise ajoutée en tête de la barre « .barre » :
-//   « MAESTRO · Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle · version … ».
+//   « MAESTRO · Module d'Animation des Exercices et Suivi en Temps Réel des Opérations · version … ».
 // Utilise : rien (ni Grist ni réseau). Si la page n'a pas de « .barre », le composant ne fait rien.
 //
 // Numéro de version : à incrémenter à chaque mise à jour publiée (majeure.mineure.correctif, puis date de publication).
 (function () {
   const VERSION = "1.5.6 (02/12/2026)";
-  const NOM = "Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle";
+  const NOM = "Module d'Animation des Exercices et Suivi en Temps Réel des Opérations";
   window.MAESTRO_VERSION = VERSION;
 
   const style = document.createElement("style");

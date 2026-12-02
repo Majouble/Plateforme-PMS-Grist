@@ -2,7 +2,7 @@
 
 Exercice « Neige lourde », académie de Grenoble. Un réseau social fictif que les cellules joueuses suivent en lecture seule, alimenté automatiquement par MAESTRO : la page Direction publie les posts à leur heure, sans écran de régie dédié.
 
-Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation des Exercices, de Synchronisation, de Timing et de Régulation Opérationnelle), l'outil de la cellule d'animation. Elles ne dépendent pas du scénario : il suffit de remplacer les tables `Injects` et `Echeances`.
+Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation des Exercices et Suivi en Temps Réel des Opérations), l'outil de la cellule d'animation. Elles ne dépendent pas du scénario : il suffit de remplacer les tables `Injects` et `Echeances`.
 
 ## Contenu du dossier
 
