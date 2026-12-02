@@ -15,6 +15,8 @@
 //   l'empreinte SHA-1 correspond au fichier enregistré par Grist. Deviner un numéro ne suffit pas.
 // - Lecture : GET /attachments/<n>/download avec le jeton ET la clé du lien (&cle_=…), car le jeton ne la porte pas.
 //   Si la page ne donne pas la clé, elle est lue dans la ligne « Comptes » de la personne (accès par lien).
+//   Il faut donc que cette ligne montre la colonne Cle à son porteur : une ancienne règle la cachait (retirée par
+//   « Installer ce qui manque », page Admin). Sans clé lisible, le bouton de la pièce le dit.
 //   Grist ne sert une pièce qu'à qui peut lire une cellule qui la cite : l'étanchéité des messages s'applique.
 // - Documents de l'exercice (équipe d'animation) : la pièce est déjà dans Grist (table Documents). Le widget la
 //   télécharge, calcule son empreinte et cite son numéro : rien n'est renvoyé, et aucun fichier local n'est nécessaire.
@@ -151,7 +153,11 @@
   async function charger(id, nom, cleLien) {
     if (!cacheBlob.has(id)) cacheBlob.set(id, (async () => {
       const r = await telecharger(id, cleLien);
-      if (!r.ok) { cacheBlob.delete(id); throw new Error(`pièce inaccessible (${r.status})`); }
+      if (!r.ok) {
+        cacheBlob.delete(id);
+        const cle = cleLien || await cleAuto();
+        throw new Error(r.status === 403 && !cle ? "clé du lien illisible : page Admin, section 4, « Installer ce qui manque »" : `pièce inaccessible (${r.status})`);
+      }
       const brut = await r.blob(), sur = AFFICHABLES[extension(nom)];
       const blob = sur ? new Blob([brut], {type: sur}) : new Blob([brut], {type: "application/octet-stream"});
       return {url: URL.createObjectURL(blob), affichable: !!sur, image: !!sur && sur.startsWith("image/")};
@@ -176,12 +182,7 @@
       const o = await charger(id, nom, cle);
       // un clic télécharge toujours le fichier (02/12, demande de l'équipe d'animation)
       const a = document.createElement("a"); a.href = o.url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
-    } catch (err) {
-      // Certaines versions de Grist ne tiennent pas compte de la clé du lien quand un widget télécharge un fichier :
-      // la pièce reste alors lisible dans le tableau Grist « Pièces jointes » de la page (cellule 📎, bouton Télécharger).
-      b.title = err.message + " : ouvrez la pièce depuis le tableau « Pièces jointes » de la page (clic sur le 📎 du message, puis Télécharger).";
-      b.textContent = "⚠ " + nom + " : ouvrir depuis le tableau « Pièces jointes »";
-    }
+    } catch (err) { b.title = err.message; b.textContent = "⚠ " + nom + " : " + err.message; }
   });
 
   window.PiecesJointes = {creerZone, afficher, CHAMP_LIEN};

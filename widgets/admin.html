@@ -470,6 +470,9 @@ const MSG_REGLES = [
 // règles d'une version précédente, retirées par « Installer ce qui manque »
 const MSG_OBSOLETES = [
   {table: "Annuaire", formule: HORS_EQUIPE + ' and not rec.Visible_joueurs', texte: "Ancienne règle de l'annuaire (1.5.0 : tous les numéros « Visible_joueurs » pour toutes les cellules)"},
+  // Première version de la messagerie : la clé du lien était cachée à son porteur. Le widget ne pouvait donc pas la
+  // joindre au téléchargement d'une pièce, et Grist refusait toutes les pièces aux personnes entrées par lien.
+  {table: "Comptes", cols: "Email,Cle", formule: 'user.Access != OWNER', texte: "Ancienne règle des comptes (clé du lien cachée à son porteur : empêche de télécharger les pièces jointes par lien)"},
 ];
 let msgEtat = null;
 const memeFormule = (a, b) => String(a).replace(/\s+/g, " ").trim() === b;
@@ -494,7 +497,8 @@ async function etatMsg() {
     const possible = r.table === "*" || tables.has(r.table) || !!MSG_TABLES[r.table];
     regles.push({...r, colIds, existe, possible});
   }
-  const obsoletes = proprio ? MSG_OBSOLETES.map(o => ({...o, ids: rules.filter(x => memeFormule(x.aclFormula, o.formule) && (res.find(y => y.id === x.resource) || {}).tableId === o.table).map(x => x.id)})).filter(o => o.ids.length) : [];
+  const obsoletes = proprio ? MSG_OBSOLETES.map(o => ({...o, ids: rules.filter(x => { const r = res.find(y => y.id === x.resource) || {};
+    return memeFormule(x.aclFormula, o.formule) && r.tableId === o.table && (!o.cols || String(r.colIds) === o.cols); }).map(x => x.id)})).filter(o => o.ids.length) : [];
   const attributs = MSG_ATTRIBUTS.map(a => ({...a, existe: !!(proprio && rules.some(x => nomAttribut(x) === a.name))}));
   await etatPages();
   const secs = await lire("_grist_Views_section") || [];
