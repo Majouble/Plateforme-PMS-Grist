@@ -110,6 +110,7 @@ const TYPES = {
   Numeric: ["N", "H_plus", "Report_min", "Decalage_min", "Likes", "Partages", "Reponses", "Vues"],
   "DateTime:Europe/Paris": ["Heure_reelle", "Publie_le", "Debut", "Pause_debut", "Remontees.Heure"],
   Bool: ["Pause", "Auto", "Engagement_auto", "Certifie", "Visible_joueurs"],
+  ChoiceList: ["Visible_par"],
 };
 const typeDe = (col, table) => Object.keys(TYPES).find(t => TYPES[t].includes(col) || TYPES[t].includes(table + "." + col)) || "Text";
 const CLE = { Injects: "N", Publications: "Code" };                 // mise à jour ligne à ligne par cette colonne
@@ -176,7 +177,7 @@ function depuisKit(wb) {
   for (const nom of wb.SheetNames) {
     if (!(nom in DEFAUT)) continue;
     const t = lireTableau(feuille(wb, nom));
-    t.lignes.forEach(r => t.cols.forEach(c => { const ty = typeDe(c, nom); if (ty === "Numeric") r[c] = versNombre(r[c]); else if (ty.startsWith("DateTime")) r[c] = versDate(r[c]); else if (r[c] instanceof Date) r[c] = r[c].toTimeString().slice(0, 5); if (ty === "Bool" && r[c] != null) r[c] = r[c] === true || /^(true|vrai|1|oui)$/i.test(String(r[c])); }));
+    t.lignes.forEach(r => t.cols.forEach(c => { const ty = typeDe(c, nom); if (ty === "Numeric") r[c] = versNombre(r[c]); else if (ty.startsWith("DateTime")) r[c] = versDate(r[c]); else if (r[c] instanceof Date) r[c] = r[c].toTimeString().slice(0, 5); if (ty === "Bool" && r[c] != null) r[c] = r[c] === true || /^(true|vrai|1|oui)$/i.test(String(r[c])); if (ty === "ChoiceList") r[c] = ["L", ...String(r[c] ?? "").split(/[\s,;]+/).filter(Boolean)]; }));
     out[nom] = t;
   }
   return out;
@@ -434,8 +435,8 @@ const MSG_TABLES = {
   Comptes: [["Cellule", "Choice"], ["Nom", "Text"], ["Email", "Text"], ["Cle", "Text"]],
   // documents fictifs de l'exercice, déposés une fois par un propriétaire ; l'animation les joint sans fichier local.
   // Aucune règle propre : la règle « toutes les tables » les cache à tout ce qui n'est pas l'équipe.
-  // annuaire téléphonique : l'équipe voit tout ; une cellule joueuse ne voit que les lignes cochées Visible_joueurs
-  Annuaire: [["Cellule", "Choice"], ["Nom", "Text"], ["Fonction", "Text"], ["Telephone", "Text"], ["Remarque", "Text"], ["Visible_joueurs", "Bool"]],
+  // annuaire téléphonique : l'équipe voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans Visible_par
+  Annuaire: [["Cellule", "Choice"], ["Nom", "Text"], ["Fonction", "Text"], ["Telephone", "Text"], ["Remarque", "Text"], ["Visible_par", "ChoiceList"]],
   Documents: [["Nom", "Text"], ["Inject", "Numeric"], ["Fichier", "Attachments"], ["Fichier_nom", "Text", '$Fichier[0].fileName if $Fichier else ""'], ["Note", "Text"]],
 };
 const PAGES_GARDEES = ["Documents", "Annuaire"];        // tables créées dont la page reste (dépôt des fichiers par un propriétaire)
@@ -461,10 +462,14 @@ const MSG_REGLES = [
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Nuée : personne hors équipe ne modifie les posts"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "+R", texte: "Nuée : les posts publiés restent lisibles par tous (fil public)"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ["ACAD", "73", "74"]', perms: "-CRUD", texte: "Annuaire : rien pour qui n'est ni de l'équipe ni d'une cellule"},
-  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and not rec.Visible_joueurs', perms: "-CRUD", texte: "Annuaire : une cellule ne voit que les numéros cochés « Visible_joueurs »"},
+  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in rec.Visible_par', perms: "-CRUD", texte: "Annuaire : une cellule ne voit que les numéros où elle figure dans « Visible_par » (ceux qui l'animent)"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Annuaire : modifiable par l'équipe seulement"},
-  {table: "Annuaire", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Annuaire : lecture des numéros cochés accordée aux cellules"},
+  {table: "Annuaire", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Annuaire : lecture de ses numéros accordée à chaque cellule"},
   {table: "*", cols: "*", formule: HORS_EQUIPE, perms: "-CRUDS", texte: "Tout le reste (chrono, échéances, remontées, structure, autres tables) : aucun accès hors équipe"},
+];
+// règles d'une version précédente, retirées par « Installer ce qui manque »
+const MSG_OBSOLETES = [
+  {table: "Annuaire", formule: HORS_EQUIPE + ' and not rec.Visible_joueurs', texte: "Ancienne règle de l'annuaire (1.5.0 : tous les numéros « Visible_joueurs » pour toutes les cellules)"},
 ];
 let msgEtat = null;
 const memeFormule = (a, b) => String(a).replace(/\s+/g, " ").trim() === b;
@@ -489,15 +494,17 @@ async function etatMsg() {
     const possible = r.table === "*" || tables.has(r.table) || !!MSG_TABLES[r.table];
     regles.push({...r, colIds, existe, possible});
   }
+  const obsoletes = proprio ? MSG_OBSOLETES.map(o => ({...o, ids: rules.filter(x => memeFormule(x.aclFormula, o.formule) && (res.find(y => y.id === x.resource) || {}).tableId === o.table).map(x => x.id)})).filter(o => o.ids.length) : [];
   const attributs = MSG_ATTRIBUTS.map(a => ({...a, existe: !!(proprio && rules.some(x => nomAttribut(x) === a.name))}));
   await etatPages();
   const secs = await lire("_grist_Views_section") || [];
   const urlDe = s => { try { return JSON.parse(JSON.parse(s.options || "{}").customView || "{}").url || ""; } catch (e) { return ""; } };
   const secMsg = secs.find(s => s.parentKey === "custom" && urlDe(s).endsWith("/messagerie.html"));
-  msgEtat = {tables, proprio, regles, attributs, pageMsg: secMsg ? secMsg.parentId : null};
+  msgEtat = {tables, proprio, regles, attributs, obsoletes, pageMsg: secMsg ? secMsg.parentId : null};
   const ligne = (ok, texte, detail) => `<tr><td>${texte}${detail ? `<br><span class="lbl">${detail}</span>` : ""}</td><td>${ok === true ? `<span class="ok">en place</span>` : ok === false ? `<span class="afaire">à installer</span>` : `<span class="ko">${ok}</span>`}</td></tr>`;
   $("msgEtat").innerHTML = !proprio ? `<p class="ko">Il faut être propriétaire du document.</p>` : `<table><tr><th>Élément</th><th>État</th></tr>
     ${Object.keys(MSG_TABLES).map(t => ligne(tables.has(t), `Table <b>${t}</b>`, MSG_TABLES[t].map(c => c[0]).join(", "))).join("")}
+    ${obsoletes.map(o => `<tr><td>${esc(o.texte)}</td><td><span class="afaire">à retirer</span></td></tr>`).join("")}
     ${attributs.map(a => ligne(a.existe, `Attribut utilisateur <b>${a.name}</b>`, a.name === "Compte" ? "ligne de Comptes dont la Cle est celle du lien (?cle_=…)" : "ligne de Comptes dont l'Email est celui de la personne connectée")).join("")}
     ${regles.map(r => ligne(r.existe ? true : r.possible ? false : "table absente", esc(r.texte), `${esc(r.table === "*" ? "Toutes les tables" : r.table)}${r.colIds !== "*" ? " · " + esc(r.colIds) : ""} · ${esc(r.perms)} · <code>${esc(r.formule)}</code>`)).join("")}
     ${ligne(!!msgEtat.pageMsg, "Page <b>Messagerie</b>", "widget messagerie.html, accès complet")}</table>`;
@@ -549,6 +556,9 @@ $("btnMsg").onclick = async () => {
     const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
     // pages créées d'office par AddTable : retirées (les données restent dans « Données brutes »), pour qu'une cellule ne voie que ses pages
     for (const t of tabs.filter(x => crees.includes(x.tableId) && !PAGES_GARDEES.includes(x.tableId) && x.primaryViewId)) await agir([["RemoveView", t.primaryViewId]]);
+    const colVis = cols.find(c => c.parentId === tRef.Annuaire && c.colId === "Visible_par");
+    if (colVis && !String(colVis.widgetOptions || "").includes("ACAD"))
+      await agir([["UpdateRecord", "_grist_Tables_column", colVis.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74"]})}]]);
     for (const t of ["Comptes", "Annuaire"]) {
       const colCel = cols.find(c => c.parentId === tRef[t] && c.colId === "Cellule");
       if (colCel && colCel.type === "Choice" && !String(colCel.widgetOptions || "").includes("ANIM"))
@@ -579,12 +589,31 @@ $("btnMsg").onclick = async () => {
     const regles = [];
     // attributs utilisateur en tête ; la règle « toutes les tables » avant la règle par défaut éventuelle
     msgEtat.attributs.filter(a => !a.existe).forEach(a => regles.push({resource: ressource("*", "*"), aclFormula: "", permissionsText: "", rulePos: (posBas -= 0.1), memo: "", userAttributes: JSON.stringify({name: a.name, tableId: a.tableId, lookupColId: a.lookupColId, charId: a.charId})}));
-    for (const r of msgEtat.regles.filter(x => !x.existe && x.possible))
-      regles.push({resource: ressource(r.table, r.colIds), aclFormula: r.formule, permissionsText: r.perms, rulePos: r.table === "*" ? posMin - 0.5 : ++pos, memo: "MAESTRO-MSG", userAttributes: ""});
+    // Une règle ajoutée après coup (mise à jour) se place avant la règle suivante de la liste déjà en place
+    // pour la même table : sinon un « +R » déjà présent passerait avant le « -CRUD » qui doit filtrer.
+    const posExistante = r => { const re = res.find(x => x.tableId === r.table && String(x.colIds) === r.colIds);
+      const x = re && rules.find(y => y.resource === re.id && memeFormule(y.aclFormula, r.formule) && y.permissionsText === r.perms); return x ? Number(x.rulePos) : null; };
+    const posPrevue = new Map();
+    msgEtat.regles.forEach((r, i) => {
+      if (r.existe) { posPrevue.set(r, posExistante(r)); return; }
+      if (!r.possible) return;
+      let p;
+      if (r.table === "*") p = posMin - 0.5;
+      else {
+        const meme = x => x.table === r.table && x.colIds === r.colIds;
+        const avant = msgEtat.regles.slice(0, i).filter(meme).map(x => posPrevue.get(x)).filter(x => x != null).pop();
+        const apres = msgEtat.regles.slice(i + 1).filter(x => meme(x) && x.existe).map(posExistante).find(x => x != null);
+        p = apres == null ? ++pos : avant != null ? (avant + apres) / 2 : apres - 0.5;
+      }
+      posPrevue.set(r, p);
+      regles.push({resource: ressource(r.table, r.colIds), aclFormula: r.formule, permissionsText: r.perms, rulePos: p, memo: "MAESTRO-MSG", userAttributes: ""});
+    });
     const act = [];
+    const aRetirer = (msgEtat.obsoletes || []).flatMap(o => o.ids);
+    if (aRetirer.length) act.push(["BulkRemoveRecord", "_grist_ACLRules", aRetirer]);
     if (nouvRes.length) act.push(["BulkAddRecord", "_grist_ACLResources", nouvRes.map(x => x.id), {tableId: nouvRes.map(x => x.tableId), colIds: nouvRes.map(x => x.colIds)}]);
     if (regles.length) act.push(["BulkAddRecord", "_grist_ACLRules", regles.map(() => null), Object.fromEntries(["resource", "aclFormula", "permissionsText", "rulePos", "memo", "userAttributes"].map(k => [k, regles.map(x => x[k])]))]);
-    if (act.length) { log(`Messagerie : ${regles.length} règle(s) d'accès créée(s). Grist recharge la page.`); await agir(act); }
+    if (act.length) { log(`Messagerie : ${regles.length} règle(s) d'accès créée(s)${aRetirer.length ? `, ${aRetirer.length} ancienne(s) retirée(s)` : ""}. Grist recharge la page.`); await agir(act); }
     else log("Messagerie : règles d'accès déjà en place.");
   } catch (err) { log("ERREUR messagerie : " + err.message); }
   $("btnMsg").disabled = false;

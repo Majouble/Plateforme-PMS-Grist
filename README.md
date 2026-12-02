@@ -219,7 +219,7 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 - Le widget de régie charge `grist-plugin-api.js` depuis docs.getgrist.com. Sur une instance Grist interne sans accès Internet, remplacer cette adresse par celle de l'instance (`https://<instance>/grist-plugin-api.js`) dans les deux widgets.
 
 ### Annuaire téléphonique
-1. Page Admin, section 4 : **Installer ce qui manque** ajoute la table `Annuaire` (Cellule, Nom, Fonction, Telephone, Remarque, Visible_joueurs), sa page, et 4 règles d'accès : l'équipe voit tout ; une cellule joueuse ne voit que les lignes cochées `Visible_joueurs`, sans pouvoir rien modifier.
+1. Page Admin, section 4 : **Installer ce qui manque** ajoute la table `Annuaire` (Cellule, Nom, Fonction, Telephone, Remarque, Visible_par), sa page, et 4 règles d'accès : l'équipe voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans `Visible_par` (liste ACAD, 73, 74 : les interlocuteurs qui l'animent), sans pouvoir rien modifier. `Visible_par` vide = équipe seulement. Depuis la 1.5.0, le même bouton retire l'ancienne règle `Visible_joueurs` et place la nouvelle avant la lecture accordée aux cellules.
 2. Remplir la table : directement dans la page « Annuaire », ou en important un classeur qui a un onglet « Annuaire » (page Admin, section 1 ; l'import remplace tout l'annuaire).
 3. Cellule `ANIM` : équipe d'animation et interlocuteurs qu'elle simule (préfecture, mairie, IEN…), avec le numéro de l'animateur qui les joue ; `ACAD`, `73`, `74` : cellules joueuses.
 4. Sur la feuille de route, le numéro affiché est celui de la ligne de la cellule destinataire dont la Fonction (ou le Nom) ressemble au destinataire de l'inject, sinon la première ligne de cette cellule.

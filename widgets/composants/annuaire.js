@@ -5,8 +5,9 @@
 //   numeroPour(cellule, destinataire) → {nom, fonction, telephone} : le numéro le plus probable pour joindre
 //     une cellule (ligne dont le nom ou la fonction ressemble au destinataire, sinon première ligne de la cellule).
 // Utilise : grist.docApi.fetchTable("Annuaire") (lecture seule). Colonnes : Cellule, Nom, Fonction, Telephone, Remarque,
-//   Visible_joueurs. Ce que chacun voit est décidé par les règles d'accès de Grist (page Admin, section 4) :
-//   l'équipe d'animation voit tout ; une cellule joueuse ne voit que les lignes cochées « Visible_joueurs ».
+//   Visible_par. Ce que chacun voit est décidé par les règles d'accès de Grist (page Admin, section 4) :
+//   l'équipe d'animation voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans « Visible_par »
+//   (les interlocuteurs simulés qui l'animent).
 //
 // Le bouton n'apparaît que si la table existe et contient au moins une ligne visible. Relecture toutes les minutes.
 (function () {
