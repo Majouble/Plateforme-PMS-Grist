@@ -4,7 +4,7 @@
 //   creerZone(conteneur, {surChangement}) → { valeur(), occupee(), vider(), documents(liste), joindreDocument(id, nom) } :
 //     choix et envoi immédiat des fichiers ; documents(liste) affiche un menu de documents déjà rangés dans Grist
 //     (liste = [{id, nom, inject}], id = numéro de la pièce dans Grist), joindreDocument() en joint un sans le renvoyer.
-//   afficher(conteneur, message, cleLien) : liste des pièces d'un message, ouverture ou téléchargement.
+//   afficher(conteneur, message, cleLien) : liste des pièces d'un message ; un clic sur une pièce (reçue ou jointe) la télécharge.
 // Utilise : grist.docApi.getAccessToken (jeton non limité à la lecture : un jeton « lecture seule » ferait traiter
 //   un propriétaire comme simple lecteur), l'API REST du document (/attachments), crypto.subtle (SHA-1).
 //
@@ -17,8 +17,8 @@
 //   Grist ne sert une pièce qu'à qui peut lire une cellule qui la cite : l'étanchéité des messages s'applique.
 // - Documents de l'exercice (équipe d'animation) : la pièce est déjà dans Grist (table Documents). Le widget la
 //   télécharge, calcule son empreinte et cite son numéro : rien n'est renvoyé, et aucun fichier local n'est nécessaire.
-// - Sécurité : SVG, HTML, XML et JavaScript sont refusés à l'envoi. À la lecture, seuls les types qui ne peuvent pas
-//   exécuter de script s'ouvrent dans un onglet (adresse blob:, le jeton n'apparaît jamais) ; le reste est téléchargé.
+// - Sécurité : SVG, HTML, XML et JavaScript sont refusés à l'envoi. À la lecture, un clic
+//   télécharge la pièce (adresse blob:, le jeton n'apparaît jamais) ; seules les images sont affichées, en vignette.
 (function () {
   const CHAMP_LIEN = "cle";                         // nom de la clé de lien (?cle_=…) utilisé par les règles d'accès
   const ACCEPTES = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.txt,.csv,.eml,.msg,.zip";
@@ -69,7 +69,7 @@
     const entree = conteneur.querySelector("input"), liste = conteneur.querySelector(".pj-liste"), menu = conteneur.querySelector(".pj-docs");
     let signatureDocs = "";
     const dessiner = () => {
-      liste.innerHTML = pieces.map((p, i) => `<span class="pj-puce${p.etat === "erreur" ? " pj-ko" : ""}">${p.etat === "envoi" ? "⏳" : p.etat === "ok" ? "📎" : "⚠"} ${esc(p.nom)} <span class="pj-taille">${p.etat === "erreur" ? esc(p.message) : taille(p.taille)}</span>
+      liste.innerHTML = pieces.map((p, i) => `<span class="pj-puce${p.etat === "erreur" ? " pj-ko" : ""}">${p.etat === "envoi" ? "⏳" : p.etat === "ok" ? "📎" : "⚠"} ${p.etat === "ok" && p.id ? `<button type="button" class="pj-nom" data-pj-ouvrir="${Number(p.id)}" data-pj-nom="${esc(p.nom)}" title="Télécharger" style="padding:0 2px;text-decoration:underline;font-weight:600;cursor:pointer">${esc(p.nom)}</button>` : esc(p.nom)} <span class="pj-taille">${p.etat === "erreur" ? esc(p.message) : taille(p.taille)}</span>
         <button type="button" data-pj-retirer="${i}" aria-label="Retirer ${esc(p.nom)}">✕</button></span>`).join("");
       options.surChangement && options.surChangement();
     };
@@ -153,9 +153,9 @@
     const id = Number(b.dataset.pjOuvrir), nom = b.dataset.pjNom, cle = b.closest("[data-pj-cle]")?.dataset.pjCle || "";
     try {
       const o = await charger(id, nom, cle);
-      if (o.affichable) window.open(o.url, "_blank", "noopener");
-      else { const a = document.createElement("a"); a.href = o.url; a.download = nom; document.body.appendChild(a); a.click(); a.remove(); }
-    } catch (err) { b.textContent = "⚠ " + err.message; }
+      // un clic télécharge toujours le fichier (02/12, demande de l'équipe d'animation)
+      const a = document.createElement("a"); a.href = o.url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
+    } catch (err) { b.title = err.message; b.textContent = "⚠ " + err.message; }
   });
 
   window.PiecesJointes = {creerZone, afficher, CHAMP_LIEN};

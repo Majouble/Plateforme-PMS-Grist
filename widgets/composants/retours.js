@@ -45,7 +45,7 @@
   };
   // Éléments de navigation : ils n'écrivent rien, on ne leur attribue aucune écriture.
   const NAVIGATION = '[role="tab"],[data-vue],[data-fcel],[data-finj],[data-filtre],[data-fsrc],[data-onglet],[data-hcel],'
-    + '[data-fermer],[data-sel],[data-ouvrir],[data-prochain],[data-fil],[data-prep],[data-copier],'
+    + '[data-fermer],[data-sel],[data-ouvrir],[data-pj-ouvrir],[data-pj-retirer],.pj-ajout,[data-prochain],[data-fil],[data-prep],[data-copier],'
     + '[data-act="prochain"],[data-act="utiliser"],[data-act="origine"],#son,summary';
 
   // --- Style ------------------------------------------------------------------------------------------
