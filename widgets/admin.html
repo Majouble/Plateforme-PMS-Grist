@@ -136,16 +136,28 @@ function lireTableau(aoa, mapper) {
   }
   return {cols: cols.filter(Boolean), lignes: out};
 }
+// « H+1h07' », « H+45' », « H+0' » → minutes depuis T0 ; à défaut, l'heure prévue (14:00 = 0).
+function minutesHplus(hplus, heure) {
+  if (typeof hplus === "number") return hplus;
+  const t = String(hplus ?? "").replace(/\s/g, "");
+  let m = t.match(/(-?\d+)h(\d*)/i);
+  if (m) return Number(m[1]) * 60 + Number(m[2] || 0);
+  m = t.match(/-?\d+/);
+  if (m) return Number(m[0]);
+  const h = heure instanceof Date ? heure.toTimeString().slice(0, 5) : String(heure ?? "");
+  m = h.match(/^(\d{1,2})[:h](\d{2})/);
+  return m ? Number(m[1]) * 60 + Number(m[2]) - 14 * 60 : null;
+}
 function depuisChrono(wb) {             // format « Chrono maître » + « Régulation »
   const mapper = c => { const n = norm(c); if (IGNORE.has(n)) return null; return ENTETES[n] || ENTETES[n.replace(/\(.*$/, "")] || null; };
   const m = lireTableau(feuille(wb, "Chrono maître") || feuille(wb, "Chrono maitre"), mapper);
-  m.lignes.forEach(r => { r.N = versNombre(r.N); r.H_plus = versNombre(r.H_plus); for (const k in r) if (r[k] instanceof Date) r[k] = r[k].toTimeString().slice(0, 5); });
+  m.lignes.forEach(r => { r.N = versNombre(r.N); r.H_plus = minutesHplus(r.H_plus, r.Heure_prevue); for (const k in r) if (r[k] instanceof Date) r[k] = r[k].toTimeString().slice(0, 5); });
   const reg = feuille(wb, "Régulation");
   if (reg) {
     const g = lireTableau(reg, mapper);
     g.lignes.forEach(r => { const o = {N: versNombre(r.N), Phase: "Régulation : " + String(r.Type || "").toLowerCase(), Animateur: r.Animateur, Emetteur: r.Emetteur,
       Moyen: r.Moyen, Destinataire: r.Destinataire, Cellule: r.Cellule, Inject: r.Inject, Attendus: r.Attendus, Observations: r.Quand ? "Quand le jouer : " + r.Quand : null,
-      Repliques: r.Repliques, Statut: "Réserve", H_plus: 0}; m.lignes.push(o); });
+      Repliques: r.Repliques, Statut: "Réserve", H_plus: minutesHplus(null, (String(r.Quand || "").match(/\d{1,2}:\d{2}/) || [""])[0]) ?? 0}; m.lignes.push(o); });
     if (g.lignes.length && !m.cols.includes("Statut")) m.cols.push("Statut");
   }
   m.cols = [...new Set(m.cols.concat(["N", "H_plus"]))].filter(c => !["Type", "Quand"].includes(c));
