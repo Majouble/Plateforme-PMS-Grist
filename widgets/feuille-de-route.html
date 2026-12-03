@@ -128,6 +128,14 @@
   .pillc { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; }
   .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-TOUS { background:#ECEEF1; color:#434955; }
   .consigne { background:#15181E; }
+  /* Validation en un geste : la réaction de la cellule s'écrit au-dessus du bouton ; l'inject joué reste affiché en vert. */
+  .reaction { margin-top:14px; padding-top:12px; border-top:1px dashed #DADDE2; display:flex; flex-direction:column; gap:6px; }
+  .reaction label { font-weight:700; }
+  .bloc.valide { border-left-color:#1E7B34; }
+  .bandeau-joue { display:flex; flex-wrap:wrap; gap:8px 12px; align-items:center; margin:-14px -16px 12px; padding:10px 16px; background:#E6F4EA; border-bottom:1px solid #B7DFC2; border-radius:10px 10px 0 0; color:#14532D; }
+  .bandeau-joue b { font-weight:800; } .bandeau-joue button { margin-left:auto; min-height:36px; }
+  .voisin.suivant { background:#fff; border:1px solid #9FB0DC; padding:10px 14px; }
+  .voisin.suivant .ouvrir { margin-left:auto; font-weight:700; color:#2346A0; }
 </style>
 </head>
 <body>
@@ -173,7 +181,8 @@
 
 <script>
 // MAESTRO · Feuille de route animateur avec messagerie intégrée.
-// Définit : rattachement des messages (dont « hors inject » : partagés par les animateurs de la cellule), rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
+// Définit : validation en un geste (réaction de la cellule enregistrée avec « Appel passé » ou « Envoyer », inject joué
+//           qui reste affiché en vert avec Annuler, prochain inject ouvert d'un clic) ; rattachement des messages (dont « hors inject » : partagés par les animateurs de la cellule), rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
 //           reporter, changer le moyen (mail ou téléphone), répondre, classer, noter la réaction) ;
 //           ajout d'un inject en direct ou planifié ;
 //           relais du moteur de publication Nuée.
@@ -195,6 +204,7 @@ const estDirection = c => ["diranim", "ani 1"].includes(String(c ?? "").trim().t
 // ---------- état ----------
 let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [] };
 let ani = null, sel = null, ouvert = null, lus = new Set(), sigCorps = "";
+let justeJoue = null;             // inject validé à l'instant sur cette page : il reste affiché en vert, avec « Annuler »
 const brouillons = {}, notes = {}, mails = {};      // mails : {objet, texte} modifiés avant l'envoi, par inject                       // saisies en cours, conservées entre deux rafraîchissements
 const params = new URLSearchParams(location.search);
 // Lien propre à un animateur (?ani=ANIM%2073, page créée par Admin) : la page reste sur cet animateur, sans lire
@@ -286,10 +296,20 @@ function bulles(r, ms) {
   return out.map(b => `<div class="bulle${b.moi ? " moi" : ""}"><div class="lbl">${esc(b.h)} · <b style="color:#15181E">${b.moi ? "Vous · " : ""}${esc(b.de)}</b>${esc(b.canal)}</div>
     <div class="t">${esc(b.txt)}</div>${b.m && Array.isArray(b.m.PJ) && b.m.PJ.length > 1 ? `<div class="pj" data-pj-msg="${b.m.id}"></div>` : ""}</div>`).join("");
 }
-function blocNote(r) {
+// Réaction de la cellule. Avant validation : enregistrée avec le bouton principal (un seul geste).
+// Après validation : modifiable, avec son propre bouton « Enregistrer le commentaire ».
+function blocNote(r, joue) {
   if (!D.cols.has("Note_animateur")) return "";
-  const v = notes[r.id] ?? r.Note_animateur ?? "";
-  return `<div class="note"><span class="lbl">💬 Réaction de la cellule</span><textarea rows="2" data-note="${r.id}" data-cle="note${r.id}" placeholder="Ce que la cellule a répondu, décidé ou oublié…" aria-label="Réaction de la cellule, inject n°${esc(r.N)}">${esc(v)}</textarea><button type="button" data-act="note" data-id="${r.id}">Enregistrer</button></div>`;
+  const v = notes[r.id] ?? r.Note_animateur ?? "", modifie = notes[r.id] !== undefined && notes[r.id] !== (r.Note_animateur ?? "");
+  const etat = !joue ? "" : modifie ? "Modification non enregistrée." : (r.Note_animateur ? "Commentaire enregistré." : "Aucun commentaire.");
+  return `<div class="reaction"><label for="note${r.id}">💬 Réaction de la cellule <span class="lbl">(facultatif, modifiable après coup)</span></label>
+    <textarea id="note${r.id}" rows="3" data-note="${r.id}" data-cle="note${r.id}" placeholder="Ce que la cellule a répondu, décidé ou oublié…">${esc(v)}</textarea>
+    ${joue ? `<div class="actions" style="margin-top:0"><span class="lbl" data-etat-note="${r.id}" style="font-weight:500">${etat}</span><span class="d"><button type="button" data-act="note" data-id="${r.id}">Enregistrer le commentaire</button></span></div>` : ""}</div>`;
+}
+// Libellé du bouton principal : dit ce qui sera enregistré (mis à jour pendant la frappe, voir l'écouteur « input »).
+function libelleValider(r, m) {
+  const avecNote = String(notes[r.id] ?? r.Note_animateur ?? "").trim() !== "";
+  return (m === "mail" ? "✉ Envoyer" : m === "tel" ? "📞 Appel passé" : "Joué") + (avecNote ? " et enregistrer la réaction" : "");
 }
 // Menu « Rattacher à un inject » (message hors inject) : injects de la cellule, de tous les animateurs. Le fil entier
 // prend ce n° et passe à l'animateur de l'inject (les autres ne le voient plus).
@@ -312,7 +332,7 @@ function blocReponse(m, dernierJoue) {
     ${r.Repliques ? `<div class="aide"><span><b>Réplique prévue :</b> ${esc(r.Repliques)}</span><button type="button" data-act="utiliser" data-id="${m.id}" style="min-height:34px">Utiliser</button></div>` : ""}
     <textarea rows="3" style="margin-top:10px" data-brouillon="${m.id}" data-cle="rep${m.id}" placeholder="Votre réponse en tant que ${esc(m.A_nom || r.Emetteur)}…" aria-label="Réponse">${esc(brouillons[m.id] || "")}</textarea>
     <div class="actions"><div data-place="zoneRep" style="flex:1 1 260px"></div><span class="d"><button type="button" class="lien" data-act="classer" data-id="${m.id}">Classer sans répondre</button><button type="button" class="noir" data-act="repondre" data-id="${m.id}">Répondre</button></span></div>
-    ${r.libre ? "" : blocNote(r)}</div>`;
+    ${r.libre ? "" : blocNote(r, true)}</div>`;
 }
 function editeurMail(r) {                 // le mail part tel qu'il est écrit ici ; le texte du chrono ne change pas
   const e = mails[r.id] || {}, objet = e.objet ?? objetDe(r), texte = e.texte ?? String(r.Inject || ""), modifie = e.objet !== undefined || e.texte !== undefined;
@@ -335,10 +355,15 @@ function carteInject(r, H, titre, ms) {
   const envoiPossible = m === "mail" && messagerie();
   // boutons blancs tant que l'inject n'est pas joué ; une fois joué : pastille verte « ✓ Joué à … »
   const cercle = "";
-  const actions = joue ? `<span class="etat-pastille ${s === "annule" ? "etat-annule" : "etat-joue"}">${s === "annule" ? "Annulé" : "✓ " + esc(quand)}</span><button type="button" class="lien" data-act="retablir" data-id="${r.id}">Rétablir (non joué)</button>`
-    : envoiPossible ? `<button type="button" class="${cercle.trim()}" data-act="envoyer" data-id="${r.id}">✉ Envoyer</button><button type="button" data-act="joue" data-id="${r.id}">Joué par téléphone</button>`
-    : `<button type="button" class="${cercle.trim()}" data-act="joue" data-id="${r.id}">${m === "tel" ? "📞 Appel passé" : "Joué"}</button>${D.cols.has("Report_min") ? `<button type="button" class="${Number(r.Report_min || 0) ? "etat-reporte" : ""}" data-act="reporter" data-id="${r.id}"${Number(r.Report_min || 0) ? ` title="Déjà reporté de ${Number(r.Report_min)} min"` : ""}>Reporter +5</button>` : ""}`;
-  return `<div class="carte bloc ${joue ? "histo" : d != null && d < 0 ? "retard" : "prochain"}"><div class="titre"><span class="lbl">${titre}</span><span class="droite lbl" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">n°${esc(r.N)} · ${joue ? (m === "mail" ? '<b style="color:#2346A0">✉ Mail</b>' : m === "tel" ? '<b style="color:#0A5F54">📞 Téléphone</b>' : esc(r.Moyen))
+  const reporter = D.cols.has("Report_min") ? `<button type="button" class="${Number(r.Report_min || 0) ? "etat-reporte" : ""}" data-act="reporter" data-id="${r.id}"${Number(r.Report_min || 0) ? ` title="Déjà reporté de ${Number(r.Report_min)} min"` : ""}>Reporter +5</button>` : "";
+  // Un seul geste : le bouton principal note l'inject joué ET enregistre la réaction écrite juste au-dessus.
+  const actions = joue ? (justeJoue === r.id ? "" : `<span class="etat-pastille ${s === "annule" ? "etat-annule" : "etat-joue"}">${s === "annule" ? "Annulé" : "✓ " + esc(quand)}</span><button type="button" class="lien" data-act="retablir" data-id="${r.id}">Rétablir (non joué)</button>`)
+    : envoiPossible ? `<button type="button" data-act="joue" data-id="${r.id}">Joué par téléphone</button><button type="button" class="noir" data-act="envoyer" data-id="${r.id}" data-valider="${r.id}" data-moyen-valider="mail">${esc(libelleValider(r, "mail"))}</button>`
+    : `${reporter}<button type="button" class="noir" data-act="joue" data-id="${r.id}" data-valider="${r.id}" data-moyen-valider="${m}">${esc(libelleValider(r, m))}</button>`;
+  // Inject validé à l'instant : bandeau vert « noté joué » avec Annuler, la carte reste à l'écran.
+  const avecNote = String(r.Note_animateur ?? "").trim() !== "";
+  const bandeau = joue && s !== "annule" && justeJoue === r.id ? `<div class="bandeau-joue" role="status"><span aria-hidden="true">✓</span><b>Inject n°${esc(r.N)} noté joué${r.Heure_reelle ? " à " + heure(r.Heure_reelle) : ""}</b><span>${avecNote ? "avec la réaction de la cellule" : "sans commentaire pour l'instant"}</span><button type="button" data-act="annuler" data-id="${r.id}">Annuler</button></div>` : "";
+  return `<div class="carte bloc ${joue ? (s === "annule" ? "histo" : "valide") : d != null && d < 0 ? "retard" : "prochain"}">${bandeau}<div class="titre"><span class="lbl">${titre}</span><span class="droite lbl" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">n°${esc(r.N)} · ${joue ? (m === "mail" ? '<b style="color:#2346A0">✉ Mail</b>' : m === "tel" ? '<b style="color:#0A5F54">📞 Téléphone</b>' : esc(r.Moyen))
       : `<span class="bascule" role="group" aria-label="Moyen de l'inject">${[["Mail", "✉ Mail", "mail"], ["Téléphone", "📞 Téléphone", "tel"]].map(([v, l, k]) => `<button type="button" data-act="moyen" data-moyen="${v}" data-id="${r.id}" aria-pressed="${m === k}">${l}</button>`).join("")}</span>`} <span class="pillc c-${cel(r)}">${esc(CEL[cel(r)])}</span></span></div>
     <div class="titre" style="margin-top:2px"><span class="grand num">${hhmm(T0_SCENARIO + echeance(r))}</span><span style="font-weight:700;color:${joue ? "#8A919C" : d != null && d < 0 ? "#C8102E" : "#5F6672"}">${quand}</span></div>
     <p style="margin:6px 0 0" title="Vous jouez ${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b>${joue ? "" : telCible(r)}</p>
@@ -346,8 +371,9 @@ function carteInject(r, H, titre, ms) {
     ${!joue && r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500">${esc(r.Attendus)}</span></p>` : ""}
     ${!joue && r.Repliques ? `<div class="aide"><span><b>Si la cellule demande :</b> ${esc(r.Repliques)}</span></div>` : ""}
     ${!joue && r.Relance ? `<div class="aide rel"><span><b>Si elle ne réagit pas :</b> ${esc(r.Relance)}</span></div>` : ""}
-    <div class="actions">${!joue && envoiPossible ? `<div data-place="zoneEnvoi" style="flex:1 1 260px"></div>` : ""}<span class="d">${actions}</span></div>
-    ${blocNote(r)}</div>`;
+    ${!joue && envoiPossible ? `<div data-place="zoneEnvoi" style="margin-top:10px"></div>` : ""}
+    ${blocNote(r, joue)}
+    ${actions ? `<div class="actions">${!joue ? `<span class="lbl" style="font-weight:500">${D.cols.has("Note_animateur") ? "La réaction peut aussi s'écrire après validation." : ""}</span>` : ""}<span class="d">${actions}</span></div>` : ""}</div>`;
 }
 
 // Carte en lecture seule : inject d'un autre animateur de ma cellule, ou régulation en réserve.
@@ -415,9 +441,10 @@ function rendre() {
   const ordre = [...mes].filter(r => !reserve.includes(r)).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
   const ref = choisi || prochain, iRef = ref ? ordre.indexOf(ref) : -1;
   const avant = !ref ? null : !choisi && dernierJoue && dernierJoue !== ref ? dernierJoue : iRef > 0 ? ordre[iRef - 1] : null;
-  const apres = !ref ? null : choisi ? ordre[iRef + 1] || null : ordre.slice(iRef + 1).find(r => !fait(statut(r, H))) || null;
+  const suiteDuValide = choisi && choisi.id === justeJoue;      // après validation : proposer le prochain inject à jouer
+  const apres = !ref ? null : choisi && !suiteDuValide ? ordre[iRef + 1] || null : ordre.slice(iRef + 1).find(r => !fait(statut(r, H))) || ordre.find(r => r !== ref && !fait(statut(r, H))) || null;
   suivreListe(choisi || lu || prochain);
-  const sig = JSON.stringify([avant && [avant.id, avant.Statut], apres && apres.id, ani, sel, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
+  const sig = JSON.stringify([avant && [avant.id, avant.Statut], apres && [apres.id, apres.Statut], ani, sel, justeJoue, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
     [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0)), window.Annuaire && Annuaire.lignes().map(a => a.Cellule + a.Telephone + a.Nom + a.Fonction).join()]);
   if (sig === sigCorps) return;                // rien de neuf : on ne touche pas aux saisies en cours
   sigCorps = sig;
@@ -427,11 +454,11 @@ function rendre() {
   const mGrand = choisi ? mChoisi : mOuvert;
   const replis = att.filter(m => m !== mGrand);
   const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">${m.inj.libre ? "hors inject" : "n°" + esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
-  const revenir = choisi || lu ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
+  const revenir = (choisi && !suiteDuValide) || lu ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
   let h = "", carte = null;
   if (att.length) h += `<div><h2>À répondre (${att.length})</h2>${lignesAttente}${mGrand ? blocReponse(mGrand, dernierJoue) : ""}</div>`;
   if (lu) h += `<div>${carteLecture(lu, H)}${revenir}</div>`;
-  else if (choisi && !mChoisi) { carte = choisi; h += `<div>${bulle(avant, "avant", H)}${carteInject(choisi, H, fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${bulle(apres, "apres", H)}${revenir}</div>`; }
+  else if (choisi && !mChoisi) { carte = choisi; h += `<div>${suiteDuValide ? "" : bulle(avant, "avant", H)}${carteInject(choisi, H, suiteDuValide ? "Inject joué" : fait(statut(choisi, H)) ? "Inject déjà joué" : choisi === prochain ? "Prochain inject" : "Inject choisi dans la liste", rattache.parInj.get(choisi.id) || [])}${bulle(apres, "apres", H)}${revenir}</div>`; }
   else if (choisi) h += revenir;
   else if (prochain && !(mOuvert && mOuvert.inj.id === prochain.id)) { carte = prochain; h += bulle(avant, "avant", H) + carteInject(prochain, H, "Prochain inject", rattache.parInj.get(prochain.id) || []) + bulle(apres, "apres", H); }
   else if (!prochain) h += `<div class="carte"><h2>Plus rien à jouer</h2><p class="vide">Tous vos injects sont pointés.</p></div>`;
@@ -445,6 +472,13 @@ function rendre() {
 function bulle(r, sens, H) {
   if (!r) return "";
   const s = statut(r, H);
+  if (sens === "apres" && !fait(s)) {          // prochain inject : un clic l'ouvre à la place de la carte affichée
+    const d = H == null ? null : Math.round(echeance(r) - H), delai = d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
+    return `<button type="button" class="voisin apres suivant" data-sel="${r.id}" aria-label="Ouvrir le prochain inject, n°${esc(r.N)}">
+      <span class="l1"><span class="sens">Prochain inject</span><b class="num" style="font-size:20px">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${icone(r)}<span class="lbl">${esc(delai)}</span><span class="ouvrir">Ouvrir ›</span></span>
+      <span><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(r.Destinataire || CEL[cel(r)] || "")}</b></span>
+      <span class="extrait">${esc(court(r.Inject, 160))}</span></button>`;
+  }
   const etat = s === "joue" ? (r.Heure_reelle ? "joué à " + heure(r.Heure_reelle) : "joué") : s === "annule" ? "annulé" : "";
   const titre = sens === "avant" ? (s === "joue" ? "Dernier validé" : "Précédent") : "Ensuite";
   return `<button type="button" class="voisin ${sens}" data-sel="${r.id}" title="Afficher cet inject en grand">
@@ -513,27 +547,32 @@ const objetDe = r => court(String(r.Inject || "").split(/(?<=[.!?:])\s/)[0], 70)
 
 document.addEventListener("input", e => { const t = e.target;
   if (t.dataset.brouillon) brouillons[t.dataset.brouillon] = t.value;
-  if (t.dataset.note) notes[t.dataset.note] = t.value;
+  if (t.dataset.note) { notes[t.dataset.note] = t.value;
+    const r = D.inj.find(x => x.id === Number(t.dataset.note)), bv = document.querySelector(`[data-valider="${t.dataset.note}"]`), et = document.querySelector(`[data-etat-note="${t.dataset.note}"]`);
+    if (r && bv) bv.textContent = libelleValider(r, bv.dataset.moyenValider);
+    if (r && et) et.textContent = t.value !== (r.Note_animateur ?? "") ? "Modification non enregistrée." : (r.Note_animateur ? "Commentaire enregistré." : "Aucun commentaire."); }
   if (t.dataset.mailObjet) (mails[t.dataset.mailObjet] ||= {}).objet = t.value;
   if (t.dataset.mailTexte) (mails[t.dataset.mailTexte] ||= {}).texte = t.value; });
 document.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.closest(".pj-zone") || b.closest("[data-pj-msg]")) return;
   const d = b.dataset;
-  if (d.sel) { sel = Number(d.sel) === sel ? null : Number(d.sel); rendre(); return; }
+  if (d.sel) { sel = Number(d.sel) === sel ? null : Number(d.sel); justeJoue = null; rendre(); return; }
   if (d.vue) { vueListe = d.vue; try { localStorage.setItem(CLE_VUE, vueListe); } catch (x) {} sigCorps = ""; rendre(); return; }
   if (d.ouvrir) { ouvert = Number(d.ouvrir); sel = null; rendre(); return; }
   if (d.lu) { lus.add(Number(d.lu)); try { localStorage.setItem(CLE_LUS, JSON.stringify([...lus])); } catch (x) {} rendre(); return; }
   if (b.id === "badge") { $("centre").scrollIntoView({behavior: "smooth", block: "start"}); return; }
   if (!d.act) return;
-  if (d.act === "prochain") { sel = null; rendre(); return; }
+  if (d.act === "prochain") { sel = null; justeJoue = null; rendre(); return; }
   const r = D.inj.find(x => x.id === Number(d.id)), m = rattache.attente.find(x => x.id === Number(d.id));
   if (d.act === "utiliser" && m) { brouillons[m.id] = m.inj.Repliques || ""; sigCorps = ""; rendre(); return; }
-  if (d.act === "note" && r) { await agir([ch(r, {Note_animateur: notes[r.id] ?? r.Note_animateur ?? ""})]); delete notes[r.id]; return; }
-  if (d.act === "joue" && r) { if (await agir([ch(r, {Statut: "Joué", Heure_reelle: Date.now() / 1000, ...noteDe(r)})])) { sel = null; delete notes[r.id]; } return; }
+  if (d.act === "note" && r) { const v = notes[r.id] ?? r.Note_animateur ?? ""; if (await agir([ch(r, {Note_animateur: v})])) { delete notes[r.id]; sigCorps = ""; rendre(); } return; }
+  // Joué : la carte reste affichée (bandeau vert + Annuler) et le prochain inject s'ouvre d'un clic en dessous.
+  if (d.act === "joue" && r) { if (await agir([ch(r, {Statut: "Joué", Heure_reelle: Date.now() / 1000, ...noteDe(r)})])) { sel = r.id; justeJoue = r.id; delete notes[r.id]; sigCorps = ""; rendre(); } return; }
+  if (d.act === "annuler" && r) { if (await agir([ch(r, {Statut: "", Heure_reelle: null})])) { justeJoue = null; sel = r.id; sigCorps = ""; rendre(); } return; }
   if (d.act === "origine" && r) { delete mails[r.id]; sigCorps = ""; rendre(); return; }
   if (d.act === "moyen" && r) { if (d.moyen !== r.Moyen) await agir([ch(r, {Moyen: d.moyen})]); return; }
   if (d.act === "reporter" && r) { await agir([ch(r, {Report_min: Number(r.Report_min || 0) + 5, Statut: ""})]); return; }
-  if (d.act === "retablir" && r) { await agir([ch(r, {Statut: "", Heure_reelle: null})]); return; }
+  if (d.act === "retablir" && r) { if (await agir([ch(r, {Statut: "", Heure_reelle: null})]) && justeJoue === r.id) { justeJoue = null; sigCorps = ""; rendre(); } return; }
   if (d.act === "envoyer" && r) {
     if (zEnvoi && zEnvoi.occupee()) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
     const cibles = cel(r) === "TOUS" ? JOUEURS : [cel(r)], pj = zEnvoi ? zEnvoi.valeur() : "";
@@ -542,7 +581,7 @@ document.addEventListener("click", async e => {
     const act = cibles.map(c => message({de: r.Emetteur, a: c, objet, texte, n: r.N, pj}));
     act.push(ch(r, {Statut: "Joué", Heure_reelle: Date.now() / 1000, ...noteDe(r)}));
     b.disabled = true; rangerZones();
-    if (await agir(act)) { sel = null; ctxEnvoi = null; delete notes[r.id]; delete mails[r.id]; zEnvoi && zEnvoi.vider(); }
+    if (await agir(act)) { sel = r.id; justeJoue = r.id; ctxEnvoi = null; delete notes[r.id]; delete mails[r.id]; zEnvoi && zEnvoi.vider(); sigCorps = ""; rendre(); }
     b.disabled = false; return;
   }
   if ((d.act === "repondre" || d.act === "classer") && m) {
