@@ -231,6 +231,9 @@ const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
 const moyen = r => { const n = norm(r.Moyen); return n.startsWith("mail") || n.startsWith("messag") ? "mail" : n.startsWith("tel") ? "tel" : "autre"; };
 const icone = r => { const m = moyen(r); return `<span class="ico ${m}" title="${esc(r.Moyen || "")}">${m === "mail" ? "✉" : m === "tel" ? "📞" : "🗣"}</span>`; };
 const messagerie = () => !!D.msg;
+// Une cellule qui répond ou transfère depuis sa boîte mail cite le message d'origine sous sa réponse (comme Outlook) :
+// la feuille de route n'affiche que le texte propre, l'échange complet étant déjà dans les bulles.
+const sansCitation = t => { t = String(t ?? ""); const i = ["----- Message d'origine -----", "----- Message transféré -----"].map(x => t.indexOf(x)).filter(x => x >= 0).sort((a, b) => a - b)[0]; return i == null ? t : t.slice(0, i).replace(/\s+$/, ""); };
 
 function minutesScenario() {
   const P = D.P; if (!P) return null;
@@ -291,7 +294,7 @@ function bulles(r, ms) {
   const out = [];
   if (r.Heure_reelle && !sortants.length) out.push({moi: true, h: heure(r.Heure_reelle), de: r.Emetteur, canal: moyen(r) === "mail" ? " · noté joué" : " · 📞 par téléphone", txt: r.Inject});
   ms.forEach(m => { const moi = celMsg(m.De_cellule) === "ANIM";
-    out.push({moi, h: heure(m.Heure), de: m.De_nom || (moi ? r.Emetteur : CEL[celMsg(m.De_cellule)]), canal: moi ? " · ✉ par messagerie" : (m.nouveau ? " · nouveau sujet" : ""), txt: m.Texte, m}); });
+    out.push({moi, h: heure(m.Heure), de: m.De_nom || (moi ? r.Emetteur : CEL[celMsg(m.De_cellule)]), canal: moi ? " · ✉ par messagerie" : (m.nouveau ? " · nouveau sujet" : ""), txt: sansCitation(m.Texte), m}); });
   out.sort((a, b) => (a.m ? toSec(a.m.Heure) : toSec(r.Heure_reelle)) - (b.m ? toSec(b.m.Heure) : toSec(r.Heure_reelle)));
   return out.map(b => `<div class="bulle${b.moi ? " moi" : ""}"><div class="lbl">${esc(b.h)} · <b style="color:#15181E">${b.moi ? "Vous · " : ""}${esc(b.de)}</b>${esc(b.canal)}</div>
     <div class="t">${esc(b.txt)}</div>${b.m && Array.isArray(b.m.PJ) && b.m.PJ.length > 1 ? `<div class="pj" data-pj-msg="${b.m.id}"></div>` : ""}</div>`).join("");
@@ -453,7 +456,7 @@ function rendre() {
   const mChoisi = choisi ? att.find(m => m.inj.id === choisi.id) : null;
   const mGrand = choisi ? mChoisi : mOuvert;
   const replis = att.filter(m => m !== mGrand);
-  const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">${m.inj.libre ? "hors inject" : "n°" + esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(m.Texte, 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
+  const lignesAttente = replis.length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px">${replis.map(m => `<button type="button" class="repli" data-ouvrir="${m.id}"><b class="num">${heure(m.Heure)}</b><span class="lbl num">${m.inj.libre ? "hors inject" : "n°" + esc(m.inj.N)}</span><span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(court(sansCitation(m.Texte), 90))}</span><span class="lbl">Ouvrir</span></button>`).join("")}</div>` : "";
   const revenir = (choisi && !suiteDuValide) || lu ? `<button type="button" class="lien" data-act="prochain">Revenir ${att.length ? "aux réponses à traiter" : "au prochain inject"}</button>` : "";
   let h = "", carte = null;
   if (att.length) h += `<div><h2>À répondre (${att.length})</h2>${lignesAttente}${mGrand ? blocReponse(mGrand, dernierJoue) : ""}</div>`;

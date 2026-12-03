@@ -84,6 +84,46 @@
   @media (max-width:900px) {
     body { overflow:auto; height:auto; } .grille, .grille.aide { grid-template-columns:1fr; grid-template-rows:none; } .grille.aide .colG { grid-row:auto; } .grille.aide .colD { grid-column:auto; max-height:none; } .colG { border-right:0; max-height:45vh; } .colD { border-left:0; border-top:1px solid #DADDE2; }
   }
+  /* ===== Boîte mail d'une cellule joueuse (style Outlook / Thunderbird) ===== */
+  .moi-pill { color:#fff; font-weight:800; font-size:15px; padding:6px 14px; border-radius:999px; background:#434955; }
+  .moi-pill.c-ACAD { background:#1B3A8A; } .moi-pill.c-73 { background:#0A5F54; } .moi-pill.c-74 { background:#6A3699; }
+  .boite { flex:1 1 auto; display:flex; flex-direction:column; min-height:0; }
+  .outils { flex:none; display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 16px; background:#F7F8FA; border-bottom:1px solid #DADDE2; }
+  .outils .sep { width:1px; height:28px; background:#DADDE2; }
+  .outils input[type=search] { margin-left:auto; flex:0 1 300px; min-height:40px; }
+  .corpsB { flex:1 1 auto; display:grid; grid-template-columns:200px minmax(280px,1fr) minmax(360px,1.4fr); min-height:0; }
+  .dossiers { border-right:1px solid #DADDE2; padding:10px 8px; display:flex; flex-direction:column; gap:2px; overflow-y:auto; }
+  .dos { display:flex; width:100%; align-items:center; gap:8px; text-align:left; border:0; border-radius:6px; min-height:40px; padding:0 10px; font-weight:500; background:none; }
+  .dos[aria-current="true"] { background:#E7ECF8; font-weight:800; } .dos .n { margin-left:auto; font-weight:800; color:#2346A0; }
+  .grouper { display:flex; gap:8px; align-items:center; font-size:13px; color:#434955; margin-top:16px; padding:0 10px; cursor:pointer; }
+  .grouper input { width:18px; height:18px; margin:0; }
+  .listeB { border-right:1px solid #DADDE2; display:flex; flex-direction:column; min-height:0; overflow-y:auto; }
+  .ligneB { display:grid; grid-template-columns:10px minmax(0,140px) minmax(0,1fr) 48px; gap:10px; align-items:center; width:100%; text-align:left; border:0; border-bottom:1px solid #ECEEF1;
+    border-radius:0; min-height:44px; padding:6px 12px; font-weight:400; font-size:14px; background:#fff; }
+  .ligneB:hover { background:#F7F8FA; } .ligneB.sel { background:#E7ECF8; } .ligneB.nonlu { font-weight:800; }
+  .ligneB.entete { cursor:default; background:#F7F8FA; min-height:34px; font-size:12px; font-weight:700; color:#555B66; position:sticky; top:0; z-index:1; }
+  .ligneB .point { width:8px; height:8px; border-radius:999px; } .ligneB.nonlu .point { background:#2346A0; }
+  .ligneB .cell { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .ligneB .ext { color:#555B66; font-weight:400; }
+  .ligneB .h { text-align:right; font-variant-numeric:tabular-nums; }
+  .masque { display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:#FFF8E8; padding:6px 12px; font-size:14px; border-bottom:1px solid #ECEEF1; }
+  .masque button { min-height:30px; border:0; background:none; text-decoration:underline; color:#2346A0; padding:0 4px; }
+  .lecture { display:flex; flex-direction:column; min-height:0; overflow-y:auto; }
+  .entetes { padding:14px 20px; border-bottom:1px solid #ECEEF1; }
+  .entetes .objet { font-size:19px; font-weight:800; }
+  .entetes .grilleE { display:grid; grid-template-columns:44px minmax(0,1fr); gap:2px 8px; margin-top:8px; font-size:14px; }
+  .corpsMsg { padding:16px 20px; } .corpsMsg .texte { white-space:pre-wrap; max-width:72ch; }
+  .citation { margin-top:20px; padding-left:12px; border-left:3px solid #C5CAD3; color:#434955; font-size:14px; max-width:72ch; white-space:pre-wrap; }
+  .ecrire { padding:14px 20px; display:flex; flex-direction:column; gap:10px; }
+  .ecrire .grilleE { display:grid; grid-template-columns:52px minmax(0,1fr); gap:8px; align-items:center; }
+  .dest { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .puceD { display:inline-flex; align-items:center; gap:4px; font-size:13px; font-weight:600; padding:2px 4px 2px 10px; border-radius:999px; background:#EEF2FB; color:#1B3A8A; border:1px solid #C9D6F2; }
+  .puceD.ext { background:#FFF4E6; color:#6B3600; border-color:#F0D3A8; }
+  .puceD button { border:0; background:none; min-height:24px; padding:0 6px; color:inherit; font-weight:700; }
+  .autreD { flex:1 1 100%; display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .autreD label { flex:1 1 100%; font-size:14px; font-weight:700; }
+  .autreD input { flex:1 1 260px; }
+  @media (max-width:1100px) { .corpsB { grid-template-columns:170px minmax(0,1fr); } .lecture { grid-column:1 / -1; border-top:1px solid #DADDE2; } }
+  @media (max-width:700px) { body { overflow:auto; height:auto; } .corpsB { grid-template-columns:1fr; } .dossiers { flex-direction:row; flex-wrap:wrap; border-right:0; border-bottom:1px solid #DADDE2; } .grouper { margin-top:0; } .listeB { max-height:45vh; border-right:0; } }
 </style>
 </head>
 <body>
@@ -141,9 +181,45 @@
 </div>
 <datalist id="contacts"></datalist>
 
+<!-- Boîte mail d'une cellule joueuse : dossiers, liste des messages, volet de lecture ou d'écriture -->
+<div class="boite" id="boite" hidden>
+  <div class="outils">
+    <button class="noir" type="button" id="bNouveau">Nouveau message</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" id="bRepondre" disabled>Répondre</button>
+    <button type="button" id="bRepondreTous" disabled>Répondre à tous</button>
+    <button type="button" id="bTransferer" disabled>Transférer</button>
+    <label for="bCherche" class="lbl" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Rechercher dans les messages</label>
+    <input id="bCherche" type="search" placeholder="Rechercher dans tous les messages" autocomplete="off">
+  </div>
+  <div class="corpsB">
+    <nav class="dossiers" aria-label="Dossiers">
+      <button type="button" class="dos" data-dossier="recus"><span>Boîte de réception</span><span class="n" id="nRecus"></span></button>
+      <button type="button" class="dos" data-dossier="envoyes"><span>Éléments envoyés</span><span class="n" id="nEnvoyes"></span></button>
+      <label class="grouper"><input type="checkbox" id="bGrouper"> Grouper par conversation</label>
+    </nav>
+    <div class="listeB" id="bListe" aria-label="Messages"></div>
+    <section class="lecture" id="bLecture" aria-live="polite"></section>
+  </div>
+  <form class="ecrire" id="bEcrire" hidden autocomplete="off">
+    <div style="font-size:18px;font-weight:800" id="eTitre">Nouveau message</div>
+    <div class="grilleE">
+      <span class="lbl">À</span><div class="dest" id="eA"></div>
+      <span class="lbl">Cc</span><div class="dest" id="eCc"></div>
+      <label class="lbl" for="eObjet">Objet</label><input id="eObjet">
+      <label class="lbl" for="eSignature">Signé</label><input id="eSignature" placeholder="facultatif : fonction de l'auteur, ex. directeur de cabinet">
+    </div>
+    <label for="eTexte" class="lbl" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Message</label>
+    <textarea id="eTexte" rows="10" placeholder="Votre message…"></textarea>
+    <div id="ePj"></div>
+    <div class="ligneF"><button type="button" id="eAbandonner" style="margin-left:auto">Abandonner</button><button class="noir" type="submit" id="eEnvoyer">Envoyer</button></div>
+  </form>
+</div>
+
 <script>
 // MAESTRO · Messagerie entre cellules.
-// Définit : identifier(), fils(), rendre…(), envoi des messages et des injects, boucle de chargement.
+// Définit : identifier(), fils(), rendre…(), envoi des messages et des injects, boucle de chargement ;
+//           pour une cellule joueuse, la boîte mail façon Outlook (rendreBoite, ecrire, envoyerBoite).
 // Utilise : tables Messages (les échanges), Comptes (cellule de la personne : sa clé de lien ou son e-mail),
 //           Parametres (heure scénario) et, pour l'équipe seulement, Injects et Documents (documents fictifs à joindre).
 //           API grist-plugin-api.
@@ -362,6 +438,7 @@ function rendreInjects() {
       <button data-prep="${r.id}" style="flex:none">Préparer</button></div>`).join("") || `<p class="vide">Aucun inject à envoyer.</p>`}`;
 }
 function rendre() {
+  if (!moi.equipe) { rendreBoite(); return; }       // cellule joueuse : boîte mail façon Outlook
   barre();
   const tous = fils();
   rendreOnglets(tous); rendreListe(tous);
@@ -526,6 +603,227 @@ document.addEventListener("click", e => {
 document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.dataset && e.target.dataset.fil) { e.preventDefault(); e.target.click(); } });
 $("signature").addEventListener("change", () => { try { localStorage.setItem("msg-sig-" + moi.cellule, $("signature").value); } catch (e) {} });
 
+// ========== Boîte mail d'une cellule joueuse (style Outlook / Thunderbird) ==========
+// Dossiers Boîte de réception et Éléments envoyés, une ligne par message (ou par conversation, en option),
+// volet de lecture avec De / À / Cc / Date, Répondre, Répondre à tous, Transférer, recherche.
+// Un message à plusieurs destinataires (À et Cc) s'écrit en une ligne par destinataire : les règles d'accès
+// (une cellule ne lit que ses messages) restent celles de la messagerie. Les lignes d'un même envoi partagent la
+// colonne Envoi ; A_liste et Cc_liste gardent la liste complète, pour l'affichage et « Répondre à tous ».
+// Les destinataires extérieurs (préfecture, mairie…) sont joués par l'animation : leurs messages partent vers
+// la cellule ANIM. La liste vient de l'annuaire (lignes ANIM visibles par la cellule) et des contacts déjà
+// rencontrés. « Autre destinataire… » permet d'écrire à un rôle absent de la liste, en précisant qui l'on cherche.
+const CITATION = "----- Message d'origine -----", TRANSFERT = "----- Message transféré -----";
+const B = { dossier: "recus", sel: null, groupe: false, recherche: "", mode: "lire", a: [], cc: [], contexte: null, autreOuvert: null };
+const SEP_LISTE = " ; ";
+const nomCel = c => CEL[c] || "";
+const celParNom = n => ORDRE.find(c => norm(CEL[c]) === norm(n)) || "";
+// destinataire = {cel: "ACAD" | "73" | "74" | "ANIM", nom}
+const dest = nom => { const c = celParNom(nom); return c ? {cel: c, nom: CEL[c]} : {cel: "ANIM", nom: String(nom).trim()}; };
+const listeDe = v => String(v ?? "").split(";").map(s => s.trim()).filter(Boolean);
+const memeDest = (x, y) => x.cel === y.cel && (x.cel !== "ANIM" || norm(x.nom) === norm(y.nom));
+const estMoiD = d => d.cel === moi.cellule;
+
+function expediteur(m) {                    // libellé De d'un message
+  const c = celDe(m.De_cellule);
+  return c === "ANIM" ? String(m.De_nom || "Interlocuteur extérieur") : String(m.De_nom || NOM[c]);
+}
+function destinatairesDe(m) {               // {a: [noms], cc: [noms]} tels qu'affichés
+  const a = listeDe(m.A_liste), cc = listeDe(m.Cc_liste);
+  if (a.length) return {a, cc};
+  return {a: [celDe(m.A_cellule) === "ANIM" ? String(m.A_nom || "Interlocuteur extérieur") : NOM[celDe(m.A_cellule)]], cc: []};
+}
+// Clé de conversation : la ligne d'origine du fil (Fil), ou à défaut le message lui-même ; un envoi groupé partage sa clé.
+function cleConversation(m) {
+  const racine = D.msg.find(x => x.id === (Number(m.Fil) || m.id));
+  return racine ? (racine.Envoi ? "e" + racine.Envoi : "m" + racine.id) : "f" + m.Fil;
+}
+function messagesBoite() {
+  const mien = m => celDe(m.De_cellule) === moi.cellule;
+  const recus = D.msg.filter(m => celDe(m.A_cellule) === moi.cellule && !mien(m));
+  // envoyés : un envoi à plusieurs destinataires n'apparaît qu'une fois
+  const vus = new Set(), envoyes = [];
+  D.msg.filter(mien).sort((a, b) => a.id - b.id).forEach(m => { const k = m.Envoi ? "e" + m.Envoi : "m" + m.id; if (!vus.has(k)) { vus.add(k); envoyes.push(m); } });
+  return {recus, envoyes};
+}
+const parHeure = (a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0) || b.id - a.id;
+const texteRecherche = m => norm([expediteur(m), ...destinatairesDe(m).a, ...destinatairesDe(m).cc, m.Objet, m.Texte].join(" "));
+// le texte propre d'un message, sans la citation du message d'origine (affichée à part)
+function decouper(t) {
+  t = String(t ?? "");
+  const i = [CITATION, TRANSFERT].map(x => t.indexOf(x)).filter(x => x >= 0).sort((a, b) => a - b)[0];
+  return i == null ? {propre: t, cite: ""} : {propre: t.slice(0, i).replace(/\s+$/, ""), cite: t.slice(i)};
+}
+
+function rendreBoite() {
+  barre();
+  const {recus, envoyes} = messagesBoite();
+  const nonlus = recus.filter(nonLu).length;
+  $("nRecus").textContent = nonlus || ""; $("nEnvoyes").textContent = "";
+  document.querySelectorAll("[data-dossier]").forEach(b => b.setAttribute("aria-current", String(b.dataset.dossier === B.dossier)));
+  document.title = (nonlus ? `(${nonlus}) ` : "") + "MAESTRO · Messagerie";
+  const dansDossier = (B.dossier === "recus" ? recus : envoyes).slice().sort(parHeure);
+  const q = norm(B.recherche);
+  let affiches = q ? dansDossier.filter(m => texteRecherche(m).includes(q)) : dansDossier;
+  const nbConv = {};
+  if (B.groupe) {
+    [...recus, ...envoyes].forEach(m => { const k = cleConversation(m); nbConv[k] = (nbConv[k] || 0) + 1; });
+    const vus = new Set(); affiches = affiches.filter(m => { const k = cleConversation(m); if (vus.has(k)) return false; vus.add(k); return true; });
+  }
+  const enTete = `<div class="ligneB entete" role="presentation"><span></span><span>${B.dossier === "envoyes" ? "À" : "De"}</span><span>Objet</span><span class="h">Heure</span></div>`;
+  const masque = q && affiches.length < dansDossier.length ? `<div class="masque"><span>${dansDossier.length - affiches.length} message(s) masqué(s) par la recherche « ${esc(B.recherche)} ».</span><button type="button" data-effacer>Effacer la recherche</button></div>` : "";
+  $("bListe").innerHTML = enTete + masque + (affiches.map(m => {
+    const qui = B.dossier === "envoyes" ? "À : " + destinatairesDe(m).a.join(", ") : expediteur(m), nl = nonLu(m), n = B.groupe ? nbConv[cleConversation(m)] : 0;
+    const pj = Array.isArray(m.PJ) && m.PJ.length > 1 ? "📎 " : "";
+    return `<button type="button" class="ligneB${nl ? " nonlu" : ""}${m.id === B.sel ? " sel" : ""}" data-msg="${m.id}" aria-label="${esc(qui)}, ${esc(m.Objet || "sans objet")}${nl ? ", non lu" : ""}">
+      <span class="point" aria-hidden="true"></span><span class="cell">${esc(qui)}</span>
+      <span class="cell">${pj}${esc(m.Objet || "(sans objet)")}${n > 1 ? ` (${n})` : ""}<span class="ext"> · ${esc(court(decouper(m.Texte).propre, 120))}</span></span><span class="h">${heure(m.Heure)}</span></button>`;
+  }).join("") || `<p class="vide">${q ? "Aucun message ne correspond à la recherche." : B.dossier === "recus" ? "Aucun message reçu." : "Aucun message envoyé."}</p>`);
+  const m = D.msg.find(x => x.id === B.sel) || null;
+  ["bRepondre", "bRepondreTous", "bTransferer"].forEach(id => { $(id).disabled = !m || B.mode !== "lire"; });
+  if (B.mode === "lire") rendreLecture(m);
+}
+function rendreLecture(m) {
+  const L = $("bLecture");
+  if ($("bEcrire").parentNode === L) $("boite").appendChild($("bEcrire"));
+  $("bEcrire").hidden = true;
+  if (!m) { L.innerHTML = `<p class="vide">Choisissez un message dans la liste, ou écrivez un nouveau message.</p>`; L.dataset.sig = ""; return; }
+  const sig = m.id + "|" + JSON.stringify(m.PJ || "") + "|" + D.P?.Debut + "|" + D.P?.Decalage_min;
+  if (L.dataset.sig === sig) return;        // rien de neuf : on ne recharge pas les vignettes
+  L.dataset.sig = sig;
+  const d = destinatairesDe(m), c = celDe(m.De_cellule), t = decouper(m.Texte);
+  const type = c === "ANIM" ? "extérieur, joué par l'animation" : c === moi.cellule ? "votre cellule" : "cellule de l'exercice";
+  L.innerHTML = `<div class="entetes"><div class="objet">${esc(m.Objet || "(sans objet)")}</div>
+    <div class="grilleE"><span class="lbl">De</span><span><b>${esc(expediteur(m))}</b> <span class="lbl" style="font-weight:500;display:inline">${esc(type)}</span></span>
+      <span class="lbl">À</span><span>${esc(d.a.join(", "))}</span>
+      ${d.cc.length ? `<span class="lbl">Cc</span><span>${esc(d.cc.join(", "))}</span>` : ""}
+      <span class="lbl">Date</span><span class="num">${heure(m.Heure)}</span></div></div>
+    <div class="corpsMsg"><div class="texte">${esc(t.propre)}</div><div class="pj" data-pj-msg="${m.id}"></div>${t.cite ? `<div class="citation">${esc(t.cite)}</div>` : ""}</div>`;
+  if (window.PiecesJointes) PiecesJointes.afficher(L.querySelector("[data-pj-msg]"), m, moi.cle);
+  if (nonLu(m)) { lus.add(m.id); sauverLus(); rendreBoite(); }
+}
+
+// ---------- écrire ----------
+function repertoire() {                     // destinataires proposés : cellules de l'exercice, puis extérieurs
+  const cellules = ORDRE.filter(c => c !== moi.cellule).map(c => CEL[c]);
+  const ext = new Set();
+  // annuaire : lignes de l'animation (rôles simulés) que la cellule a le droit de voir
+  if (window.Annuaire) Annuaire.lignes().filter(l => String(l.Cellule || "").trim().toUpperCase() === "ANIM" && String(l.Joue_par || "").trim())
+    .forEach(l => { const n = String(l.Nom || "").trim(); if (n) ext.add(n); });
+  // contacts déjà rencontrés dans les messages de la cellule
+  D.msg.forEach(m => { if (celDe(m.De_cellule) === "ANIM" && m.De_nom) ext.add(String(m.De_nom).trim()); if (celDe(m.A_cellule) === "ANIM" && m.A_nom) ext.add(String(m.A_nom).trim()); });
+  return {cellules, exterieurs: [...ext].filter(Boolean).sort((a, b) => a.localeCompare(b, "fr"))};
+}
+function dessinerDest() {
+  const r = repertoire();
+  const choisis = [...B.a, ...B.cc];
+  const options = liste => liste.filter(n => !choisis.some(d => memeDest(d, dest(n)))).map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
+  const menu = champ => `<select data-ajouter="${champ}" aria-label="${champ === "a" ? "Ajouter un destinataire" : "Ajouter en copie"}"><option value="">+ Ajouter…</option>
+    ${r.cellules.length ? `<optgroup label="Cellules de l'exercice">${options(r.cellules)}</optgroup>` : ""}
+    ${r.exterieurs.length ? `<optgroup label="Extérieurs (l'animation répond)">${options(r.exterieurs)}</optgroup>` : ""}
+    <option value="__autre">Autre destinataire…</option></select>`;
+  const puces = champ => B[champ].map((d, i) => `<span class="puceD${d.cel === "ANIM" ? " ext" : ""}">${esc(d.nom)}<button type="button" data-retirer="${champ}:${i}" aria-label="Retirer ${esc(d.nom)}">×</button></span>`).join("");
+  const autre = champ => B.autreOuvert === champ ? `<div class="autreD"><label for="eAutre">Qui cherchez-vous à joindre ? <span class="lbl" style="font-weight:500;display:inline">organisme, fonction, nom si vous le connaissez</span></label>
+    <input id="eAutre" placeholder="ex. Office de tourisme de Cluses, directeur"><button type="button" data-autre-ok="${champ}">Ajouter</button></div>` : "";
+  $("eA").innerHTML = puces("a") + menu("a") + autre("a");
+  $("eCc").innerHTML = puces("cc") + menu("cc") + autre("cc");
+  if (B.autreOuvert) $("eAutre").focus();
+}
+function citer(m, marque) {
+  const d = destinatairesDe(m);
+  return `\n\n${marque}\nDe : ${expediteur(m)}\nÀ : ${d.a.join(", ")}${d.cc.length ? `\nCc : ${d.cc.join(", ")}` : ""}\nDate : ${heure(m.Heure)}\nObjet : ${m.Objet || ""}\n\n${m.Texte || ""}`;
+}
+// mode : "nouveau" | "repondre" | "tous" | "transferer"
+function ecrire(mode) {
+  const m = mode === "nouveau" ? null : D.msg.find(x => x.id === B.sel);
+  if (mode !== "nouveau" && !m) return;
+  B.mode = "ecrire"; B.autreOuvert = null; B.a = []; B.cc = [];
+  B.contexte = m ? {mode, id: m.id, fil: Number(m.Fil) || m.id, inject: m.Inject || null, pj: mode === "transferer" ? String(m.PJ_envoi || "") : ""} : {mode};
+  if (m && mode !== "transferer") {
+    const de = celDe(m.De_cellule) === moi.cellule ? null : celDe(m.De_cellule) === "ANIM" ? {cel: "ANIM", nom: expediteur(m)} : {cel: celDe(m.De_cellule), nom: NOM[celDe(m.De_cellule)]};
+    const d = destinatairesDe(m);
+    // répondre à un message que j'ai envoyé : on écrit de nouveau à ses destinataires
+    if (de) B.a.push(de); else d.a.forEach(n => B.a.push(dest(n)));
+    if (mode === "tous") {
+      d.a.forEach(n => { const x = dest(n); if (!estMoiD(x) && ![...B.a].some(y => memeDest(x, y))) B.a.push(x); });
+      d.cc.forEach(n => { const x = dest(n); if (!estMoiD(x) && ![...B.a, ...B.cc].some(y => memeDest(x, y))) B.cc.push(x); });
+    }
+  }
+  const objet = String(m?.Objet || "").replace(/^\s*((re|tr|fwd?)\s*:\s*)+/i, "");
+  $("eTitre").textContent = {nouveau: "Nouveau message", repondre: "Répondre", tous: "Répondre à tous", transferer: "Transférer"}[mode];
+  $("eObjet").value = !m ? "" : (mode === "transferer" ? "TR : " : "RE : ") + objet;
+  $("eTexte").value = !m ? "" : citer(m, mode === "transferer" ? TRANSFERT : CITATION);
+  try { $("eSignature").value = localStorage.getItem("msg-sig-" + moi.cellule) || ""; } catch (e) {}
+  if (zoneNv) zoneNv.vider();
+  const L = $("bLecture"); L.innerHTML = ""; L.dataset.sig = ""; L.appendChild($("bEcrire")); $("bEcrire").hidden = false;
+  dessinerDest(); rendreBoite();
+  if (mode === "nouveau" || mode === "transferer") { const s = $("eA").querySelector("select"); s && s.focus(); }
+  else { const t = $("eTexte"); t.focus(); t.setSelectionRange(0, 0); t.scrollTop = 0; }
+}
+function fermerEcriture() { B.mode = "lire"; B.contexte = null; B.autreOuvert = null; $("bLecture").dataset.sig = ""; rendreBoite(); }
+async function envoyerBoite() {
+  const tous = [...B.a, ...B.cc.filter(x => !B.a.some(y => memeDest(x, y)))];
+  const objet = $("eObjet").value.trim(), texte = $("eTexte").value.trim(), pj = [pjDe(zoneNv), B.contexte?.pj || ""].filter(Boolean).join(" ");
+  if (!B.a.length) { erreur("Ajoutez au moins un destinataire dans « À »."); $("eA").querySelector("select").focus(); return; }
+  if (pjOccupee(zoneNv)) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
+  if (!texte && !pj) { erreur("Le message est vide."); $("eTexte").focus(); return; }
+  const sig = $("eSignature").value.trim(); try { localStorage.setItem("msg-sig-" + moi.cellule, sig); } catch (e) {}
+  const plusieurs = tous.length > 1 || B.cc.length > 0;
+  const envoi = plusieurs ? Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : "";
+  const ctx = B.contexte || {}, suite = ctx.mode === "repondre" || ctx.mode === "tous";
+  const act = tous.map(d => {
+    const m = nouveauMessage({de_cel: moi.cellule, de_nom: NOM[moi.cellule] + (sig ? " · " + sig : ""), a_cel: d.cel, a_nom: d.nom, objet: objet || court(texte, 60) || "Pièce jointe", texte,
+      inject: suite ? ctx.inject : null, fil: suite ? ctx.fil : null, pj});
+    if (plusieurs) { m.Envoi = envoi; m.A_liste = B.a.map(x => x.nom).join(SEP_LISTE); m.Cc_liste = B.cc.map(x => x.nom).join(SEP_LISTE); }
+    for (const k of Object.keys(m)) if (!D.msgCols.has(k)) delete m[k];
+    return ["AddRecord", "Messages", null, m];
+  });
+  if (plusieurs && !D.msgCols.has("A_liste")) info("Plusieurs destinataires : chacun reçoit le message, mais la liste complète ne s'affichera qu'après la mise à jour de la messagerie (page Admin, section 4).");
+  $("eEnvoyer").disabled = true;
+  const ok = await envoyer(act);
+  $("eEnvoyer").disabled = false;
+  if (!ok) return;
+  zoneNv && zoneNv.vider();
+  const dernier = messagesBoite().envoyes.sort((a, b) => b.id - a.id)[0];     // l'envoi tout juste fait (une ligne par envoi)
+  B.dossier = "envoyes"; B.sel = dernier ? dernier.id : null; B.mode = "lire"; B.contexte = null;
+  if (!(plusieurs && !D.msgCols.has("A_liste"))) { info(`Message envoyé à ${tous.map(d => d.nom).join(", ")}.`); setTimeout(() => info(""), 4000); }
+  rendreBoite();
+}
+function installerBoite() {
+  $("grille").hidden = true; $("onglets").hidden = true; $("boite").hidden = false;
+  $("titre").textContent = "Messagerie";
+  $("sous").innerHTML = `<span class="moi-pill c-${moi.cellule}">Vous êtes : ${esc(NOM[moi.cellule])}</span>${moi.apercu ? ` <span class="lbl" style="display:inline">aperçu propriétaire : l'étanchéité ne s'applique pas à vous</span>` : ""}`;
+  $("ePj").appendChild($("pjNv"));
+  try { B.groupe = localStorage.getItem("msg-groupe-" + moi.cellule) === "1"; } catch (e) {}
+  $("bGrouper").checked = B.groupe;
+  $("bNouveau").onclick = () => ecrire("nouveau");
+  $("bRepondre").onclick = () => ecrire("repondre");
+  $("bRepondreTous").onclick = () => ecrire("tous");
+  $("bTransferer").onclick = () => ecrire("transferer");
+  $("eAbandonner").onclick = () => { erreur(""); fermerEcriture(); };
+  $("bEcrire").addEventListener("submit", e => { e.preventDefault(); envoyerBoite(); });
+  $("bCherche").addEventListener("input", e => { B.recherche = e.target.value; rendreBoite(); });
+  $("bGrouper").addEventListener("change", e => { B.groupe = e.target.checked; try { localStorage.setItem("msg-groupe-" + moi.cellule, B.groupe ? "1" : "0"); } catch (x) {} rendreBoite(); });
+  $("boite").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.dossier) { B.dossier = b.dataset.dossier; if (B.mode === "lire") B.sel = null; rendreBoite(); return; }
+    if (b.dataset.msg) { if (B.mode === "ecrire") B.mode = "lire"; B.sel = Number(b.dataset.msg); rendreBoite(); return; }
+    if (b.hasAttribute("data-effacer")) { B.recherche = ""; $("bCherche").value = ""; rendreBoite(); return; }
+    if (b.dataset.retirer) { const [c, i] = b.dataset.retirer.split(":"); B[c].splice(Number(i), 1); dessinerDest(); return; }
+    if (b.dataset.autreOk) {
+      const v = $("eAutre").value.trim(); if (!v) { $("eAutre").focus(); return; }
+      const d = dest(v); if (!estMoiD(d) && ![...B.a, ...B.cc].some(y => memeDest(d, y))) B[b.dataset.autreOk].push(d);
+      B.autreOuvert = null; dessinerDest(); return;
+    }
+  });
+  $("boite").addEventListener("change", e => {
+    const s = e.target; if (!s.dataset || !s.dataset.ajouter || !s.value) return;
+    if (s.value === "__autre") { B.autreOuvert = s.dataset.ajouter; dessinerDest(); return; }
+    const d = dest(s.value); if (![...B.a, ...B.cc].some(y => memeDest(d, y))) B[s.dataset.ajouter].push(d);
+    dessinerDest();
+  });
+  $("boite").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "eAutre") { e.preventDefault(); const ok = $("boite").querySelector("[data-autre-ok]"); ok && ok.click(); } });
+}
+
 // ---------- chargement ----------
 // Un seul chargement à la fois. Une demande qui arrive pendant un chargement (rafraîchissement automatique
 // pendant un envoi, par exemple) en relance un juste après : la promesse rendue ne se résout qu'une fois
@@ -552,7 +850,7 @@ async function chargerUneFois() {
       $("sous").textContent = moi.apercu ? "aperçu propriétaire : l'étanchéité ne s'applique pas à vous" : moi.equipe ? `${moi.nom} · toutes les cellules, réponses au nom des contacts simulés` : "vous ne voyez que les messages envoyés ou reçus par votre cellule";
       try { lus = new Set(JSON.parse(localStorage.getItem("msg-lus-" + moi.cellule) || "[]")); $("signature").value = localStorage.getItem("msg-sig-" + moi.cellule) || ""; onglet = localStorage.getItem("msg-onglet") || onglet; } catch (e) {}
       if (onglet !== "INTER") onglet = "FIL";
-      if (!moi.equipe) filtre = "";
+      if (!moi.equipe) { filtre = ""; installerBoite(); }
     }
     const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
     if (!msg) { erreur("Table « Messages » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }

@@ -430,7 +430,9 @@ for x in ($PJ_envoi or "").split():
 return ids`;
 const MSG_TABLES = {
   Messages: [["Heure", "DateTime:Europe/Paris"], ["De_cellule", "Text"], ["De_nom", "Text"], ["A_cellule", "Text"], ["A_nom", "Text"], ["Objet", "Text"], ["Texte", "Text"],
-             ["Inject", "Numeric"], ["Fil", "Numeric"], ["Envoye_par", "Text"], ["Traite", "Bool"], ["PJ_envoi", "Text"], ["PJ", "Attachments", FORMULE_PJ]],
+             ["Inject", "Numeric"], ["Fil", "Numeric"], ["Envoye_par", "Text"], ["Traite", "Bool"], ["PJ_envoi", "Text"], ["PJ", "Attachments", FORMULE_PJ],
+             // envoi à plusieurs destinataires (À et Cc) : une ligne par destinataire, même Envoi ; listes complètes pour l'affichage
+             ["Envoi", "Text"], ["A_liste", "Text"], ["Cc_liste", "Text"]],
   Comptes: [["Cellule", "Choice"], ["Nom", "Text"], ["Email", "Text"], ["Cle", "Text"]],
   // documents fictifs de l'exercice, déposés une fois par un propriétaire ; l'animation les joint sans fichier local.
   // Aucune règle propre : la règle « toutes les tables » les cache à tout ce qui n'est pas l'équipe.
