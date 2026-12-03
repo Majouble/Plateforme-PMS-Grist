@@ -9,17 +9,14 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | Fichier | Rôle |
 |---|---|
 | `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
-| `widgets/regie.html` | Facultatif : l'ancienne régie presse (même horloge, même publication). Inutile si la page Direction est ouverte. |
-| `widgets/direction.html` | La page de la DIRANIM (direction d'animation) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée, en cinq vues. |
 | `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
-| `widgets/animateur.html` | MAESTRO, la feuille de route de chaque animateur : son prochain inject en grand, pointage, consignes de la direction. |
-| `widgets/direction-v2.html` | Variante de la page Direction : vue d'ensemble avec les échéances en losanges dans la frise (clic : tenue, manquée, à venir) et le tableau des injects en pleine largeur (filtres « À traiter et 30 min / Tous / Joués » et par cellule, Reporter +5 par ligne ; l'état reste pointé par les animateurs). Grandes étapes de la frise : par défaut la colonne Phase des injects ; pour les changer sans toucher au chrono, ajouter une table `Phases` (colonnes Nom en texte, H_plus en numérique = minutes après T0, une ligne par étape). Les autres onglets sont identiques. Pour l'essayer : remplacer `direction.html` par `direction-v2.html` dans l'URL du widget de la page Direction. |
-| `widgets/feuille-de-route.html` | Nouvelle feuille de route avec la messagerie intégrée : injects mail et téléphone distingués, envoi par la messagerie avec les documents de l'inject, réponses des cellules à traiter sur place (même sur un inject ancien), réaction de la cellule. Remplace `animateur.html` quand la messagerie est installée. |
+| `widgets/direction-v2.html` | La page de la DIRANIM (direction d'animation) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée. Vue d'ensemble avec les échéances en losanges dans la frise (clic : tenue, manquée, à venir) et le tableau des injects en pleine largeur (filtres « À traiter et 30 min / Tous / Joués » et par cellule, Reporter +5 par ligne ; l'état reste pointé par les animateurs). Grandes étapes de la frise : par défaut la colonne Phase des injects ; pour les changer sans toucher au chrono, ajouter une table `Phases` (colonnes Nom en texte, H_plus en numérique = minutes après T0, une ligne par étape). Le nom « v2 » est gardé pour ne pas changer l'adresse du widget dans les documents existants. |
+| `widgets/feuille-de-route.html` | MAESTRO, la feuille de route de chaque animateur (une page par animateur, `?ani=…`), avec la messagerie intégrée : injects mail et téléphone distingués, envoi par la messagerie avec les documents de l'inject, réponses des cellules à traiter sur place (même sur un inject ancien), réaction de la cellule, consignes de la direction. |
 | `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie entre cellules (Rectorat, DSDEN 73, DSDEN 74, animation), accès par lien personnel, étanche par règles d'accès. Voir « Messagerie entre cellules ». |
 | `widgets/composants/pieces-jointes.js` | Composant pièces jointes de la messagerie (envoi, empreinte, lecture avec la clé du lien). |
 | `widgets/composants/entete.js` | Ligne d'en-tête : nom développé de MAESTRO et numéro de version (constante `VERSION`, à incrémenter à chaque mise à jour publiée). |
 | `widgets/composants/etats.js` | Code couleur commun des états d'inject (couleur + symbole) : à venir bleu ○, à lancer orange ▶, en retard rouge !, joué vert ✓, pas de réponse cerclé rouge ?, annulé gris ×. |
-| `widgets/composants/annuaire.js` | Bouton « 📞 Annuaire » en haut des pages (Direction, Feuille de route, Animateur, Messagerie) : liste des numéros avec recherche ; sur la feuille de route, numéro de la cellule destinataire à côté du destinataire de l'inject. Lit la table `Annuaire`. |
+| `widgets/composants/annuaire.js` | Bouton « 📞 Annuaire » en haut des pages (Direction, Feuille de route, Messagerie) : liste des numéros avec recherche ; sur la feuille de route, numéro de la cellule destinataire à côté du destinataire de l'inject. Lit la table `Annuaire`. |
 | `widgets/composants/son.js` | Carillon (son synthétisé dans le navigateur, sans fichier) à l'arrivée d'un message : messagerie (messages reçus par la cellule, ou par l'animation) et feuille de route (nouveau message à répondre). Bouton « 🔔 Son » dans la barre pour couper ou remettre ; le navigateur exige un premier clic dans la page (bouton orange tant que ce n'est pas fait). |
 | `widgets/composants/retours.js` | Retour visuel des boutons : effet d'appui, bouton atténué pendant l'enregistrement, bandeau « ✓ … » de confirmation (rouge en cas d'échec). Ne change pas le comportement des widgets. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
@@ -57,7 +54,7 @@ Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, lic
 | Reponse_a | Texte | vide pour un post ; pour un **commentaire** ou une **note de la communauté**, le Code du post concerné |
 | Cite | Texte | Code d'un post cité : avec un Texte, c'est une **citation** (le post d'origine apparaît dans un cadre) ; sans Texte, c'est un **repost** (« X a reposté ») |
 | H_plus | Numérique | minutes après T0 (14h00 = 0). **Négatif** = post antérieur au début de l'exercice (bruit ambiant de la matinée) |
-| Categorie | Choix | Inject, Bruit (le bruit ambiant peut être masqué dans la régie) |
+| Categorie | Choix | Inject, Bruit (bruit ambiant) |
 | Vues | Numérique | facultatif : nombre de vues affiché sous le post (estimé sinon) |
 | Auteur, Identifiant, Texte, Media, Couleur, Inject_chrono, Notes_animation | Texte | `Media` = description d'une photo ou vidéo fictive |
 | Type_compte | Choix | Média, Particulier, Parent, Témoin, Élu, Syndicat, Rumeur, Institution, Sponsorisé (affiché comme une publicité), **Note** (note de la communauté) |
@@ -76,22 +73,16 @@ Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, lic
 | Debut | Date et heure (Europe/Paris) |
 | Decalage_min | Numérique |
 | Pause, Auto, Engagement_auto | Booléen |
-| Pause_debut | Date et heure (vide) : remplie pendant une pause. À la reprise, la durée de la pause s'ajoute au décalage, pour la régie comme pour la direction : rien ne part en rafale |
+| Pause_debut | Date et heure (vide) : remplie pendant une pause. À la reprise, la durée de la pause s'ajoute au décalage, pour toutes les pages : rien ne part en rafale |
 
 ### 2. Page « Fil » (joueurs)
 1. **Ajouter → Ajouter une page → Personnalisé**, table `Publications`.
 2. Dans le panneau de droite, choisir **Créateur de widget personnalisé** (Custom Widget builder), coller tout le contenu de `widgets/fil.html` dans l'onglet **HTML**, laisser l'onglet JS vide, puis **Prévisualiser** et **Enregistrer**.
    **Recommandé** : utiliser la version hébergée sur GitHub Pages. Dans le panneau du widget, choisir « Saisir une URL personnalisée » et coller :
    `https://majouble.github.io/Plateforme-PMS-Grist/widgets/fil.html`
-   (régie : `https://majouble.github.io/Plateforme-PMS-Grist/widgets/regie.html`). Une mise à jour du code sur `main` est alors prise en compte au prochain rechargement de Grist.
+   Une mise à jour du code sur `main` est alors prise en compte au prochain rechargement de Grist.
 3. Accès du widget : **Lecture de la table**.
 4. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
-
-### 3. Page « Régie » (facultative)
-La page Direction (3 bis) fait tout ce que faisait la régie. Ne garder cette page qu'en secours, et ne pas la laisser ouverte en même temps que la Direction si « Engagement_auto » est coché (l'engagement monterait deux fois plus vite).
-
-1. Nouvelle page avec un widget personnalisé sur `Publications`, code de `widgets/regie.html`, accès **Accès complet au document**.
-2. Conseillé : ajouter sur la même page une vue tableau de `Publications` pour corriger un texte en direct.
 
 ### 3 bis. Page « Direction » (directeur d'animation)
 Tables utilisées (onglets du kit) :
@@ -102,7 +93,7 @@ Tables utilisées (onglets du kit) :
 | `Echeances` | Heure, H_plus, Libelle, Cellule, Source, Etat (Choix : Tenue, Manquée ; vide = automatique), Commentaire | points de situation, audioconférence, points presse |
 | `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANIM 73… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
 
-1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction.html`, accès **Accès complet au document**.
+1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction-v2.html`, accès **Accès complet au document**.
 2. Cinq onglets :
    - **Tour de contrôle** : horloge scénario, frise des injects par cellule avec le trait « maintenant », ce qui part dans les 10 minutes, échéances, charge des cellules (injects reçus en 15 min), remontées, état du fil Nuée ;
    - **Par animateur** : une ligne par animateur sur une heure glissante, pour voir qui est en retard ;
@@ -110,22 +101,18 @@ Tables utilisées (onglets du kit) :
    - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail ;
    - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La page Direction publie aussi elle-même les posts « Prêt » à leur heure (bouton **Nuée : auto / manuel** dans la barre du haut) et fait monter l'engagement. Si elle est fermée, les feuilles de route des animateurs prennent le relais pour la publication (pas pour l'engagement).
 3. Un clic sur un inject ouvre son détail : répliques et relance prévues, **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
-4. L'horloge est **la même que celle de la régie presse** (table `Parametres`) : la pause générale, le décalage et la « Remise à zéro » s'appliquent aux deux. **Remise à zéro** (deuxième clic pour confirmer) remet le filage dans l'état du kit et fixe T0 à maintenant : posts (statut, heure, engagement d'origine, Publie_le vidé), injects (statut, heure réelle, report, notes, constats ; réserve rétablie ; injects ajoutés en direct supprimés), échéances. La messagerie (bouton de la page Admin) et les remontées ne sont pas touchées. L'état d'origine est mémorisé par la page Admin à chaque import du kit (table `Etat_initial`, sans page, invisible hors équipe). Pour garder l'horloge à 14h00 avant de commencer : Remise à zéro puis Pause générale.
+4. L'horloge (table `Parametres`) est **commune à toutes les pages** : la pause générale, le décalage et la « Remise à zéro » s'appliquent partout. **Remise à zéro** (deuxième clic pour confirmer) remet le filage dans l'état du kit et fixe T0 à maintenant : posts (statut, heure, engagement d'origine, Publie_le vidé), injects (statut, heure réelle, report, notes, constats ; réserve rétablie ; injects ajoutés en direct supprimés), échéances. La messagerie (bouton de la page Admin) et les remontées ne sont pas touchées. L'état d'origine est mémorisé par la page Admin à chaque import du kit (table `Etat_initial`, sans page, invisible hors équipe). Pour garder l'horloge à 14h00 avant de commencer : Remise à zéro puis Pause générale.
 5. Statut automatique : un inject non pointé passe « À lancer » à son heure, puis « En retard » 2 minutes après. Si les animateurs ne pointent pas leurs injects, décocher **Pointage par les animateurs** : tout inject passé est alors considéré comme joué à l'heure prévue.
 6. Le formulaire du bas sert aussi à **envoyer une consigne** à un animateur (liste « Consigne pour »).
 
-### 3 ter. Page « Feuille de route » (animateurs)
-1. Nouvelle page, widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/animateur.html`, accès **Accès complet au document**. Une seule page suffit : chaque animateur choisit son nom en haut (DIRANIM, ANIM 73, ANIM 74, ANIM ACAD, ANIM RENFORT, tels qu'écrits dans la colonne Animateur) (le choix est mémorisé sur son poste). Pour figer le code, ajouter `?ani=ANIM%2073` à l'URL (une page par animateur). **Recommandé** : la page Admin (section 3) propose une page « Feuille de route · <code> » par animateur de la colonne Animateur (`feuille-de-route.html?ani=…`). Sur une telle page, le choix d'animateur est figé et rien n'est partagé avec les autres pages du poste (animateur choisi, messages lus, vue de la liste) : deux feuilles de route ouvertes sur un même ordinateur ne se gênent plus.
+### 3 ter. Pages « Feuille de route » (animateurs)
+1. La page Admin (section 3) crée une page « Feuille de route · <code> » par animateur de la colonne Animateur (DIRANIM, ANIM 73, ANIM 74, ANIM ACAD, ANIM RENFORT…) : widget personnalisé sur la table `Injects`, URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/feuille-de-route.html?ani=ANIM%2073`, accès **Accès complet au document**. Chaque page a son propre lien et rien n'est partagé avec les autres pages du poste (animateur, messages lus, vue de la liste) : deux feuilles de route ouvertes sur un même ordinateur ne se gênent pas.
 
-   **Avec la messagerie** : remplacer `animateur.html` par `feuille-de-route.html` dans l'URL du widget (même accès complet). La page montre en haut les messages des cellules à traiter, la plus ancienne d'abord : réponse sur l'inject du jour, sur un inject ancien (bandeau orange « Réponse à un inject précédent ») ou nouveau sujet adressé à un de ses personnages (rattaché au dernier échange avec ce contact). Un inject « Mail » part par la messagerie (bouton « Envoyer ») avec les documents de l'inject joints d'office ; un inject téléphone se pointe « Appel passé ». La réaction de la cellule s'écrit sur chaque carte (colonne `Note_animateur`). Pour un mail, l'objet et le texte se modifient sur la carte avant l'envoi : le message part tel qu'il est écrit, le texte du chrono ne change pas. Sur la carte d'un inject pas encore joué, le sélecteur « ✉ Mail / 📞 Téléphone » change son moyen (colonne `Moyen`). Le bouton « + Nouvel inject » ajoute un inject au chrono de l'animateur (contact joué, cellule, mail ou téléphone, texte, pièce jointe) : joué tout de suite (un mail part par la messagerie) ou planifié à une heure scénario. Les messages adressés à un contact qu'aucun animateur ne joue restent dans la page Messagerie.
+   La page montre en haut les messages des cellules à traiter, la plus ancienne d'abord : réponse sur l'inject du jour, sur un inject ancien (bandeau orange « Réponse à un inject précédent ») ou nouveau sujet adressé à un de ses personnages (rattaché au dernier échange avec ce contact). Un inject « Mail » part par la messagerie (bouton « Envoyer ») avec les documents de l'inject joints d'office ; un inject téléphone se pointe « Appel passé ». La réaction de la cellule s'écrit sur chaque carte (colonne `Note_animateur`). Pour un mail, l'objet et le texte se modifient sur la carte avant l'envoi : le message part tel qu'il est écrit, le texte du chrono ne change pas. Sur la carte d'un inject pas encore joué, le sélecteur « ✉ Mail / 📞 Téléphone » change son moyen (colonne `Moyen`). Le bouton « + Nouvel inject » ajoute un inject au chrono de l'animateur (contact joué, cellule, mail ou téléphone, texte, pièce jointe) : joué tout de suite (un mail part par la messagerie) ou planifié à une heure scénario. Les messages adressés à un contact qu'aucun animateur ne joue restent dans la page Messagerie.
    Liste de gauche : « Les miens » montre ses injects et, en grisé léger, la régulation en réserve de ses cellules (lecture seule, à jouer sur consigne de la DIRANIM) ; « Toute la cellule » ajoute, en gris, les injects des autres animateurs de ses cellules (cellules où l'on a au moins 3 injects : ANIM RENFORT suit la 73 et la 74). Un clic ouvre la carte en lecture seule.
    Messages **hors inject** : un message d'une cellule adressé à un interlocuteur qu'aucun animateur n'a encore joué (« autre interlocuteur ») arrive dans « À répondre » chez tous les animateurs qui suivent cette cellule (pour la 74 : ANIM 74 et ANIM RENFORT), avec le badge ✉. Le premier qui répond (au nom de cet interlocuteur) ou classe le retire chez les autres. Le menu « Rattacher à un inject » donne au fil le n° d'un inject de la cellule : il passe alors à l'animateur de cet inject.
-2. Trois colonnes :
-   - **à gauche, Mes injects** : la liste compacte, avec un filtre par cellule joueuse (Toutes, Rectorat, DSDEN 73, DSDEN 74) quand l'animateur en sert plusieurs. Un clic affiche l'inject au centre ;
-   - **au centre, l'inject à jouer** : heure, délai, qui l'on joue, qui l'on contacte, le texte, les attendus, puis en bleu **Si la cellule demande** (répliques cohérentes avec la fiche de vérité) et en orange **Si elle ne réagit pas** (relance). Boutons **Joué maintenant** (horodaté), **Pas de réponse**, **Reporter +5**, et le champ **Réaction de la cellule** que la direction voit. En dessous : **Signaler à la direction** ;
-   - **à droite, Ce que la cellule a reçu** : un onglet par cellule (par défaut celle de l'inject en cours), avec la source de chaque élément (**Moi**, **Autre animateur**, **Nuée**) et les réactions notées. Filtres Tout, Injects animateurs, Posts Nuée, Mes injects. Les posts Nuée affichés sont ceux qui visent la cellule, plus les posts « TOUS » hors bruit ambiant.
-3. En haut : les consignes de la direction (bouton **Lu**).
-4. Sur téléphone, l'inject à jouer passe en premier.
+2. En haut, les consignes de la direction ; dans la colonne de gauche, **Signaler à la direction** (table `Remontees`).
+3. Sur téléphone, la liste passe sous l'inject à jouer.
 
 ### 4. Règles d'accès (indispensable)
 Le lien public donne accès à tout le document. Sans ces règles, les joueurs verraient les publications à venir.
@@ -195,12 +182,12 @@ Côté joueurs, le fil reprend la mise en page d'un fil social classique (menu �
 
 ## Commentaires
 
-Un commentaire est une ligne comme les autres de `Publications`, avec dans `Reponse_a` le Code du post commenté. Il suit donc le même circuit : statut, heure `H_plus`, publication automatique par la régie, règle d'accès.
+Un commentaire est une ligne comme les autres de `Publications`, avec dans `Reponse_a` le Code du post commenté. Il suit donc le même circuit : statut, heure `H_plus`, publication automatique par la page Direction, règle d'accès.
 
 - Dans le fil, chaque post affiche ses deux derniers commentaires publiés, reliés par un filet, puis « Afficher les N réponses ». Un clic sur un post ouvre la vue détaillée avec tous les commentaires ; la flèche ← ramène au fil.
 - Un commentaire dont le post n'est pas encore publié reste invisible jusqu'à la publication du post.
 - Le compteur de réponses affiche le plus grand des deux nombres : la colonne `Reponses` (volume simulé) ou le nombre de commentaires réellement publiés.
-- Pour improviser un commentaire en direct : ajouter une ligne avec `Reponse_a` = Code du post, puis **Publier** dans la régie. La case « masquer les commentaires » allège la liste de la régie.
+- Pour improviser un commentaire en direct : ajouter une ligne avec `Reponse_a` = Code du post, puis **Publier maintenant** dans l'onglet Presse Nuée de la page Direction.
 
 ## Notes de la communauté, citations et reposts
 
@@ -210,16 +197,16 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 
 ## Dépannage
 
-- **Le fil joueur reste vide alors que la régie publie** : presque toujours, l'accès du widget n'a pas été accordé. Panneau de droite du widget → **Accès** → « Lecture de la table » → **Accepter** (régie : « Accès complet au document »). Après 5 secondes sans données, le fil affiche lui-même ce rappel. Vérifier aussi que la source du widget est bien la table `Publications`, sans filtre ni « Sélectionner par ».
+- **Le fil joueur reste vide alors que la Direction publie** : presque toujours, l'accès du widget n'a pas été accordé. Panneau de droite du widget → **Accès** → « Lecture de la table » → **Accepter** (Direction : « Accès complet au document »). Après 5 secondes sans données, le fil affiche lui-même ce rappel. Vérifier aussi que la source du widget est bien la table `Publications`, sans filtre ni « Sélectionner par ».
 - **Diagnostic** : ajouter `?debug=1` à l'URL du widget (`…/widgets/fil.html?debug=1`). Le fil affiche le nombre de lignes reçues, les statuts trouvés et les noms de colonnes.
 - **Accents cassés** : réimporter depuis le fichier `.xlsx`. Les widgets tolèrent un statut abîmé (« PubliÃ© » est reconnu comme « Publié »).
 
 ## Points de vigilance
 - **Noms fictifs** : tous les comptes sont inventés (Alpes Info 24, L'Écho des Alpes, Radio Cimes, InfoAlerte France…). Les lieux et établissements suivent le chrono v3 (La Plagne, RD221, Mâcot, collège La Garenne, école Laurent Molliex) ; les personnes restent fictives. Les médias restent fictifs pour ne pas attribuer de fausses publications à de vrais médias, et les comptes institutionnels sont marqués « exercice ».
-- **Cohérence avec le chrono** : la colonne `Inject_chrono` indique l'inject auquel chaque publication fait écho. Si l'animation régule le chrono (retard), reporter le même décalage dans la régie.
+- **Cohérence avec le chrono** : la colonne `Inject_chrono` indique l'inject auquel chaque publication fait écho. Si l'animation régule le chrono (retard), reporter le même décalage dans l'onglet Presse Nuée de la page Direction.
 - **Pièges volontaires** : deux fausses informations (InfoAlerte France à H+44 et H+94), un chiffre non officiel de la mairie (H+73), des mineurs filmés (H+71), un décès appris par les collègues sur les réseaux (H+76). À relier à la grille d'observation (« communication »).
-- **Test à blanc** conseillé avec un compte lecteur et un poste régie, en avançant avec le bouton +5 de l'horloge scénario pour faire partir les publications sans attendre. Remettre ensuite les statuts à « Prêt » et vider `Publie_le` avant le jour J.
-- Le widget de régie charge `grist-plugin-api.js` depuis docs.getgrist.com. Sur une instance Grist interne sans accès Internet, remplacer cette adresse par celle de l'instance (`https://<instance>/grist-plugin-api.js`) dans les deux widgets.
+- **Test à blanc** conseillé avec un compte lecteur et un poste Direction, en avançant avec le bouton +5 de l'horloge scénario pour faire partir les publications sans attendre. Remettre ensuite les statuts à « Prêt » et vider `Publie_le` avant le jour J.
+- Les widgets chargent `grist-plugin-api.js` depuis docs.getgrist.com. Sur une instance Grist interne sans accès Internet, remplacer cette adresse par celle de l'instance (`https://<instance>/grist-plugin-api.js`) dans chaque widget.
 
 ### Annuaire téléphonique
 1. Page Admin, section 4 : **Installer ce qui manque** ajoute la table `Annuaire` (Cellule, Nom, Fonction, Telephone, Remarque, Visible_par), sa page, et 4 règles d'accès : l'équipe voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans `Visible_par` (liste ACAD, 73, 74 : les interlocuteurs qui l'animent), sans pouvoir rien modifier. `Visible_par` sans cellule = équipe seulement. On peut aussi y citer des animateurs (ANIM 73, DIRANIM… ; choix ajoutés par « Installer ce qui manque ») : la ligne n'est alors montrée qu'à ces animateurs sur leur feuille de route (sans animateur cité : tous). Ce tri entre animateurs est un filtre d'affichage du widget, pas une règle d'accès, car tous les animateurs partagent l'accès « équipe ». Modèle fourni : interlocuteurs simulés visibles de la cellule qu'ils animent, numéros d'une cellule visibles des deux autres, numéros des animateurs pour l'équipe seulement. Depuis la 1.5.0, le même bouton retire l'ancienne règle `Visible_joueurs` et place la nouvelle avant la lecture accordée aux cellules.
