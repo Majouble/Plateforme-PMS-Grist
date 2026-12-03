@@ -5,6 +5,7 @@
 //   numeroPour(cellule, destinataire) → {nom, fonction, telephone} si l'intitulé du destinataire désigne clairement
 //     une ligne de la cellule (même nom ou même fonction, ou nom contenu mot pour mot), sinon null.
 //   Un élément portant data-annuaire="texte" ouvre l'annuaire, la recherche préremplie avec ce texte.
+//   Après chaque lecture de la table, l'événement « annuaire-charge » est émis sur document.
 //   animateur(code) : la page dit quel animateur l'utilise (ANIM 73…). Une ligne dont Visible_par cite au moins un
 //     animateur n'est montrée qu'aux animateurs cités ; sans animateur cité, tous les animateurs la voient.
 //     Ce tri est fait par le widget (tous les animateurs entrent avec le même accès « équipe ») : c'est un
@@ -55,6 +56,8 @@
     } catch (e) { donnees = []; }
     poserBouton();
     if (fenetre && !fenetre.hidden) dessiner();
+    // prévient la page (la feuille de route affiche les numéros sur ses cartes)
+    document.dispatchEvent(new CustomEvent("annuaire-charge"));
   }
 
   function poserBouton() {

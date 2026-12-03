@@ -136,6 +136,21 @@
   .bandeau-joue b { font-weight:800; } .bandeau-joue button { margin-left:auto; min-height:36px; }
   .voisin.suivant { background:#fff; border:1px solid #9FB0DC; padding:10px 14px; }
   .voisin.suivant .ouvrir { margin-left:auto; font-weight:700; color:#2346A0; }
+  /* Commentaires des observateurs (table Commentaires), en direct sur la carte */
+  .obs { margin-top:12px; background:#F7F5FC; border-radius:8px; padding:10px 12px; }
+  .obs .c { margin-top:6px; font-size:14px; white-space:pre-wrap; }
+  .obs .p { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; background:#4B2A86; color:#fff; }
+  /* Téléphone : une seule carte, celle du prochain appel, avec le numéro en grand */
+  .appel-mobile { display:none; }
+  @media (max-width:560px) {
+    .barre { padding:6px 10px; gap:6px 10px; } #role, .barre label.lbl { display:none; }
+    main { padding:10px; gap:10px; } .carte { padding:12px; } .bandeau-joue { margin:-12px -12px 12px; }
+    .voisin.avant { display:none; }
+    .appel-mobile { display:flex; flex-direction:column; gap:4px; margin-top:8px; }
+    .appel-mobile .tel-grand { display:block; text-align:center; font-size:24px; font-weight:800; padding:12px; border-radius:10px; background:#0A5F54; color:#fff; text-decoration:none; margin-top:6px; }
+    .ligne-qui.avec-mobile { display:none; }
+    .actions .d { width:100%; } .actions .d button { flex:1 1 auto; min-height:52px; }
+  }
 </style>
 </head>
 <body>
@@ -187,7 +202,8 @@
 //           ajout d'un inject en direct ou planifié ;
 //           relais du moteur de publication Nuée.
 // Utilise : tables Injects (chrono), Parametres (horloge), Remontees (consignes et signalements), Publications (relais Nuée),
-//           Annuaire (rôles simulés : lignes ANIM avec Joue_par), et si la messagerie est installée : Messages et Documents. Composant composants/pieces-jointes.js.
+//           Annuaire (rôles simulés : lignes ANIM avec Joue_par), Commentaires (observateurs, si la table existe),
+//           et si la messagerie est installée : Messages et Documents. Composant composants/pieces-jointes.js.
 //           Accès requis : complet. Code animateur par la liste, par ?ani=ANIM%2074 ou mémorisé sur le poste.
 // Rattachement d'un message de cellule à un inject : 1) son n° d'inject, 2) celui de son fil, 3) sinon le contact
 // à qui il est adressé (A_nom) comparé aux émetteurs de mes injects : dernier inject joué avec ce contact (« nouveau sujet »).
@@ -202,7 +218,7 @@ const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73
 const estDirection = c => ["diranim", "ani 1"].includes(String(c ?? "").trim().toLowerCase());
 
 // ---------- état ----------
-let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [], roles: [] };
+let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [], roles: [], com: [] };
 let ani = null, sel = null, ouvert = null, lus = new Set(), sigCorps = "";
 let justeJoue = null;             // inject validé à l'instant sur cette page : il reste affiché en vert, avec « Annuler »
 const brouillons = {}, notes = {}, mails = {};      // mails : {objet, texte} modifiés avant l'envoi, par inject                       // saisies en cours, conservées entre deux rafraîchissements
@@ -372,6 +388,21 @@ function telCible(r) {
   // pas de ligne qui corresponde clairement : on ouvre l'annuaire de la cellule plutôt que d'afficher un numéro au hasard
   return window.Annuaire && cel(r) !== "TOUS" && Annuaire.lignes().length ? ` <button type="button" class="lien" data-ouvrir="annuaire" data-annuaire="${esc(CEL[cel(r)] || "")}" style="margin-left:8px">📞 Annuaire</button>` : "";
 }
+// commentaires des observateurs sur cet inject (page Observateur), visibles en direct
+const commentairesDe = r => D.com.filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || celMsg(c.Cellule) === cel(r))).sort((a, b) => (toSec(a.Heure) || 0) - (toSec(b.Heure) || 0));
+function blocObservateurs(r) {
+  const l = commentairesDe(r); if (!l.length) return "";
+  return `<div class="obs"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>Observateurs</b><span class="lbl" style="font-weight:500">en direct, depuis leur téléphone</span></div>
+    ${l.map(c => `<div class="c"><span class="p">${esc(c.Auteur || "Observateur")}</span> <span class="lbl">${heure(c.Heure)}</span> ${esc(c.Texte)}</div>`).join("")}</div>`;
+}
+// Téléphone : « Vous jouez … / Vous appelez … » et le numéro en grand, à toucher pour appeler
+function appelMobile(r) {
+  const n = window.Annuaire && cel(r) !== "TOUS" ? Annuaire.numeroPour(cel(r), r.Destinataire) : null;
+  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || CEL[cel(r)];
+  return `<div class="appel-mobile"><span class="lbl">Vous jouez</span><b style="font-size:17px">${esc(r.Emetteur)}</b>
+    <span class="lbl" style="margin-top:4px">${moyen(r) === "mail" ? "Vous écrivez à" : "Vous appelez"}</span><b style="font-size:17px">${esc(cible)}</b>
+    ${moyen(r) === "tel" && n ? `<a class="tel-grand num" href="tel:${esc(n.lien)}">📞 ${esc(n.telephone)}</a>` : ""}</div>`;
+}
 function carteInject(r, H, titre, ms) {
   const s = statut(r, H), joue = fait(s), d = H == null ? null : Math.round(echeance(r) - H), m = moyen(r);
   const quand = joue ? (s === "annule" ? "Annulé" : r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
@@ -390,13 +421,15 @@ function carteInject(r, H, titre, ms) {
   return `<div class="carte bloc ${joue ? (s === "annule" ? "histo" : "valide") : d != null && d < 0 ? "retard" : "prochain"}">${bandeau}<div class="titre"><span class="lbl">${titre}</span><span class="droite lbl" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">n°${esc(r.N)} · ${joue ? (m === "mail" ? '<b style="color:#2346A0">✉ Mail</b>' : m === "tel" ? '<b style="color:#0A5F54">📞 Téléphone</b>' : esc(r.Moyen))
       : `<span class="bascule" role="group" aria-label="Moyen de l'inject">${[["Mail", "✉ Mail", "mail"], ["Téléphone", "📞 Téléphone", "tel"]].map(([v, l, k]) => `<button type="button" data-act="moyen" data-moyen="${v}" data-id="${r.id}" aria-pressed="${m === k}">${l}</button>`).join("")}</span>`} <span class="pillc c-${cel(r)}">${esc(CEL[cel(r)])}</span></span></div>
     <div class="titre" style="margin-top:2px"><span class="grand num">${hhmm(T0_SCENARIO + echeance(r))}</span><span style="font-weight:700;color:${joue ? "#8A919C" : d != null && d < 0 ? "#C8102E" : "#5F6672"}">${quand}</span></div>
-    <p style="margin:6px 0 0" title="Vous jouez ${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b>${joue ? "" : telCible(r)}</p>
+    ${joue ? "" : appelMobile(r)}
+    <p class="ligne-qui${joue ? "" : " avec-mobile"}" style="margin:6px 0 0" title="Vous jouez ${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b>${joue ? "" : telCible(r)}</p>
     ${joue ? bulles(r, ms) : envoiPossible ? editeurMail(r) : `<p class="txt">${esc(r.Inject)}</p>`}
     ${!joue && r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500">${esc(r.Attendus)}</span></p>` : ""}
     ${!joue && r.Repliques ? `<div class="aide"><span><b>Si la cellule demande :</b> ${esc(r.Repliques)}</span></div>` : ""}
     ${!joue && r.Relance ? `<div class="aide rel"><span><b>Si elle ne réagit pas :</b> ${esc(r.Relance)}</span></div>` : ""}
     ${!joue && envoiPossible ? `<div data-place="zoneEnvoi" style="margin-top:10px"></div>` : ""}
     ${blocNote(r, joue)}
+    ${blocObservateurs(r)}
     ${actions ? `<div class="actions">${!joue ? `<span class="lbl" style="font-weight:500">${D.cols.has("Note_animateur") ? "La réaction peut aussi s'écrire après validation." : ""}</span>` : ""}<span class="d">${actions}</span></div>` : ""}</div>`;
 }
 
@@ -473,7 +506,7 @@ function rendre() {
   const apres = !ref ? null : choisi && !suiteDuValide ? ordre[iRef + 1] || null : ordre.slice(iRef + 1).find(r => !fait(statut(r, H))) || ordre.find(r => r !== ref && !fait(statut(r, H))) || null;
   suivreListe(choisi || lu || prochain);
   const sig = JSON.stringify([avant && [avant.id, avant.Statut], apres && [apres.id, apres.Statut], ani, sel, justeJoue, vueListe, lu && [lu.Statut, lu.Heure_reelle], mOuvert && mOuvert.id, att.map(m => m.id), choisi && [choisi.Statut, choisi.Heure_reelle], prochain && prochain.id,
-    [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0)), window.Annuaire && Annuaire.lignes().map(a => a.Cellule + a.Telephone + a.Nom + a.Fonction).join()]);
+    [...rattache.parInj.values()].flat().map(m => m.id), D.cols.has("Note_animateur") && mes.map(r => r.Note_animateur), D.com.map(c => c.id), choisi ? null : prochain && Math.round(echeance(prochain) - (H || 0)), window.Annuaire && Annuaire.lignes().map(a => a.Cellule + a.Telephone + a.Nom + a.Fonction).join()]);
   if (sig === sigCorps) return;                // rien de neuf : on ne touche pas aux saisies en cours
   sigCorps = sig;
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.cle : null;
@@ -737,20 +770,24 @@ let occupe = false;
 async function charger() {
   if (occupe) return; occupe = true;
   try {
-    const [inj, rem, par, msg, docs, ann] = await Promise.all([lire("Injects"), lire("Remontees"), lire("Parametres"), lire("Messages"), lire("Documents"), lire("Annuaire")]);
+    const [inj, rem, par, msg, docs, ann, com] = await Promise.all([lire("Injects"), lire("Remontees"), lire("Parametres"), lire("Messages"), lire("Documents"), lire("Annuaire"), lire("Commentaires")]);
     if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
     const ordre = (a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0);
     D.inj = inj.filter(r => !norm(r.Statut).startsWith("reserv")).sort(ordre); D.cols = inj.cols;
     D.reg = inj.filter(r => norm(r.Statut).startsWith("reserv")).sort(ordre);       // régulation en réserve : lecture seule
     D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
     D.P = par && par[0] || null;
-    D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs); D.roles = rolesDe(ann);
+    D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs); D.roles = rolesDe(ann); D.com = com || [];
     remplirChoix(); rendre();
     const pub = await lire("Publications"); if (await moteurNuee(pub, D.P)) D.pub = pub;
   } finally { occupe = false; }
 }
 grist.ready({requiredAccess: "full"});
 grist.onRecords(() => charger());
+// les numéros de l'annuaire arrivent après le premier affichage : on redessine seulement s'ils ont changé
+let sigAnnuaire = "";
+document.addEventListener("annuaire-charge", () => { const s = JSON.stringify(Annuaire.lignes().map(l => [l.Cellule, l.Nom, l.Fonction, l.Telephone]));
+  if (s !== sigAnnuaire) { sigAnnuaire = s; sigCorps = ""; rendre(); } });
 charger();
 setInterval(charger, PERIODE_MS);
 setInterval(() => barre(minutesScenario()), 1000);
