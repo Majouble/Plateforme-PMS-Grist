@@ -627,6 +627,12 @@ function expediteur(m) {                    // libellé De d'un message
   const c = celDe(m.De_cellule);
   return c === "ANIM" ? String(m.De_nom || "Interlocuteur extérieur") : String(m.De_nom || NOM[c]);
 }
+// adresse fictive d'un rôle joué par l'animation (colonne Adresse_fictive de l'annuaire), affichée à côté de son nom
+function adresseDe(nom) {
+  if (!window.Annuaire) return "";
+  const n = norm(nom), l = Annuaire.lignes().find(x => String(x.Cellule || "").trim().toUpperCase() === "ANIM" && norm(x.Nom) === n);
+  return l ? String(l.Adresse_fictive || "").trim() : "";
+}
 function destinatairesDe(m) {               // {a: [noms], cc: [noms]} tels qu'affichés
   const a = listeDe(m.A_liste), cc = listeDe(m.Cc_liste);
   if (a.length) return {a, cc};
@@ -693,7 +699,7 @@ function rendreLecture(m) {
   const d = destinatairesDe(m), c = celDe(m.De_cellule), t = decouper(m.Texte);
   const type = c === "ANIM" ? "extérieur, joué par l'animation" : c === moi.cellule ? "votre cellule" : "cellule de l'exercice";
   L.innerHTML = `<div class="entetes"><div class="objet">${esc(m.Objet || "(sans objet)")}</div>
-    <div class="grilleE"><span class="lbl">De</span><span><b>${esc(expediteur(m))}</b> <span class="lbl" style="font-weight:500;display:inline">${esc(type)}</span></span>
+    <div class="grilleE"><span class="lbl">De</span><span><b>${esc(expediteur(m))}</b>${c === "ANIM" && adresseDe(expediteur(m)) ? ` &lt;${esc(adresseDe(expediteur(m)))}&gt;` : ""} <span class="lbl" style="font-weight:500;display:inline">${esc(type)}</span></span>
       <span class="lbl">À</span><span>${esc(d.a.join(", "))}</span>
       ${d.cc.length ? `<span class="lbl">Cc</span><span>${esc(d.cc.join(", "))}</span>` : ""}
       <span class="lbl">Date</span><span class="num">${heure(m.Heure)}</span></div></div>

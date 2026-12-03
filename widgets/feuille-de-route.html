@@ -187,7 +187,7 @@
 //           ajout d'un inject en direct ou planifié ;
 //           relais du moteur de publication Nuée.
 // Utilise : tables Injects (chrono), Parametres (horloge), Remontees (consignes et signalements), Publications (relais Nuée),
-//           et si la messagerie est installée : Messages et Documents. Composant composants/pieces-jointes.js.
+//           Annuaire (rôles simulés : lignes ANIM avec Joue_par), et si la messagerie est installée : Messages et Documents. Composant composants/pieces-jointes.js.
 //           Accès requis : complet. Code animateur par la liste, par ?ani=ANIM%2074 ou mémorisé sur le poste.
 // Rattachement d'un message de cellule à un inject : 1) son n° d'inject, 2) celui de son fil, 3) sinon le contact
 // à qui il est adressé (A_nom) comparé aux émetteurs de mes injects : dernier inject joué avec ce contact (« nouveau sujet »).
@@ -202,7 +202,7 @@ const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73
 const estDirection = c => ["diranim", "ani 1"].includes(String(c ?? "").trim().toLowerCase());
 
 // ---------- état ----------
-let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [] };
+let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [], roles: [] };
 let ani = null, sel = null, ouvert = null, lus = new Set(), sigCorps = "";
 let justeJoue = null;             // inject validé à l'instant sur cette page : il reste affiché en vert, avec « Annuler »
 const brouillons = {}, notes = {}, mails = {};      // mails : {objet, texte} modifiés avant l'envoi, par inject                       // saisies en cours, conservées entre deux rafraîchissements
@@ -254,6 +254,20 @@ function statut(r, H) {
 }
 const fait = s => s === "joue" || s === "annule";
 
+// ---------- rôles simulés (annuaire) ----------
+// Lignes ANIM de l'annuaire dont Joue_par est rempli : le rôle (Nom) est joué par ces animateurs.
+// Joue_par accepte un texte (« ANIM 74 », « ANIM 74, ANIM RENFORT ») ou une liste de choix Grist.
+function rolesDe(lignesAnnuaire) {
+  return (lignesAnnuaire || []).filter(l => celMsg(l.Cellule) === "ANIM").map(l => {
+    const jp = Array.isArray(l.Joue_par) ? l.Joue_par.filter(x => x !== "L") : String(l.Joue_par ?? "").split(/[,;]/);
+    return {nom: String(l.Nom ?? "").trim(), joue_par: jp.map(x => String(x).trim()).filter(Boolean), adresse: String(l.Adresse_fictive ?? "").trim()};
+  }).filter(r => r.nom && r.joue_par.length);
+}
+function roleDe(nom) {
+  const n = norm(nom); if (!n) return null;
+  return D.roles.find(r => norm(r.nom) === n) || D.roles.find(r => { const e = norm(r.nom); return e.startsWith(n) || n.startsWith(e); }) || null;
+}
+
 // ---------- messages rattachés à mes injects ----------
 // Renvoie Map(id inject → [messages]) et la liste des messages de cellule en attente de réponse (les plus anciens d'abord).
 function rattacher(mes) {
@@ -265,13 +279,18 @@ function rattacher(mes) {
     const c = mes.filter(r => { const e = norm(r.Emetteur); return e && (e === n || e.startsWith(n) || n.startsWith(e)); });
     const joues = c.filter(r => r.Heure_reelle).sort((a, b) => toSec(b.Heure_reelle) - toSec(a.Heure_reelle));
     return joues[0] || null; };
-  // Hors inject : message d'une cellule que je suis, adressé à un interlocuteur qu'aucun animateur n'a encore joué.
-  // Il va à tous les animateurs de cette cellule ; le premier qui répond ou classe le retire chez les autres.
-  const suivies = cellulesSuivies(mes), libres = new Map();
+  // Hors inject : message d'une cellule adressé à un interlocuteur qu'aucun animateur n'a encore joué.
+  // - Rôle de l'annuaire (ligne ANIM avec Joue_par) : il va aux animateurs qui jouent ce rôle.
+  // - Rôle non identifié (absent de l'annuaire, « Autre destinataire… » de la boîte mail) : il va à la direction (DIRANIM).
+  // - Annuaire sans rôles (ancien kit) : il va à tous les animateurs de la cellule, comme avant.
+  // Le premier qui répond ou classe le retire chez les autres.
+  const suivies = cellulesSuivies(mes), libres = new Map(), avecRoles = D.roles.length > 0;
   const dejaJoue = nom => { const n = norm(nom); return !!n && D.inj.some(r => { const e = norm(r.Emetteur); return r.Heure_reelle && e && (e === n || e.startsWith(n) || n.startsWith(e)); }); };
   D.msg.forEach(m => { const k = Number(m.Fil) || m.id;
-    if (k === m.id && !injDuFil.has(k) && celMsg(m.A_cellule) === "ANIM" && suivies.has(celMsg(m.De_cellule)) && !parContact(m.A_nom) && !dejaJoue(m.A_nom))
-      libres.set(k, {id: "L" + k, N: "", libre: true, Emetteur: String(m.A_nom || "").trim() || "Interlocuteur extérieur", Cellule: celMsg(m.De_cellule), Moyen: "Mail"}); });
+    if (k !== m.id || injDuFil.has(k) || celMsg(m.A_cellule) !== "ANIM" || parContact(m.A_nom) || dejaJoue(m.A_nom)) return;
+    const role = roleDe(m.A_nom);
+    const pourMoi = role ? role.joue_par.some(a => memeAni(a, ani)) : avecRoles ? estDirection(ani) : suivies.has(celMsg(m.De_cellule));
+    if (pourMoi) libres.set(k, {id: "L" + k, N: "", libre: true, role, inconnu: !role && avecRoles, Emetteur: String(m.A_nom || "").trim() || "Interlocuteur extérieur", Cellule: celMsg(m.De_cellule), Moyen: "Mail"}); });
   for (const m of D.msg) {
     let r = null, nouveau = false;
     const n = m.Inject ? String(m.Inject) : injDuFil.get(Number(m.Fil) || m.id);
@@ -326,7 +345,9 @@ function choixRattachement(m, r) {
 function blocReponse(m, dernierJoue) {
   const r = m.inj;
   const contexte = r.libre
-    ? `<div class="ancien"><b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs qui suivent cette cellule (${esc(CEL[r.Cellule] || "")}) le voient : répondez au nom de cet interlocuteur, classez-le, ou rattachez-le à un inject.</div>${choixRattachement(m, r)}`
+    ? `<div class="ancien">${r.inconnu ? `<b>Rôle non identifié</b> : la cellule (${esc(CEL[r.Cellule] || "")}) cherche à joindre « ${esc(r.Emetteur)} », absent de l'annuaire. Répondez au nom de ce rôle, classez le message, ou rattachez-le à un inject.`
+        : r.role ? `<b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} », rôle que vous jouez (annuaire${r.role.joue_par.length > 1 ? " : " + esc(r.role.joue_par.join(", ")) : ""}). Répondez au nom de ce rôle, classez le message, ou rattachez-le à un inject.`
+        : `<b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs qui suivent cette cellule (${esc(CEL[r.Cellule] || "")}) le voient : répondez au nom de cet interlocuteur, classez-le, ou rattachez-le à un inject.`}</div>${choixRattachement(m, r)}`
     : m.nouveau
     ? `<div class="ancien"><b>Nouveau sujet</b> adressé à ${esc(m.A_nom)}. Rattaché à votre dernier échange avec ce contact : <b>n°${esc(r.N)}</b>, joué à ${heure(r.Heure_reelle)}.</div>`
     : dernierJoue && dernierJoue.id !== r.id && r.Heure_reelle ? `<div class="ancien"><b>Réponse à un inject précédent</b> : n°${esc(r.N)}, joué à ${heure(r.Heure_reelle)}. Vous jouiez ${esc(r.Emetteur)}.</div>` : "";
@@ -632,7 +653,7 @@ function ouvrirNv() {
   const H = minutesScenario();
   $("nvCel").innerHTML = [...JOUEURS, "TOUS"].map((c, i) => `<label><input type="radio" name="nvCel" value="${c}"${i === 0 ? " checked" : ""}> ${CEL[c]}</label>`).join("");
   const mes = D.inj.filter(r => memeAni(r.Animateur, ani));
-  const noms = [...new Set(mes.map(r => String(r.Emetteur || "").trim()).filter(Boolean))].sort();
+  const noms = [...new Set([...mes.map(r => String(r.Emetteur || "").trim()), ...D.roles.filter(x => x.joue_par.some(a => memeAni(a, ani))).map(x => x.nom)].filter(Boolean))].sort();
   $("contacts").innerHTML = noms.map(n => `<option value="${esc(n)}">`).join("");
   $("nvDe").value = ""; $("nvTexte").value = ""; $("nvInfo").hidden = true;
   $("nvHeure").value = H == null ? "" : hhmm(T0_SCENARIO + Math.ceil(H) + 5);
@@ -712,14 +733,14 @@ let occupe = false;
 async function charger() {
   if (occupe) return; occupe = true;
   try {
-    const [inj, rem, par, msg, docs] = await Promise.all([lire("Injects"), lire("Remontees"), lire("Parametres"), lire("Messages"), lire("Documents")]);
+    const [inj, rem, par, msg, docs, ann] = await Promise.all([lire("Injects"), lire("Remontees"), lire("Parametres"), lire("Messages"), lire("Documents"), lire("Annuaire")]);
     if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
     const ordre = (a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0);
     D.inj = inj.filter(r => !norm(r.Statut).startsWith("reserv")).sort(ordre); D.cols = inj.cols;
     D.reg = inj.filter(r => norm(r.Statut).startsWith("reserv")).sort(ordre);       // régulation en réserve : lecture seule
     D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
     D.P = par && par[0] || null;
-    D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs);
+    D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs); D.roles = rolesDe(ann);
     remplirChoix(); rendre();
     const pub = await lire("Publications"); if (await moteurNuee(pub, D.P)) D.pub = pub;
   } finally { occupe = false; }

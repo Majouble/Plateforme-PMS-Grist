@@ -437,7 +437,8 @@ const MSG_TABLES = {
   // documents fictifs de l'exercice, déposés une fois par un propriétaire ; l'animation les joint sans fichier local.
   // Aucune règle propre : la règle « toutes les tables » les cache à tout ce qui n'est pas l'équipe.
   // annuaire téléphonique : l'équipe voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans Visible_par
-  Annuaire: [["Cellule", "Choice"], ["Nom", "Text"], ["Fonction", "Text"], ["Telephone", "Text"], ["Remarque", "Text"], ["Visible_par", "ChoiceList"]],
+  // rôles simulés : lignes ANIM dont Joue_par (animateur qui joue le rôle) est rempli ; Adresse_fictive affichée dans la messagerie
+  Annuaire: [["Cellule", "Choice"], ["Nom", "Text"], ["Fonction", "Text"], ["Telephone", "Text"], ["Remarque", "Text"], ["Visible_par", "ChoiceList"], ["Joue_par", "Text"], ["Adresse_fictive", "Text"]],
   Documents: [["Nom", "Text"], ["Inject", "Numeric"], ["Fichier", "Attachments"], ["Fichier_nom", "Text", '$Fichier[0].fileName if $Fichier else ""'], ["Note", "Text"]],
 };
 const PAGES_GARDEES = ["Documents", "Annuaire"];        // tables créées dont la page reste (dépôt des fichiers par un propriétaire)
