@@ -98,10 +98,10 @@
   .it { padding:9px 8px; border-radius:6px; border-top:0; margin-top:2px; }
   .it.sel { background:#EEF0F3; box-shadow:inset 3px 0 0 #15181E; }
   .it.joue { opacity:1; color:#8A919C; } .it.joue b, .it.joue .qui { color:#8A919C; }
-  /* Injects d'un autre animateur de ma cellule (vue « Toute la cellule ») et régulation en réserve : lecture seule. */
+  /* Injects d'un autre animateur de ma cellule (vues « Ma cellule » et « Tous les injects ») et régulation en réserve : lecture seule. */
   .it.autre { color:#8A919C; } .it.autre b, .it.autre .qui { color:#8A919C; font-weight:600; }
   .it.reserve { opacity:.5; } .it.reserve.sel { opacity:1; }
-  #vueListe button { min-height:30px; font-size:13px; }
+  #vueListe { display:flex; width:100%; } #vueListe button { flex:1 1 auto; min-height:30px; font-size:12.5px; padding:0 6px; white-space:nowrap; }
   /* Colonne de gauche : reste visible et défile seule ; elle suit l'inject en cours (voir suivreListe). */
   @media (min-width:761px) {
     #gauche { position:sticky; top:calc(var(--haut-barre, 60px) + 10px); max-height:calc(100vh - var(--haut-barre, 60px) - 24px); }
@@ -182,7 +182,7 @@
 <script>
 // MAESTRO · Feuille de route animateur avec messagerie intégrée.
 // Définit : validation en un geste (réaction de la cellule enregistrée avec « Appel passé » ou « Envoyer », inject joué
-//           qui reste affiché en vert avec Annuler, prochain inject ouvert d'un clic) ; rattachement des messages (dont « hors inject » : partagés par les animateurs de la cellule), rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
+//           qui reste affiché en vert avec Annuler, prochain inject ouvert d'un clic) ; liste filtrée « Mes injects », « Ma cellule » ou « Tous les injects » ; rattachement des messages (dont « hors inject » : partagés par les animateurs de la cellule), rendu de la liste (mes injects, vue « Toute la cellule », régulation en réserve en lecture seule), du bloc « À répondre » et de la carte d'inject ; actions (envoyer, appel passé,
 //           reporter, changer le moyen (mail ou téléphone), répondre, classer, noter la réaction) ;
 //           ajout d'un inject en direct ou planifié ;
 //           relais du moteur de publication Nuée.
@@ -417,7 +417,7 @@ function cellulesSuivies(mes) {
   const n = {}; mes.forEach(r => { const c = cel(r); if (c !== "TOUS") n[c] = (n[c] || 0) + 1; });
   return new Set(Object.keys(n).filter(c => n[c] >= 3));
 }
-let vueListe = "mes"; try { vueListe = localStorage.getItem(CLE_VUE) === "cellule" ? "cellule" : "mes"; } catch (e) {}
+let vueListe = "mes"; try { const v = localStorage.getItem(CLE_VUE); vueListe = ["cellule", "tous"].includes(v) ? v : "mes"; } catch (e) {}
 
 let rattache = {parInj: new Map(), attente: []};
 function rendre() {
@@ -433,15 +433,19 @@ function rendre() {
   $("consignes").innerHTML = cons.map(m => `<div class="consigne"><span class="num" style="font-weight:800">${heure(m.Heure)}</span><b>${esc(m.Auteur || "Direction")}</b>
     <span style="flex:1 1 260px;font-size:16px">${esc(m.Texte)}</span>${lus.has(m.id) ? `<span class="lbl" style="color:#C5CAD3">lu</span>` : `<button type="button" data-lu="${m.id}" style="min-height:34px">Lu</button>`}</div>`).join("");
 
-  // liste : mes injects ; « Toute la cellule » ajoute ceux des autres animateurs de mes cellules ;
+  // liste : mes injects ; « Ma cellule » ajoute ceux des autres animateurs de mes cellules ; « Tous les injects » ajoute
+  // tous les injects des autres animateurs, toutes cellules (lecture seule) ;
   // la régulation en réserve de mes cellules est toujours là, en grisé léger (à jouer seulement sur consigne).
-  const suivies = cellulesSuivies(mes), autres = vueListe === "cellule" ? D.inj.filter(r => !memeAni(r.Animateur, ani) && suivies.has(cel(r))) : [];
+  const suivies = cellulesSuivies(mes);
+  if (vueListe === "cellule" && !suivies.size) vueListe = "mes";
+  const autres = vueListe === "tous" ? D.inj.filter(r => !memeAni(r.Animateur, ani)) : vueListe === "cellule" ? D.inj.filter(r => !memeAni(r.Animateur, ani) && suivies.has(cel(r))) : [];
   const reserve = D.reg.filter(r => suivies.has(cel(r)) || memeAni(r.Animateur, ani));
   const libCel = [...suivies].map(c => CEL[c]).join(" · ");
-  $("vueListe").hidden = !suivies.size;
-  $("vueListe").innerHTML = [["mes", "Les miens", "Mes injects et la régulation de ma cellule"], ["cellule", "Toute la cellule", "Ajoute les injects des autres animateurs : " + libCel]]
+  $("vueListe").innerHTML = [["mes", "Mes injects", "Mes injects et la régulation de ma cellule"], ...(suivies.size ? [["cellule", "Ma cellule", "Ajoute les injects des autres animateurs : " + libCel]] : []),
+    ["tous", "Tous les injects", "Ajoute les injects de tous les autres animateurs, toutes cellules (lecture seule)"]]
     .map(([v, l, tt]) => `<button type="button" data-vue="${v}" aria-pressed="${vueListe === v}" title="${esc(tt)}">${esc(l)}</button>`).join("");
   const plusieurs = new Set([...mes, ...autres].map(cel).filter(c => c !== "TOUS")).size > 1;
+  $("carteListe").querySelector("h2").textContent = {mes: "Mes injects", cellule: "Injects de ma cellule", tous: "Tous les injects"}[vueListe];
   const ligneMienne = r => { const s = enAttente.has(r.id) ? "repondre" : statut(r, H);
     const retard = s === "jouer" && H != null && H - echeance(r) >= TOLERANCE;
     const lib = {repondre: "À répondre", joue: "Joué", annule: "Annulé", jouer: retard ? "En retard" : "À jouer", venir: "À venir"}[s];
