@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nuée · Accueil (exercice)</title>
-<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="https://grist.numerique.gouv.fr/grist-plugin-api.js"></script>
 <style>
   :root { --bg:#fff; --txt:#0f1419; --muted:#536471; --line:#eff3f4; --hover:#f7f9f9; --accent:#1d9bf0; --like:#f91880; --rt:#00ba7c; }
   * { box-sizing:border-box; }
@@ -148,15 +148,23 @@
     <div class="recherche"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 6 6"/></svg>Rechercher</div>
     <button id="son" title="Le navigateur exige un clic pour autoriser le son">🔕 Activer les alertes sonores</button>
     <div class="bloc"><h2>Tendances pour vous</h2><div id="tendances"></div></div>
-    <div class="pied">Nuée est un réseau social fictif créé pour un exercice de gestion de crise. Tous les comptes et contenus sont simulés.</div>
+    <div class="pied">Nuée est un réseau social fictif créé pour un exercice de gestion de crise. Tous les comptes et contenus sont simulés.<br><span id="version"></span></div>
   </aside>
 </div>
 
 <script>
-// Widget « Fil d'actualité » (format fil social) pour Grist.
-// Accès à accorder dans Grist : « Lecture de la table » (panneau du widget → Accès → Accepter).
-// Affiche les lignes dont le Statut est « Publié ». Sous un post ouvert : heure du scénario (Heure_scenario) si la colonne existe. Le masquage des autres lignes pour les joueurs
-// est assuré par la règle d'accès Grist (voir README). Ajouter ?debug=1 à l'URL pour un diagnostic.
+// MAESTRO · page « Fil Nuée » : le réseau social fictif vu par les cellules joueuses (format fil social).
+//
+// Définit : l'affichage du fil (onglets Pour vous / Abonnements, post ouvert avec ses réponses, tendances, son des nouveaux posts).
+//   Rien n'est écrit dans Grist : la page est en lecture seule.
+// Utilise : grist.onRecords (table Publications, « Lecture de la table » à accorder : panneau du widget → Accès → Accepter),
+//   grist.docApi.getAccessToken (jeton de lecture pour afficher les pièces jointes de la colonne Image).
+//   Seules les lignes au Statut « Publié » sont affichées. Le masquage des autres lignes pour les joueurs
+//   est assuré par la règle d'accès Grist (voir README), pas par cette page.
+// Heures : heure du scénario (colonne formule Heure_scenario) si elle existe, sinon heure réelle, toujours à l'heure de Paris.
+// Ajouter ?debug=1 à l'URL pour un diagnostic.
+const PARIS = "Europe/Paris";
+const VERSION_MAESTRO = "1.9.1 (05/12/2026)";   // même numéro que composants/entete.js
 const COL = { statut:"Statut", publieLe:"Publie_le", auteur:"Auteur", identifiant:"Identifiant", type:"Type_compte",
   certifie:"Certifie", couleur:"Couleur", texte:"Texte", media:"Media", image:"Image",
   likes:"Likes", partages:"Partages", reponses:"Reponses", vues:"Vues",
@@ -187,14 +195,14 @@ function quand(ms) {
   if (s < 60) return Math.max(1, Math.round(s)) + " s";
   if (s < 3600) return Math.floor(s / 60) + " min";
   if (s < 86400) return Math.floor(s / 3600) + " h";
-  return new Date(ms).toLocaleDateString("fr-FR", {day:"numeric", month:"short"});
+  return new Date(ms).toLocaleDateString("fr-FR", {day:"numeric", month:"short", timeZone: PARIS});
 }
 // Heure affichée sous un post ouvert : l'heure du scénario (colonne formule Heure_scenario, créée par la page Admin)
 // si elle existe, sinon l'heure réelle de publication et sa date.
 function horodatage(p) {
   if (typeof p.Heure_scenario === "string" && /^\d\d:\d\d$/.test(p.Heure_scenario)) return p.Heure_scenario;
   const d = new Date(p._t || Date.now());
-  return d.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"}) + " · " + d.toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric"});
+  return d.toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit", timeZone: PARIS}) + " · " + d.toLocaleDateString("fr-FR", {day: "numeric", month: "short", year: "numeric", timeZone: PARIS});
 }
 const initiales = nom => (String(nom || "?").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/).map(m => m[0]).join("").slice(0, 2) || "?").toUpperCase();
 // Hashtags et mentions colorés, comme sur un vrai fil.
@@ -410,6 +418,7 @@ setTimeout(() => {
     2. <b>Données source</b> : la table doit être <code>Publications</code>, sans filtre ni lien (« Sélectionner par » vide).</div>`;
 }, 5000);
 
+$("version").textContent = "MAESTRO " + VERSION_MAESTRO;
 grist.ready({requiredAccess: "read table"});
 grist.onRecords(recs => { recu = true; if (!DEBUG) $("diag").innerHTML = ""; afficher(recs); });
 </script>

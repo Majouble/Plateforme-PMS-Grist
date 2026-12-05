@@ -4,22 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MAESTRO · Direction d'animation v2 (exercice)</title>
-<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="https://grist.numerique.gouv.fr/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
 <script src="composants/annuaire.js"></script>
 <script src="composants/etats.js"></script>
 <script src="composants/fin.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   * { box-sizing:border-box; min-width:0; }
-  body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#fff; }
-  button { font:600 14px "Public Sans",system-ui,sans-serif; min-height:38px; padding:0 12px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
+  body { margin:0; overflow-x:clip; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#fff; }
+  button { font:600 14px system-ui,sans-serif; min-height:38px; padding:0 12px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; color:#15181E; cursor:pointer; }
   button:hover { background:#F3F4F6; } button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
   button.noir { background:#15181E; color:#fff; border-color:#15181E; } button.rouge { background:#C8102E; color:#fff; border-color:#C8102E; }
   button.arme { background:#E07B00; color:#fff; border-color:#E07B00; }
-  input, select, textarea { font:15px "Public Sans",system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; }
+  input, select, textarea { font:15px system-ui,sans-serif; border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; }
   .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
   .lbl { font-size:13px; color:#555B66; font-weight:600; margin:0; }
   .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
