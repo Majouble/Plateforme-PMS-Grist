@@ -27,6 +27,7 @@
     "remettre en réserve": "Inject remis en réserve", "jouer maintenant": "Inject programmé maintenant",
     "enregistrer": "Note enregistrée", "enregistrer la note": "Note enregistrée",
     "publier maintenant": "Post publié sur le fil", "publier": "Post publié sur le fil",
+    "publier le commentaire": "Commentaire publié", "enregistrer le commentaire": "Commentaire enregistré",
     "retenir": "Post retenu", "dépublier": "Post retiré du fil",
     "envoyer": "Message envoyé", "répondre": "Réponse envoyée",
     "classer sans répondre": "Message classé", "marquer traité sans répondre": "Message classé",

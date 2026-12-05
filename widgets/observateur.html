@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAESTRO · Observateur (exercice)</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="composants/retours.js"></script>
+<script src="composants/entete.js"></script>
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F6F7F9; }
+  button, select, textarea, input { font:inherit; color:inherit; }
+  button { min-height:44px; padding:0 16px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; font-weight:600; cursor:pointer; }
+  button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline:3px solid #2346A0; outline-offset:1px; }
+  button.noir { background:#15181E; color:#fff; border-color:#15181E; }
+  button.lien { border:0; background:none; min-height:40px; padding:0 4px; color:#2346A0; font-weight:700; }
+  textarea, select, input { border:1px solid #C5CAD3; border-radius:8px; background:#fff; padding:8px 10px; font-size:16px; }
+  textarea { width:100%; resize:vertical; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lbl { font-size:13px; color:#5F6672; font-weight:600; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  .barre { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #DADDE2; padding:8px 14px; display:flex; flex-wrap:wrap; gap:6px 12px; align-items:center; }
+  .qui { background:#4B2A86; color:#fff; font-weight:800; font-size:14px; padding:4px 12px; border-radius:999px; border:0; min-height:32px; }
+  .msg { margin:10px 14px 0; padding:10px 12px; border-radius:8px; background:#FDECEE; color:#8E0C21; display:none; }
+  main { max-width:720px; margin:0 auto; padding:12px 14px 40px; display:flex; flex-direction:column; gap:10px; }
+  .carte { background:#fff; border:1px solid #E1E4E8; border-radius:10px; padding:12px 14px; }
+  .inj { display:flex; flex-direction:column; gap:2px; width:100%; text-align:left; font-weight:400; min-height:0; padding:10px 12px; }
+  .inj .l1 { display:flex; gap:8px; align-items:baseline; }
+  .inj .nb { margin-left:auto; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; background:#EFE7FB; color:#4B2A86; }
+  .extrait { color:#434955; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .com { border-top:1px solid #ECEEF1; padding:8px 0; }
+  .com .t { white-space:pre-wrap; margin-top:2px; }
+  .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; background:#4B2A86; color:#fff; }
+  .pill.anim { background:#15181E; }
+  .vide { color:#5F6672; margin:4px 0; }
+</style>
+</head>
+<body>
+<div class="barre">
+  <span class="exo">EXERCICE</span>
+  <b title="Module d'Animation des Exercices et Suivi en Temps Réel des Opérations">MAESTRO</b>
+  <b>Observateur</b>
+  <button type="button" class="qui" id="qui" title="Changer d'observateur ou de cellule observée">…</button>
+  <span style="flex:1"></span>
+  <span class="num" id="hScen" style="font-size:22px;font-weight:800">--:--</span>
+</div>
+<div class="msg" id="msg" role="alert"></div>
+<main id="corps"></main>
+
+<script>
+// MAESTRO · Page des observateurs, pensée pour le téléphone.
+// Définit : choix de l'observateur (OBS A, B, C…) et de la cellule observée (mémorisés sur le poste, ou ?obs=OBS%20B&cellule=74),
+//           liste des injects joués vers la cellule (du plus récent au plus ancien), détail d'un inject avec les
+//           commentaires de l'animateur (réaction de la cellule, colonne Note_animateur) et des observateurs,
+//           une seule zone de texte pour publier un commentaire. Pas de cotation ni de grille (décision du 03/12/2026).
+// Utilise : tables Injects (lecture), Parametres (heure scénario), Commentaires (Heure, Auteur, Inject, Cellule, Texte),
+//           créée par cette page au premier commentaire si elle n'existe pas. Accès requis : complet.
+//           Les commentaires sont visibles en direct sur la feuille de route de l'animateur, et inversement.
+//           Les observateurs font partie de l'équipe : comme le chrono, la table est cachée aux cellules joueuses.
+{
+const T0_SCENARIO = 14 * 60, PERIODE_MS = 4000;
+const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74" };
+const OBSERVATEURS = ["OBS A", "OBS B", "OBS C"];
+const COLONNES = [["Heure", "DateTime:Europe/Paris"], ["Auteur", "Text"], ["Inject", "Numeric"], ["Cellule", "Text"], ["Texte", "Text"]];
+
+let D = { inj: [], P: null, com: null };
+let moi = { nom: "", cellule: "" }, sel = null, brouillon = "", sig = "";
+const params = new URLSearchParams(location.search);
+try { moi.nom = params.get("obs") || localStorage.getItem("obs-nom") || ""; moi.cellule = params.get("cellule") || localStorage.getItem("obs-cellule") || ""; } catch (e) {}
+if (!CEL[moi.cellule]) moi.cellule = "";
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[^A-Za-z0-9]/g, "").toLowerCase();
+const hhmm = m => { m = Math.floor(m); const h = Math.floor(m / 60), mm = ((m % 60) + 60) % 60; return String(h).padStart(2, "0") + ":" + String(mm).padStart(2, "0"); };
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
+const joue = r => { const n = norm(r.Statut); return n.startsWith("jou") || n.startsWith("pas"); };
+const celInj = r => String(r.Cellule ?? "").trim().toUpperCase();
+function minutesScenario() {
+  const P = D.P; if (!P) return null; const debut = toSec(P.Debut); if (debut == null) return null;
+  const pd = toSec(P.Pause_debut), ref = P.Pause && pd ? pd : Date.now() / 1000;
+  return (ref - debut) / 60 - Number(P.Decalage_min || 0);
+}
+function heure(v) {                    // heure réelle → heure scénario, sinon heure de Paris
+  const t = toSec(v); if (t == null) return ""; const debut = toSec(D.P?.Debut);
+  if (debut == null) return new Date(t * 1000).toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"});
+  return hhmm(T0_SCENARIO + (t - debut) / 60 - Number(D.P.Decalage_min || 0));
+}
+function barre() { const H = minutesScenario(); $("hScen").textContent = H == null ? new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit", timeZone: "Europe/Paris"}) : hhmm(T0_SCENARIO + H); }
+function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+
+// commentaires d'un inject : la réaction notée par l'animateur, puis ceux des observateurs, par heure
+function commentaires(r) {
+  const l = (D.com || []).filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || String(c.Cellule).toUpperCase() === celInj(r)))
+    .map(c => ({qui: String(c.Auteur || "Observateur"), h: heure(c.Heure), t: String(c.Texte || ""), anim: false, s: toSec(c.Heure) || 0}));
+  if (String(r.Note_animateur || "").trim()) l.unshift({qui: String(r.Animateur || "Animateur"), h: r.Heure_reelle ? heure(r.Heure_reelle) : "", t: String(r.Note_animateur), anim: true, s: 0});
+  return l;
+}
+
+function rendre() {
+  barre();
+  $("qui").textContent = moi.nom && moi.cellule ? `${moi.nom} · ${CEL[moi.cellule]}` : "Choisir";
+  if (!moi.nom || !moi.cellule) return rendreChoix();
+  const r = D.inj.find(x => x.id === sel);
+  return r ? rendreDetail(r) : rendreListe();
+}
+function rendreChoix() {
+  const s = "choix|" + moi.nom + moi.cellule; if (sig === s) return; sig = s;
+  $("corps").innerHTML = `<div class="carte"><h2 style="margin:0 0 8px;font-size:17px">Qui observe, et quelle cellule ?</h2>
+    <label class="lbl" for="cNom">Observateur</label>
+    <input id="cNom" list="obsListe" value="${esc(moi.nom)}" placeholder="ex. OBS B" style="width:100%;margin:4px 0 12px"><datalist id="obsListe">${OBSERVATEURS.map(o => `<option value="${o}">`).join("")}</datalist>
+    <span class="lbl">Cellule observée</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px">${Object.keys(CEL).map(c => `<button type="button" data-cel="${c}" aria-pressed="${moi.cellule === c}" ${moi.cellule === c ? 'class="noir"' : ""}>${CEL[c]}</button>`).join("")}</div>
+    <button type="button" class="noir" id="cOk" style="width:100%">Commencer</button></div>`;
+}
+function rendreListe() {
+  const l = D.inj.filter(r => celInj(r) === moi.cellule && joue(r)).sort((a, b) => (toSec(b.Heure_reelle) || 0) - (toSec(a.Heure_reelle) || 0) || echeance(b) - echeance(a));
+  const s = "liste|" + JSON.stringify(l.map(r => [r.id, r.Heure_reelle, commentaires(r).length])) + D.P?.Debut;
+  if (sig === s) return; sig = s;
+  $("corps").innerHTML = `<p class="lbl" style="font-weight:500;margin:0">Injects joués vers la cellule, du plus récent au plus ancien. Touchez-en un pour commenter.</p>`
+    + (l.map(r => { const n = commentaires(r).length;
+      return `<button type="button" class="carte inj" data-sel="${r.id}"><span class="l1"><b class="num">${r.Heure_reelle ? heure(r.Heure_reelle) : hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span><b>${esc(r.Emetteur)}</b>${n ? `<span class="nb">${n} commentaire${n > 1 ? "s" : ""}</span>` : ""}</span>
+        <span class="extrait">${esc(r.Inject)}</span></button>`; }).join("") || `<div class="carte"><p class="vide">Aucun inject joué vers ${esc(CEL[moi.cellule])} pour l'instant.</p></div>`);
+}
+function rendreDetail(r) {
+  const cs = commentaires(r);
+  const s = "detail|" + r.id + JSON.stringify(cs) + r.Inject;
+  if (sig === s) return; sig = s;
+  const focus = document.activeElement && document.activeElement.id === "cTexte";
+  $("corps").innerHTML = `<div><button type="button" class="lien" data-retour>‹ Retour aux injects</button></div>
+    <div class="carte"><div class="lbl">n°${esc(r.N)} · ${r.Heure_reelle ? "joué à " + heure(r.Heure_reelle) : ""} · ${esc(r.Animateur || "")}</div>
+      <p style="margin:6px 0 0"><b>${esc(r.Emetteur)}</b> → <b>${esc(r.Destinataire || CEL[celInj(r)])}</b></p>
+      <p style="font-size:16px;font-weight:600;margin:6px 0 0">${esc(r.Inject)}</p>
+      ${r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500;color:#15181E">${esc(r.Attendus)}</span></p>` : ""}</div>
+    <div class="carte"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>Commentaires</b><span class="lbl" style="font-weight:500">animateur et observateurs, en direct</span></div>
+      ${cs.map(c => `<div class="com"><span class="pill${c.anim ? " anim" : ""}">${esc(c.qui)}</span> <span class="lbl">${esc(c.h)}</span><div class="t">${esc(c.t)}</div></div>`).join("") || `<p class="vide">Aucun commentaire pour l'instant.</p>`}
+      <label for="cTexte" class="lbl" style="display:block;margin-top:10px">Votre commentaire</label>
+      <textarea id="cTexte" rows="4" placeholder="Ce que vous avez observé dans la cellule…" style="margin-top:4px">${esc(brouillon)}</textarea>
+      <button type="button" class="noir" id="cPublier" style="width:100%;margin-top:8px">Publier le commentaire</button></div>`;
+  if (focus) { const t = $("cTexte"); t.focus(); t.setSelectionRange(t.value.length, t.value.length); }
+}
+
+async function creerTable() {
+  await grist.docApi.applyUserActions([["AddTable", "Commentaires", COLONNES.map(([id, type]) => ({id, type, isFormula: false}))]]);
+  // la table n'a pas besoin de page : celle que Grist crée d'office est retirée (les données restent dans « Données brutes »)
+  try { const t = lignes(await grist.docApi.fetchTable("_grist_Tables")).find(x => x.tableId === "Commentaires");
+    if (t && t.primaryViewId) await grist.docApi.applyUserActions([["RemoveView", t.primaryViewId]]); } catch (e) {}
+}
+async function publier(r) {
+  const texte = brouillon.trim(); if (!texte) { $("cTexte").focus(); return; }
+  $("cPublier").disabled = true;
+  try {
+    if (!D.com) await creerTable();
+    await grist.docApi.applyUserActions([["AddRecord", "Commentaires", null, {Heure: Date.now() / 1000, Auteur: moi.nom, Inject: Number(r.N) || null, Cellule: celInj(r), Texte: texte}]]);
+    brouillon = ""; erreur(""); sig = "";
+  } catch (e) { erreur("Commentaire non enregistré : " + e.message); }
+  finally { await charger(); }
+}
+
+document.addEventListener("input", e => { if (e.target.id === "cTexte") brouillon = e.target.value; });
+document.addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "qui") { sel = null; const n = moi.nom; moi.nom = ""; sig = ""; rendre(); $("cNom").value = n; return; }
+  if (b.dataset.cel) { moi.cellule = b.dataset.cel; const n = $("cNom").value; sig = ""; rendreChoix(); $("cNom").value = n; return; }
+  if (b.id === "cOk") { const n = $("cNom").value.trim(); if (!n) { $("cNom").focus(); return; } if (!moi.cellule) { erreur("Choisissez la cellule observée."); return; }
+    moi.nom = n; erreur(""); try { localStorage.setItem("obs-nom", moi.nom); localStorage.setItem("obs-cellule", moi.cellule); } catch (x) {} sig = ""; rendre(); return; }
+  if (b.dataset.sel) { sel = Number(b.dataset.sel); brouillon = ""; sig = ""; rendre(); window.scrollTo(0, 0); return; }
+  if (b.hasAttribute("data-retour")) { sel = null; sig = ""; rendre(); return; }
+  if (b.id === "cPublier") { const r = D.inj.find(x => x.id === sel); if (r) publier(r); }
+});
+
+async function lire(nom) { try { return lignes(await grist.docApi.fetchTable(nom)); } catch (e) { return null; } }
+let occupe = false;
+async function charger() {
+  if (occupe) return; occupe = true;
+  try {
+    const [inj, par, com] = await Promise.all([lire("Injects"), lire("Parametres"), lire("Commentaires")]);
+    if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
+    D.inj = inj; D.P = par && par[0] || null; D.com = com;
+    rendre();
+  } finally { occupe = false; }
+}
+grist.ready({requiredAccess: "full"});
+charger();
+setInterval(charger, PERIODE_MS);
+setInterval(barre, 1000);
+}
+</script>
+</body>
+</html>
