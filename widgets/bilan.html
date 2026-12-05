@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAESTRO · Bilan de l'exercice</title>
+<script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
+<script src="composants/retours.js"></script>
+<script src="composants/entete.js"></script>
+<script src="lib/xlsx.mini.min.js"></script>
+<style>
+  * { box-sizing:border-box; min-width:0; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F6F7F9; }
+  button, select, input, textarea { font:inherit; color:inherit; }
+  button { min-height:40px; padding:0 14px; border-radius:8px; border:1px solid #C5CAD3; background:#fff; font-weight:600; cursor:pointer; }
+  button:hover { background:#F3F4F6; } button:disabled { opacity:.45; cursor:default; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible { outline:3px solid #2346A0; outline-offset:2px; }
+  button.noir, button[aria-pressed="true"].cel { background:#15181E; color:#fff; border-color:#15181E; }
+  button.petit { min-height:32px; padding:0 10px; font-size:13px; }
+  select, input[type=text], textarea { border:1px solid #C5CAD3; border-radius:8px; padding:8px 10px; background:#fff; }
+  select { min-height:40px; font-weight:700; } textarea { width:100%; resize:vertical; }
+  .num { font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .lbl { font-size:13px; color:#555B66; font-weight:600; }
+  .exo { background:#C8102E; color:#fff; font-weight:800; font-size:12px; padding:3px 8px; border-radius:4px; }
+  .barre { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #DADDE2; padding:10px 18px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  .onglets { background:#fff; border-bottom:1px solid #DADDE2; padding:0 18px; display:flex; flex-wrap:wrap; gap:4px; }
+  .onglets button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; min-height:46px; color:#555B66; }
+  .onglets button[aria-selected="true"] { border-bottom-color:#15181E; color:#15181E; font-weight:800; }
+  main { padding:18px; display:flex; flex-direction:column; gap:14px; }
+  .carte { background:#fff; border:1px solid #DADDE2; border-radius:12px; padding:14px 16px; }
+  .msg { margin:10px 18px 0; padding:10px 12px; border-radius:8px; background:#FDECEE; color:#8E0C21; display:none; }
+  .avert { background:#FFF4E5; color:#7A3E00; border-bottom:1px solid #E07B00; padding:10px 18px; }
+  .vide { color:#555B66; padding:6px 0; }
+  .puce { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; white-space:nowrap; }
+  .k-inj { background:#E6F4EA; color:#14532D; } .k-sans { background:#FDECEC; color:#8E0C21; } .k-mel { background:#EAF1FB; color:#1A3578; }
+  .k-pub { background:#FFF4E5; color:#7A3E00; } .k-com { background:#EFE7FB; color:#4B2A86; }
+  /* chronologie */
+  .legende { display:flex; flex-wrap:wrap; gap:12px; font-size:13px; } .legende span { display:inline-flex; gap:6px; align-items:center; }
+  .ligne-chrono { display:flex; align-items:center; margin-top:6px; } .ligne-chrono .nom { width:120px; flex:none; font-weight:800; }
+  .piste { flex:1; position:relative; height:56px; background:#F6F7F9; border-radius:8px; }
+  .graduations { position:relative; height:18px; margin-left:120px; }
+  .graduations span { position:absolute; transform:translateX(-50%); font-size:12px; color:#555B66; }
+  .curseur { position:absolute; top:-4px; bottom:-4px; width:2px; background:#15181E; pointer-events:none; }
+  .pt { position:absolute; top:50%; min-height:0; padding:0; border:2px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.2); transform:translate(-50%,-50%); }
+  .pt.inj { width:20px; height:20px; border-radius:999px; background:#1E7B34; } .pt.sans { width:20px; height:20px; border-radius:999px; background:#C8102E; }
+  .pt.mel { width:14px; height:14px; border-radius:2px; background:#2346A0; } .pt.com { width:16px; height:16px; border-radius:4px; background:#4B2A86; }
+  .pt.pub { width:14px; height:14px; border-radius:0; background:#E07B00; transform:translate(-50%,-50%) rotate(45deg); }
+  .pt.apres { opacity:.22; } .pt.choisi { box-shadow:0 0 0 3px #15181E; }
+  .evt { display:flex; gap:10px; align-items:baseline; width:100%; text-align:left; border:0; border-top:1px solid #ECEEF1; border-radius:0; padding:8px 4px; background:#fff; font-weight:400; min-height:0; }
+  .evt.choisi { background:#F3F4F6; }
+  .deux { display:flex; flex-wrap:wrap; gap:14px; align-items:flex-start; } .deux > * { flex:1 1 380px; }
+  /* indicateurs */
+  .kpis { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; } .kpis div { background:#F6F7F9; border-radius:8px; padding:8px 10px; }
+  .kpis b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .barres { display:flex; align-items:flex-end; gap:5px; height:90px; border-bottom:1px solid #C5CAD3; }
+  .barres div { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; font-size:11px; color:#434955; }
+  .barres i { display:block; width:100%; background:#2346A0; border-radius:3px 3px 0 0; }
+  /* injects */
+  table { border-collapse:collapse; width:100%; min-width:1060px; } th { font-size:12px; color:#555B66; text-align:left; padding:8px; border-bottom:1px solid #DADDE2; white-space:nowrap; }
+  td { padding:8px; border-bottom:1px solid #ECEEF1; vertical-align:top; font-size:14px; }
+  .eff { display:flex; gap:4px; } .eff button { white-space:nowrap; } .eff button[aria-pressed="true"][data-v="Atteint"] { background:#1E7B34; border-color:#1E7B34; color:#fff; }
+  .eff button[aria-pressed="true"][data-v="Partiel"] { background:#B45309; border-color:#B45309; color:#fff; }
+  .eff button[aria-pressed="true"][data-v="Sans effet"] { background:#A30D26; border-color:#A30D26; color:#fff; }
+  /* dossier */
+  #dossier { background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.12); width:100%; max-width:794px; align-self:center; padding:40px 48px; display:flex; flex-direction:column; gap:16px; }
+  #dossier h2 { margin:0; font-size:16px; }
+  @media (max-width:700px) { main { padding:10px; } .ligne-chrono .nom, .graduations { width:70px; margin-left:0; } .graduations { margin-left:70px; } #dossier { padding:20px; } }
+  @media print {
+    body { background:#fff; } .barre, .onglets, .avert, .msg, .ne-pas-imprimer, #retourBandeau { display:none !important; }
+    main { padding:0; } #dossier { box-shadow:none; max-width:none; padding:0; }
+    #dossier textarea { border:0; padding:0; resize:none; overflow:visible; }
+    #dossier button { display:none; }
+  }
+</style>
+</head>
+<body>
+<div class="barre">
+  <span class="exo">EXERCICE</span><b style="letter-spacing:.04em" title="Module d'Animation des Exercices et Suivi en Temps Réel des Opérations">MAESTRO</b>
+  <span style="font-size:17px;font-weight:800">Bilan</span>
+  <label class="lbl" for="choixArchive">Exercice</label><select id="choixArchive"></select>
+  <span id="filtreCel" style="display:flex;flex-wrap:wrap;gap:6px;margin-left:auto"></span>
+</div>
+<div class="onglets" role="tablist">
+  <button role="tab" data-onglet-bilan="chrono" aria-selected="true">Chronologie</button>
+  <button role="tab" data-onglet-bilan="indic" aria-selected="false">Indicateurs</button>
+  <button role="tab" data-onglet-bilan="inj" aria-selected="false">Injects</button>
+  <button role="tab" data-onglet-bilan="dossier" aria-selected="false">Dossier de débriefing</button>
+</div>
+<div class="avert" id="avert" hidden></div>
+<div class="msg" id="msg"></div>
+<main id="vue"><p class="vide">Chargement…</p></main>
+
+<script>
+// MAESTRO · page Bilan : transforme les traces d'un exercice en support de débriefing, sans IA.
+//
+// Définit : la page Bilan (quatre onglets) :
+//   - Chronologie rejouable : une ligne par cellule (et une pour le fil Nuée), injects joués ou sans réponse, messages
+//     envoyés par la cellule, posts publiés, commentaires des observateurs ; curseur de temps ; « Épingler au dossier ».
+//   - Indicateurs par cellule, calculés depuis les tables, sans jugement.
+//   - Injects : efficacité (Atteint, Partiel, Sans effet) et proposition de correction par inject ; export Excel
+//     du chrono enrichi, pour préparer la version suivante (le chrono du document n'est pas modifié).
+//   - Dossier de débriefing par cellule, imprimable (ou PDF) : chiffres clés, moments épinglés, points forts et pistes
+//     de travail écrits par les formateurs. Aucune personne n'est nommée.
+// Utilise : table Archives (écrite par « Terminer l'exercice », page Direction : une ligne par exercice, colonne Donnees
+//   en JSON), ou, pour l'exercice en cours, les tables Injects, Echeances, Publications, Messages, Remontees,
+//   Commentaires et Parametres (lecture seule). Écrit uniquement dans la table Bilan_notes (créée au premier usage) :
+//   Archive (n° de ligne d'Archives, 0 = exercice en cours), Type (efficacite, proposition, epingle, forts, pistes),
+//   Cellule, Cle, Valeur, Modifie_le. Bibliothèque lib/xlsx.mini.min.js (hébergée avec le code) pour l'export.
+// Accès requis : accès complet au document (page de l'équipe d'animation, invisible pour les joueurs).
+{
+const T0_SCENARIO = 14 * 60, MARGE_AVANT_T0 = 30 * 60, PERIODE_MS = 15000;
+const CELLULES = ["73", "74", "ACAD"], NOMS = {"73": "DSDEN 73", "74": "DSDEN 74", ACAD: "Rectorat", TOUS: "Toutes", NUEE: "Fil Nuée"};
+const NOTES = [["Archive", "Numeric"], ["Type", "Text"], ["Cellule", "Text"], ["Cle", "Text"], ["Valeur", "Text"], ["Modifie_le", "DateTime:Europe/Paris"]];
+const EFFICACITES = ["Atteint", "Partiel", "Sans effet"];
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
+const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
+const court = (s, n = 120) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
+const celDe = v => { const c = String(v ?? "").trim().toUpperCase(); return c === "RECTORAT" ? "ACAD" : c; };
+const mediane = l => { if (!l.length) return null; const s = [...l].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+
+// ---------- état de la page ----------
+let archives = [], notes = [], source = null, J = null;   // J : données de l'exercice choisi (archive ou tables du document)
+let choix = "", onglet = "chrono", filtre = "tous", curseur = null, choisi = null, sigAffiche = "";
+try { onglet = localStorage.getItem("bilan-onglet") || "chrono"; filtre = localStorage.getItem("bilan-cel") || "tous"; choix = localStorage.getItem("bilan-archive") || ""; } catch (e) {}
+
+async function lire(nom) { try { return lignes(await grist.docApi.fetchTable(nom)); } catch (e) { return null; } }
+function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; }
+
+// ---------- temps : minutes scénario depuis T0 ----------
+const minutes = t => J && t != null ? (t - J.P.Debut) / 60 - J.P.Decalage_min : null;
+const heure = m => { const t = Math.round(T0_SCENARIO + m); return Math.floor(t / 60) + "h" + String(((t % 60) + 60) % 60).padStart(2, "0"); };
+const statut = r => { const n = norm(r.Statut); return n.startsWith("jou") ? "joue" : n.startsWith("pas") ? "sansrep" : n.startsWith("annul") ? "annule" : n.startsWith("reserv") ? "reserve" : ""; };
+const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
+const pourCellule = (r, c) => { const x = celDe(r.Cellule); return x === c || !CELLULES.includes(x); };   // inject « Toutes » : compté pour chaque cellule
+
+// ---------- chargement ----------
+async function charger() {
+  const [arch, nt] = await Promise.all([lire("Archives"), lire("Bilan_notes")]);
+  archives = (arch || []).sort((a, b) => (toSec(b.Termine_le) || 0) - (toSec(a.Termine_le) || 0));
+  notes = nt || [];
+  if (!choix || (choix !== "cours" && !archives.some(a => String(a.id) === choix))) choix = archives.length ? String(archives[0].id) : "cours";
+  remplirChoix();
+  if (choix === "cours") J = await donneesEnCours();
+  else if (!J || J.archive !== Number(choix) || J.source !== (archives.find(a => String(a.id) === choix) || {}).Donnees) J = donneesArchive(archives.find(a => String(a.id) === choix));
+  if (!J) { $("vue").innerHTML = `<div class="carte"><b>Rien à afficher.</b><p class="lbl" style="font-weight:500">Pas d'exercice archivé ni de T0 dans Parametres. À la fin d'un exercice, cliquez « Terminer l'exercice » dans la page Direction : l'état de jeu est archivé et apparaît ici.</p></div>`; return; }
+  if (curseur == null || curseur > J.duree) curseur = J.duree;
+  rendre();
+}
+function donneesArchive(a) {
+  if (!a) return null;
+  let d; try { d = JSON.parse(a.Donnees || "{}"); } catch (e) { erreur("Archive illisible : " + e.message); return null; }
+  if (!d.Parametres || d.Parametres.Debut == null) return null;
+  return preparer({archive: a.id, source: a.Donnees, nom: a.Nom || "Exercice archivé", P: d.Parametres, Injects: d.Injects, Echeances: d.Echeances,
+    Publications: d.Publications, Messages: d.Messages, Remontees: d.Remontees, Commentaires: d.Commentaires});
+}
+async function donneesEnCours() {
+  const [par, inj, ech, pub, msg, rem, com] = await Promise.all(["Parametres", "Injects", "Echeances", "Publications", "Messages", "Remontees", "Commentaires"].map(lire));
+  const P = par && par[0], debut = P && toSec(P.Debut);
+  if (debut == null) return null;
+  const fin = P.Pause && toSec(P.Pause_debut) ? toSec(P.Pause_debut) : Date.now() / 1000;
+  const depuis = l => (l || []).filter(r => (toSec(r.Heure) || 0) >= debut - MARGE_AVANT_T0);
+  return preparer({archive: 0, nom: "Exercice en cours", enCours: true, P: {Debut: debut, Fin: fin, Decalage_min: Number(P.Decalage_min || 0)},
+    Injects: inj, Echeances: ech, Publications: pub, Messages: depuis(msg), Remontees: depuis(rem), Commentaires: depuis(com)});
+}
+// événements de la chronologie et indicateurs, calculés une fois par chargement
+function preparer(j) {
+  ["Injects", "Echeances", "Publications", "Messages", "Remontees", "Commentaires"].forEach(k => { j[k] = j[k] || []; });
+  J = j;
+  j.duree = Math.max(60, Math.ceil(minutes(j.P.Fin) / 15) * 15);
+  const ev = [];
+  for (const r of j.Injects) {
+    const s = statut(r); if (s !== "joue" && s !== "sansrep") continue;
+    const m = toSec(r.Heure_reelle) != null ? minutes(toSec(r.Heure_reelle)) : echeance(r);
+    const c = celDe(r.Cellule), lieux = CELLULES.includes(c) ? [c] : CELLULES;
+    lieux.forEach(l => ev.push({cle: "inj:" + r.id, cel: l, m, k: s === "joue" ? "inj" : "sans", r,
+      qui: r.Emetteur || "", texte: court(r.Inject || r.Texte, 160), titre: `Inject n°${r.N}` + (s === "sansrep" ? " · pas de réponse" : "")}));
+  }
+  const vus = new Set();
+  for (const r of j.Messages) {
+    const c = celDe(r.De_cellule); if (!CELLULES.includes(c)) continue;
+    const env = r.Envoi ? "e" + r.Envoi : "m" + r.id; if (vus.has(env)) continue; vus.add(env);
+    ev.push({cle: "msg:" + r.id, cel: c, m: minutes(toSec(r.Heure)), k: "mel", r, qui: `${NOMS[c]} → ${r.A_liste || r.A_nom || NOMS[celDe(r.A_cellule)] || r.A_cellule || ""}`,
+      texte: court(r.Objet || r.Texte, 160), titre: "Message de la cellule"});
+  }
+  for (const r of j.Publications) {
+    if (!norm(r.Statut).startsWith("publi") || toSec(r.Publie_le) == null) continue;
+    ev.push({cle: "pub:" + r.id, cel: "NUEE", m: minutes(toSec(r.Publie_le)), k: "pub", r, qui: `Nuée · ${r.Auteur || r.Identifiant || ""}`, texte: court(r.Texte, 160), titre: "Post publié"});
+  }
+  for (const r of j.Commentaires) {
+    const c = celDe(r.Cellule), lieux = CELLULES.includes(c) ? [c] : CELLULES;
+    lieux.forEach(l => ev.push({cle: "com:" + r.id, cel: l, m: minutes(toSec(r.Heure)), k: "com", r, qui: r.Auteur || "Observateur",
+      texte: court(r.Texte, 200), titre: "Commentaire" + (r.Inject ? ` sur l'inject n°${r.Inject}` : "")}));
+  }
+  j.evts = ev.filter(e => e.m != null && e.m >= -30).sort((a, b) => a.m - b.m);
+  j.indic = Object.fromEntries(CELLULES.map(c => [c, indicateurs(j, c)]));
+  return j;
+}
+function indicateurs(j, c) {
+  const inj = j.Injects.filter(r => pourCellule(r, c) && !["annule"].includes(statut(r)) && (statut(r) !== "reserve"));
+  const dus = inj.filter(r => ["joue", "sansrep"].includes(statut(r)) || echeance(r) <= j.duree);
+  const joues = inj.filter(r => statut(r) === "joue").length, sans = inj.filter(r => statut(r) === "sansrep").length;
+  // délai de réponse : mail d'un rôle joué par l'animation vers la cellule → première réponse de la cellule dans la même conversation
+  const conv = r => String(r.Fil || r.id);
+  const recus = j.Messages.filter(r => celDe(r.De_cellule) === "ANIM" && celDe(r.A_cellule) === c);
+  const envoyes = j.Messages.filter(r => celDe(r.De_cellule) === c);
+  const delais = recus.map(r => { const t = toSec(r.Heure), rep = envoyes.filter(x => conv(x) === conv(r) && toSec(x.Heure) > t).sort((a, b) => toSec(a.Heure) - toSec(b.Heure))[0];
+    return rep ? (toSec(rep.Heure) - t) / 60 : null; }).filter(x => x != null);
+  const vus = new Set(), nbEnv = envoyes.filter(r => { const k = r.Envoi ? "e" + r.Envoi : "m" + r.id; if (vus.has(k)) return false; vus.add(k); return true; });
+  const ech = j.Echeances.filter(e => celDe(e.Cellule) === c), tenues = ech.filter(e => norm(e.Etat).startsWith("ten")).length;
+  const nb = Math.ceil(j.duree / 15), barres = Array(nb).fill(0);
+  nbEnv.forEach(r => { const m = minutes(toSec(r.Heure)); if (m != null && m >= 0) barres[Math.min(nb - 1, Math.floor(m / 15))]++; });
+  const d = mediane(delais);
+  return {
+    chiffres: [[`${joues} / ${dus.length}`, "injects joués"], [String(sans), "sans réponse"], [d == null ? "–" : Math.round(d) + " min", "délai de réponse aux mails (médiane)"],
+      [String(nbEnv.length), "messages envoyés"], [ech.length ? `${tenues} / ${ech.length}` : "–", "échéances notées tenues"],
+      [String(j.Commentaires.filter(r => celDe(r.Cellule) === c).length), "commentaires d'observateurs"]],
+    barres
+  };
+}
+
+// ---------- notes du bilan (table Bilan_notes) ----------
+const noteDe = (type, cel, cle) => notes.find(n => Number(n.Archive || 0) === J.archive && n.Type === type && String(n.Cellule || "") === cel && String(n.Cle || "") === String(cle));
+async function creerNotes() {
+  if (await lire("Bilan_notes")) return;
+  await grist.docApi.applyUserActions([["AddTable", "Bilan_notes", NOTES.map(([id, type]) => ({id, type, isFormula: false}))]]);
+  try { const t = (await lire("_grist_Tables") || []).find(x => x.tableId === "Bilan_notes");
+    if (t && t.primaryViewId) await grist.docApi.applyUserActions([["RemoveView", t.primaryViewId]]); } catch (e) {}
+}
+// écrit (ou retire, si valeur === null) une note ; renvoie true si c'est fait
+async function noter(type, cel, cle, valeur) {
+  try {
+    await creerNotes();
+    const n = noteDe(type, cel, cle), maintenant = Date.now() / 1000;
+    if (valeur === null) { if (n) await grist.docApi.applyUserActions([["RemoveRecord", "Bilan_notes", n.id]]); }
+    else if (n) await grist.docApi.applyUserActions([["UpdateRecord", "Bilan_notes", n.id, {Valeur: valeur, Modifie_le: maintenant}]]);
+    else await grist.docApi.applyUserActions([["AddRecord", "Bilan_notes", null, {Archive: J.archive, Type: type, Cellule: cel, Cle: String(cle), Valeur: valeur, Modifie_le: maintenant}]]);
+    notes = (await lire("Bilan_notes")) || notes; erreur(""); return true;
+  } catch (e) { erreur("Note non enregistrée : " + e.message); return false; }
+}
+
+// ---------- rendu ----------
+function remplirChoix() {
+  const opts = archives.map(a => [String(a.id), `${a.Nom || "Exercice"} (archivé)`]).concat([["cours", "Exercice en cours (non archivé)"]]);
+  const h = opts.map(([v, l]) => `<option value="${v}"${v === choix ? " selected" : ""}>${esc(l)}</option>`).join("");
+  if ($("choixArchive").innerHTML !== h) $("choixArchive").innerHTML = h;
+  const f = [["tous", "Toutes les cellules"], ...CELLULES.map(c => [c, NOMS[c]])].map(([v, l]) => `<button class="cel petit" data-cel="${v}" aria-pressed="${filtre === v}">${l}</button>`).join("");
+  if ($("filtreCel").innerHTML !== f) $("filtreCel").innerHTML = f;
+}
+const cellulesVues = () => filtre === "tous" ? CELLULES : [filtre];
+function rendre(force) {
+  document.querySelectorAll("[data-onglet-bilan]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.ongletBilan === onglet)));
+  const av = $("avert");
+  av.hidden = !J.enCours;
+  av.textContent = J.enCours ? "Exercice en cours : le bilan se met à jour en direct. Pensez à « Terminer l'exercice » (page Direction) avant toute remise à zéro." : "";
+  const h = onglet === "indic" ? vueIndicateurs() : onglet === "inj" ? vueInjects() : onglet === "dossier" ? vueDossier() : vueChrono();
+  // pas de reconstruction pendant une saisie (proposition, points forts…) : la frappe n'est jamais perdue
+  const actif = document.activeElement;
+  if (!force && actif && $("vue").contains(actif) && actif.matches("input[type=text], textarea")) return;
+  if (h !== sigAffiche) { const y = window.scrollY; $("vue").innerHTML = h; sigAffiche = h; window.scrollTo(0, y); }
+}
+
+function vueChrono() {
+  const cels = cellulesVues(), lanes = [...cels, "NUEE"], D = J.duree, pc = m => Math.max(0, Math.min(100, m / D * 100));
+  const grad = []; for (let m = 0; m <= D; m += 15) grad.push(`<span class="num" style="left:${pc(m)}%">${heure(m)}</span>`);
+  const pistes = lanes.map(l => `<div class="ligne-chrono"><div class="nom">${NOMS[l]}</div><div class="piste"><span class="curseur" style="left:${pc(curseur)}%"></span>
+    ${J.evts.filter(e => e.cel === l).map(e => `<button class="pt ${e.k}${e.m > curseur ? " apres" : ""}${choisi === e.cle + "|" + l ? " choisi" : ""}" data-point="${esc(e.cle)}|${l}"
+      style="left:${pc(e.m)}%" title="${esc(heure(e.m) + " · " + e.titre + " · " + e.qui + " : " + e.texte)}" aria-label="${esc(heure(e.m) + " · " + e.titre + " · " + e.qui)}"></button>`).join("")}</div></div>`).join("");
+  const recents = J.evts.filter(e => lanes.includes(e.cel) && e.m <= curseur && e.m > curseur - 15)
+    .filter((e, i, l) => l.findIndex(x => x.cle === e.cle) === i).sort((a, b) => b.m - a.m);
+  return `<div class="carte">
+    <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center"><b style="font-size:17px">Chronologie rejouable</b>
+      <span class="lbl" style="font-weight:500">${esc(J.nom)} · heures scénario</span>
+      <span class="legende" style="margin-left:auto"><span><i class="pt inj" style="position:static;transform:none"></i>Inject joué</span><span><i class="pt sans" style="position:static;transform:none"></i>Sans réponse</span>
+      <span><i class="pt mel" style="position:static;transform:none"></i>Message de la cellule</span><span><i class="pt pub" style="position:static;transform:rotate(45deg)"></i>Post Nuée</span>
+      <span><i class="pt com" style="position:static;transform:none"></i>Commentaire d'observateur</span></span></div>
+    <div class="graduations" style="margin-top:12px">${grad.join("")}</div>${pistes}
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:12px 0 0 120px">
+      <label for="curseur" class="num" style="font-weight:800;font-size:18px">${heure(curseur)} · H+${Math.round(curseur)}</label>
+      <button class="petit" data-curseur="-5">−5 min</button><button class="petit" data-curseur="5">+5 min</button><button class="petit" data-curseur="tout">Tout afficher</button>
+      <input id="curseur" type="range" min="0" max="${D}" step="1" value="${Math.round(curseur)}" style="flex:1 1 260px;accent-color:#15181E" aria-label="Curseur de temps">
+    </div></div>
+    <div class="deux">
+      <div class="carte"><b>Les 15 minutes avant ${heure(curseur)}</b>
+        ${recents.length ? recents.map(e => `<button class="evt${choisi && choisi.startsWith(e.cle + "|") ? " choisi" : ""}" data-point="${esc(e.cle)}|${e.cel}">
+          <span class="num" style="font-weight:800;width:48px;flex:none">${heure(e.m)}</span><span class="puce k-${e.k}">${e.k === "inj" ? "Inject" : e.k === "sans" ? "Sans réponse" : e.k === "mel" ? "Message" : e.k === "pub" ? "Nuée" : "Observateur"}</span>
+          <span style="flex:1">${esc((e.cel === "NUEE" ? "" : NOMS[e.cel] + " · ") + e.qui + " : " + e.texte)}</span></button>`).join("") : `<p class="vide">Rien dans cet intervalle.</p>`}</div>
+      <div class="carte">${detailEvt()}</div>
+    </div>`;
+}
+function detailEvt() {
+  if (!choisi) return `<b>Détail</b><p class="lbl" style="font-weight:500">Cliquez un point de la frise ou une ligne de la liste. « Épingler » l'ajoute aux moments clés du dossier de la cellule.</p>`;
+  const [cle, cel] = choisi.split("|"), e = J.evts.find(x => x.cle === cle && x.cel === cel) || J.evts.find(x => x.cle === cle);
+  if (!e) return `<b>Détail</b><p class="vide">Élément introuvable dans cet exercice.</p>`;
+  const r = e.r, coms = e.k === "inj" || e.k === "sans" ? J.Commentaires.filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || pourCellule({Cellule: c.Cellule}, e.cel) || celDe(c.Cellule) === e.cel)) : [];
+  const epingle = e.cel !== "NUEE" && noteDe("epingle", e.cel, cle);
+  return `<div class="lbl">${heure(e.m)} · ${e.cel === "NUEE" ? "Fil Nuée" : NOMS[e.cel]} · ${esc(e.titre)}</div>
+    <div style="font-weight:800;font-size:17px;margin-top:2px">${esc(e.qui)}</div>
+    <div style="margin-top:4px;white-space:pre-wrap">${esc(e.k === "com" ? r.Texte : e.k === "pub" ? r.Texte : e.k === "mel" ? (r.Objet ? r.Objet + "\n\n" : "") + court(r.Texte, 600) : r.Inject || r.Texte)}</div>
+    ${r.Attendus ? `<div style="margin-top:8px;background:#EAF1FB;border-radius:8px;padding:8px 10px;font-size:14px"><b style="color:#1A3578">Attendus :</b> ${esc(r.Attendus)}</div>` : ""}
+    ${r.Note_animateur ? `<div style="margin-top:8px;background:#F6F7F9;border-radius:8px;padding:8px 10px;font-size:14px"><b>Réaction notée par l'animateur :</b> ${esc(r.Note_animateur)}</div>` : ""}
+    ${coms.map(c => `<div style="margin-top:6px;font-size:14px"><span class="puce k-com">${esc(c.Auteur || "Observateur")}</span> ${esc(c.Texte)}</div>`).join("")}
+    ${e.cel === "NUEE" ? "" : `<div style="margin-top:10px"><button data-epingler="${esc(cle)}|${e.cel}" data-retour="${epingle ? "Retiré du dossier" : "Moment épinglé au dossier"}" ${epingle ? 'aria-pressed="true" style="background:#E6F4EA;border-color:#1E7B34;color:#14532D"' : ""}>${epingle ? `✓ Épinglé au dossier ${NOMS[e.cel]} (retirer)` : `Épingler au dossier ${NOMS[e.cel]}`}</button></div>`}`;
+}
+
+function vueIndicateurs() {
+  return `<p class="lbl" style="font-weight:500;margin:0">Calculés depuis les tables de l'exercice, sans jugement : à lire avec les commentaires des observateurs. ${esc(J.nom)}.</p>
+  <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:stretch">${cellulesVues().map(c => { const k = J.indic[c], max = Math.max(1, ...k.barres);
+    return `<div class="carte" style="flex:1 1 340px;display:flex;flex-direction:column;gap:10px"><b style="font-size:18px">${NOMS[c]}</b>
+      <div class="kpis">${k.chiffres.map(([v, l]) => `<div><b>${esc(v)}</b><span class="lbl" style="font-weight:500">${esc(l)}</span></div>`).join("")}</div>
+      <span class="lbl">Messages envoyés par quart d'heure</span>
+      <div class="barres">${k.barres.map((v, i) => `<div title="${heure(i * 15)} – ${heure(i * 15 + 15)} : ${v} message(s)">${v}<i style="height:${v / max * 70}px"></i></div>`).join("")}</div>
+      <div class="lbl" style="display:flex;justify-content:space-between"><span>${heure(0)}</span><span>${heure(J.duree)}</span></div></div>`; }).join("")}</div>
+  <p class="lbl" style="font-weight:500;margin:0">Délai de réponse : temps entre un mail d'un rôle joué par l'animation et la première réponse de la cellule dans la même conversation. Un inject adressé à toutes les cellules compte pour chacune.</p>`;
+}
+
+function injectsVus() {
+  const cels = cellulesVues();
+  return J.Injects.filter(r => ["joue", "sansrep"].includes(statut(r)) || (statut(r) === "" && echeance(r) <= J.duree))
+    .filter(r => cels.some(c => pourCellule(r, c))).sort((a, b) => echeance(a) - echeance(b) || Number(a.N || 0) - Number(b.N || 0));
+}
+const celNote = r => CELLULES.includes(celDe(r.Cellule)) ? celDe(r.Cellule) : "TOUS";
+function vueInjects() {
+  const l = injectsVus(), cotes = l.filter(r => noteDe("efficacite", celNote(r), r.N)).length;
+  return `<div class="carte" style="display:flex;flex-direction:column;gap:10px">
+    <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center"><b style="font-size:17px">Efficacité des injects</b>
+      <span class="lbl" style="font-weight:500">À remplir par les animateurs après l'exercice : l'inject a-t-il provoqué la réaction attendue ?</span>
+      <span style="margin-left:auto;font-weight:700">${cotes} / ${l.length} injects cotés</span></div>
+    <div style="overflow-x:auto"><table><thead><tr><th>N°</th><th>Cellule</th><th>Prévu</th><th>Joué</th><th>Inject</th><th>Réaction notée</th><th>Obs.</th><th>Efficacité</th><th>Proposition pour la suite</th></tr></thead><tbody>
+    ${l.map(r => { const s = statut(r), t = toSec(r.Heure_reelle), m = t != null ? minutes(t) : null, ec = m != null ? Math.round(m - Number(r.H_plus || 0)) : null, cn = celNote(r);
+      const eff = (noteDe("efficacite", cn, r.N) || {}).Valeur, prop = (noteDe("proposition", cn, r.N) || {}).Valeur || "";
+      const nObs = J.Commentaires.filter(c => String(c.Inject) === String(r.N)).length;
+      return `<tr><td style="font-weight:800">${esc(r.N)}</td><td>${NOMS[cn]}</td><td class="num">${heure(Number(r.H_plus || 0))}</td>
+        <td class="num"${s !== "joue" || (ec != null && ec > 5) ? ' style="color:#A30D26;font-weight:700"' : ""}>${s === "joue" ? (m != null ? heure(m) + (ec ? ` (${ec > 0 ? "+" : ""}${ec} min)` : "") : "joué") : s === "sansrep" ? "sans réponse" : "non joué"}</td>
+        <td style="max-width:280px"><b>${esc(r.Emetteur)}</b><br>${esc(court(r.Inject || r.Texte, 160))}</td>
+        <td style="max-width:220px;color:#434955">${esc(r.Note_animateur || "")}</td><td style="text-align:center">${nObs || "–"}</td>
+        <td><div class="eff">${EFFICACITES.map(v => `<button class="petit" data-eff="${esc(r.N)}|${cn}" data-v="${v}" aria-pressed="${eff === v}">${v}</button>`).join("")}</div></td>
+        <td style="min-width:220px"><input type="text" style="width:100%" data-prop="${esc(r.N)}|${cn}" value="${esc(prop)}" placeholder="Ex. : avancer de 10 min, préciser la source…" aria-label="Proposition pour l'inject ${esc(r.N)}"></td></tr>`; }).join("")}
+    </tbody></table></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="noir" data-exporter="1">Exporter le chrono corrigé (Excel)</button>
+      <span class="lbl" style="font-weight:500">Tout le chrono remis à l'état « à jouer », avec les colonnes Bilan_joue, Bilan_reaction, Bilan_efficacite et Bilan_proposition. Le chrono du document n'est pas modifié.</span></div></div>`;
+}
+
+function vueDossier() {
+  if (filtre === "tous") return `<div class="carte" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>Un dossier par cellule. Choisissez la cellule :</b>
+    ${CELLULES.map(c => `<button data-cel="${c}">${NOMS[c]}</button>`).join("")}</div>`;
+  const c = filtre, k = J.indic[c];
+  const moments = notes.filter(n => Number(n.Archive || 0) === J.archive && n.Type === "epingle" && n.Cellule === c)
+    .map(n => { const e = J.evts.find(x => x.cle === n.Cle && x.cel === c) || J.evts.find(x => x.cle === n.Cle); return {n, m: e ? e.m : 1e9, texte: e ? `${e.qui} : ${e.texte}${e.r && e.r.Note_animateur ? " (" + court(e.r.Note_animateur, 90) + ")" : ""}` : n.Valeur, h: e ? heure(e.m) : ""}; })
+    .sort((a, b) => a.m - b.m);
+  const val = t => esc((noteDe(t, c, "") || {}).Valeur || "");
+  return `<div class="ne-pas-imprimer" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="noir" data-imprimer="1">Imprimer ou enregistrer en PDF</button>
+    <span class="lbl" style="font-weight:500">« Points forts » et « Pistes de travail » sont enregistrés dans Grist et partagés entre formateurs.</span></div>
+  <div id="dossier">
+    <div style="display:flex;align-items:center;gap:10px;border-bottom:2px solid #15181E;padding-bottom:10px"><span class="exo">EXERCICE</span><b>${esc(J.nom)}</b><span style="margin-left:auto;font-weight:800;font-size:20px">${NOMS[c]}</span></div>
+    <div class="lbl" style="font-weight:500">Dossier de débriefing · la cellule est évaluée collectivement, aucune personne n'est nommée.</div>
+    <div><h2>Chiffres clés</h2><div style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:6px">${k.chiffres.map(([v, l]) => `<span><b>${esc(v)}</b> ${esc(l)}</span>`).join("")}</div></div>
+    <div><h2>Moments clés <span class="lbl" style="font-weight:500">(épinglés depuis la chronologie)</span></h2>
+      ${moments.length ? moments.map(x => `<div style="display:flex;gap:10px;align-items:baseline;border-top:1px solid #ECEEF1;padding:6px 0"><span class="num" style="font-weight:800;width:48px;flex:none">${x.h}</span>
+        <span style="flex:1;font-size:14px">${esc(x.texte)}</span><button class="petit" data-retirer="${esc(x.n.Cle)}|${c}">Retirer</button></div>`).join("") : `<p class="vide">Aucun moment épinglé : dans l'onglet Chronologie, cliquez un point puis « Épingler au dossier ».</p>`}</div>
+    <div><label for="forts"><h2>Points forts</h2></label><textarea id="forts" data-texte="forts" rows="5" placeholder="Écrit par les formateurs…">${val("forts")}</textarea></div>
+    <div><label for="pistes"><h2>Pistes de travail</h2></label><textarea id="pistes" data-texte="pistes" rows="5" placeholder="Deux ou trois pistes concrètes…">${val("pistes")}</textarea></div>
+  </div>`;
+}
+
+// ---------- export du chrono enrichi ----------
+function exporter() {
+  if (!window.XLSX) { erreur("Bibliothèque d'export absente (lib/xlsx.mini.min.js)."); return; }
+  const lignesX = J.Injects.map(r => {
+    // colonnes d'état du jeu retirées : le classeur sert de base à la version suivante du chrono (réimportable par la page Admin)
+    const o = {}; for (const k in r) if (!["id", "manualSort", "Heure_reelle", "Report_min", "Note_animateur", "Constate"].includes(k) && !k.startsWith("gristHelper_")) o[k] = Array.isArray(r[k]) ? r[k].slice(1).join(", ") : r[k];
+    if ("Statut" in o) o.Statut = statut(r) === "reserve" ? r.Statut : "";
+    const cn = celNote(r), t = toSec(r.Heure_reelle);
+    o.Bilan_joue = statut(r) === "joue" && t != null ? heure(minutes(t)) : statut(r) === "sansrep" ? "sans réponse" : "";
+    o.Bilan_reaction = r.Note_animateur || "";
+    o.Bilan_efficacite = (noteDe("efficacite", cn, r.N) || {}).Valeur || "";
+    o.Bilan_proposition = (noteDe("proposition", cn, r.N) || {}).Valeur || "";
+    return o;
+  });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(lignesX), "Injects");
+  const nom = String(J.nom).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "_").replace(/^_|_$/g, "");
+  XLSX.writeFile(wb, `Chrono_${nom || "exercice"}_bilan.xlsx`);
+  if (window.Retours) Retours.afficher("✓ Classeur Excel téléchargé");
+}
+
+// ---------- événements ----------
+document.addEventListener("click", async ev => {
+  const b = ev.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.ongletBilan) { onglet = d.ongletBilan; try { localStorage.setItem("bilan-onglet", onglet); } catch (e) {} rendre(true); return; }
+  if (d.cel) { filtre = d.cel; try { localStorage.setItem("bilan-cel", filtre); } catch (e) {} remplirChoix(); rendre(true); return; }
+  if (d.point) { choisi = d.point; rendre(true); return; }
+  if (d.curseur) { curseur = d.curseur === "tout" ? J.duree : Math.max(0, Math.min(J.duree, curseur + Number(d.curseur))); rendre(true); return; }
+  if (d.epingler || d.retirer) {
+    const [cle, cel] = (d.epingler || d.retirer).split("|"), deja = noteDe("epingle", cel, cle);
+    const e = J.evts.find(x => x.cle === cle);
+    if (await noter("epingle", cel, cle, deja ? null : (e ? `${heure(e.m)} · ${e.qui} : ${e.texte}` : cle))) rendre(true);
+    return;
+  }
+  if (d.eff) { const [n, cel] = d.eff.split("|"), deja = (noteDe("efficacite", cel, n) || {}).Valeur;
+    if (await noter("efficacite", cel, n, deja === d.v ? "" : d.v)) rendre(true); return; }
+  if (d.exporter) { exporter(); return; }
+  if (d.imprimer) { window.print(); return; }
+});
+document.addEventListener("input", ev => { if (ev.target.id === "curseur") { curseur = Number(ev.target.value); const y = window.scrollY; rendre(true); const c = $("curseur"); if (c) c.focus(); window.scrollTo(0, y); } });
+document.addEventListener("change", async ev => {
+  const t = ev.target;
+  if (t.id === "choixArchive") { choix = t.value; try { localStorage.setItem("bilan-archive", choix); } catch (e) {} J = null; choisi = null; curseur = null; await charger(); return; }
+  if (t.dataset.prop) { const [n, cel] = t.dataset.prop.split("|"); if (await noter("proposition", cel, n, t.value.trim()) && window.Retours) Retours.afficher("✓ Proposition enregistrée"); return; }
+  if (t.dataset.texte) { if (await noter(t.dataset.texte, filtre, "", t.value) && window.Retours) Retours.afficher("✓ Dossier enregistré"); }
+});
+
+grist.ready({requiredAccess: "full"});
+grist.onRecords(() => charger());
+setInterval(charger, PERIODE_MS);
+charger();
+}
+</script>
+</body>
+</html>

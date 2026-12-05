@@ -42,12 +42,17 @@
     "nouveau lien": "Nouveau lien créé (l'ancien ne marche plus)", "✕": "Supprimé",
     "appliquer l'import": "Import terminé", "créer les règles manquantes": "Règles d'accès créées",
     "créer les pages cochées": "Pages créées", "installer ce qui manque": "Installation terminée",
-    "oui, tout supprimer": "Messagerie vidée"
+    "oui, tout supprimer": "Messagerie vidée",
+    "terminer et archiver": "Exercice terminé et archivé", "rouvrir l'exercice": "Exercice rouvert",
+    "remettre à zéro": "Filage remis à zéro", "c'était un essai : remettre à zéro sans archiver": "Filage remis à zéro",
+    "efficace": "Efficacité notée", "atteint": "Efficacité notée", "partiel": "Efficacité notée", "sans effet": "Efficacité notée",
+    "épingler au dossier": "Moment épinglé au dossier", "retirer": "Retiré du dossier"
   };
   // Éléments de navigation : ils n'écrivent rien, on ne leur attribue aucune écriture.
   const NAVIGATION = '[role="tab"],[data-vue],[data-fcel],[data-finj],[data-filtre],[data-fsrc],[data-onglet],[data-hcel],'
     + '[data-fermer],[data-sel],[data-ouvrir],[data-pj-ouvrir],[data-pj-retirer],.pj-ajout,[data-prochain],[data-fil],[data-prep],[data-copier],'
-    + '[data-act="prochain"],[data-act="utiliser"],[data-act="origine"],#son,summary';
+    + '[data-act="prochain"],[data-act="utiliser"],[data-act="origine"],#son,summary,'
+    + '#btnFin,#btnT0,[data-fin="annuler"],[data-fin="demander"],[data-onglet-bilan],[data-curseur],[data-point],[data-imprimer],[data-exporter]';
 
   // --- Style ------------------------------------------------------------------------------------------
   const css = `
@@ -101,6 +106,7 @@
   function texteDe(el) {
     if (el.tagName === "SELECT") return "Message rattaché à l'inject";
     if (el.matches(".los")) return "Échéance mise à jour";
+    if (el.dataset && el.dataset.retour) return el.dataset.retour;      // texte de confirmation donné par la page
     const cle = normaliser(el.textContent);
     return LIBELLES[cle] || LIBELLES[normaliser(el.getAttribute("aria-label"))] || "Enregistré";
   }

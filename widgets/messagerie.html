@@ -10,6 +10,7 @@
 <script src="composants/annuaire.js"></script>
 <script src="composants/son.js"></script>
 <script src="composants/pieces-jointes.js"></script>
+<script src="composants/fin.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -112,6 +113,8 @@
   .autreD input { flex:1 1 260px; }
   @media (max-width:1100px) { .corpsB { grid-template-columns:170px minmax(0,1fr); } .lecture { grid-column:1 / -1; border-top:1px solid #DADDE2; } }
   @media (max-width:700px) { body { overflow:auto; height:auto; } .corpsB { grid-template-columns:1fr; } .dossiers { flex-direction:row; flex-wrap:wrap; border-right:0; border-bottom:1px solid #DADDE2; } .grouper { margin-top:0; } .listeB { max-height:45vh; border-right:0; } }
+  /* exercice terminé (composants/fin.js) : la boîte reste lisible, plus d'écriture */
+  .exercice-termine #bNouveau, .exercice-termine #bRepondre, .exercice-termine #bRepondreTous, .exercice-termine #bTransferer, .exercice-termine #bEcrire { display:none !important; }
 </style>
 </head>
 <body>
@@ -390,6 +393,7 @@ function sauverLus() { try { localStorage.setItem("msg-lus-" + moi.cellule, JSON
 
 // ---------- envoi (boîte mail des cellules, relance de la direction) ----------
 async function envoyer(actions) {
+  if (window.Fin && Fin.refuser()) return false;      // exercice terminé : lecture seule
   try { await grist.docApi.applyUserActions(actions); erreur(""); return true; }
   catch (e) { erreur("Envoi refusé : " + e.message); return false; }
   finally { await charger(); }
@@ -574,6 +578,7 @@ function ecrire(mode) {
 }
 function fermerEcriture() { B.mode = "lire"; B.contexte = null; B.autreOuvert = null; $("bLecture").dataset.sig = ""; rendreBoite(); }
 async function envoyerBoite() {
+  if (window.Fin && Fin.refuser()) return;
   const tous = [...B.a, ...B.cc.filter(x => !B.a.some(y => memeDest(x, y)))];
   const objet = $("eObjet").value.trim(), texte = $("eTexte").value.trim(), pj = [pjDe(zoneNv), B.contexte?.pj || ""].filter(Boolean).join(" ");
   if (!B.a.length) { erreur("Ajoutez au moins un destinataire dans « À »."); $("eA").querySelector("select").focus(); return; }
