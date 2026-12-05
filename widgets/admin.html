@@ -7,6 +7,7 @@
 <script src="https://grist.numerique.gouv.fr/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
+<script src="composants/cellules.js"></script>
 <script src="lib/xlsx.mini.min.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
@@ -42,6 +43,7 @@
     <h2>1. Importer une nouvelle version du chrono</h2>
     <p class="aide">Fichier .xlsx : le kit Grist (onglets Injects, Publications, Echeances…) ou le chronogramme (onglets « Chrono maître » et « Régulation »). Rien n'est écrit avant « Appliquer ». Par défaut, l'état de jeu (statuts, heures réelles, notes, reports, engagement) est conservé.</p>
     <div class="ligne"><input type="file" id="fichier" accept=".xlsx,.xlsm,.xls"><span class="lbl" id="nomFichier"></span></div>
+    <div id="cellulesDoc" class="aide" style="margin:8px 0 0"></div>
     <div id="apercu" style="margin-top:12px"></div>
     <div class="ligne" id="optionsImport" style="margin-top:10px;display:none">
       <label class="ligne" style="gap:6px"><input type="checkbox" id="chkReset"> Remettre l'état de jeu à zéro (statuts, heures réelles, notes, publications)</label>
@@ -67,14 +69,14 @@
 
   <div class="card" style="border-style:dashed">
     <h2>4. Messagerie entre cellules (facultatif)</h2>
-    <p class="aide">Ajoute une messagerie par cellule (Rectorat, DSDEN 73, DSDEN 74, animation). Rien ne change tant que vous ne cliquez pas sur « Installer ». Chaque cellule entre par <b>son lien personnel</b> (link key), que vous pouvez régénérer à tout moment. Les règles d'accès ferment alors le document par défaut : hors équipe, aucun accès, sauf le fil Nuée publié et, pour une cellule, ses propres messages.</p>
+    <p class="aide">Ajoute une messagerie par cellule (les cellules du scénario, plus l'animation). Rien ne change tant que vous ne cliquez pas sur « Installer ». Chaque cellule entre par <b>son lien personnel</b> (link key), que vous pouvez régénérer à tout moment. Les règles d'accès ferment alors le document par défaut : hors équipe, aucun accès, sauf le fil Nuée publié et, pour une cellule, ses propres messages.</p>
     <p class="aide"><b>Avant de donner les liens :</b> (1) déclarer ci-dessous chaque formateur non propriétaire en ANIM avec son e-mail de connexion, sinon il perd l'accès au chrono ; (2) passer l'accès public du document à <b>Éditeur</b> (un lecteur ne peut rien écrire, même avec un lien) ; (3) ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre ; (4) si l'animation doit joindre des documents fictifs (tableaux, fiches, photos), les déposer dans la page <b>Documents</b>, une ligne par fichier avec le n° de l'inject : l'animation les joint ensuite depuis la messagerie, sans fichier sur son poste. Les cellules ne voient pas cette page.</p>
     <div id="msgEtat"></div>
     <div class="ligne" style="margin-top:10px"><button class="noir" id="btnMsg">Installer ce qui manque</button><button id="btnMsgMaj">Actualiser</button></div>
     <h3 style="margin:16px 0 4px;font-size:15px">Comptes et liens</h3>
-    <p class="aide" style="margin-top:0">Chaque compte ne voit que sa propre ligne (le widget y lit sa cellule et la clé de son lien, utile pour ouvrir les pièces jointes). Une ligne par cellule joueuse (lien seul) et une par formateur non propriétaire (ANIM, e-mail de connexion, et son code en nom, ex. ANI 3). « Nouveau lien » invalide l'ancien immédiatement.</p>
+    <p class="aide" style="margin-top:0">Chaque compte ne voit que sa propre ligne (le widget y lit sa cellule et la clé de son lien, utile pour ouvrir les pièces jointes). Une ligne par cellule joueuse (lien seul) et une par formateur non propriétaire (ANIM, e-mail de connexion, et son nom d'animateur, ex. ANIM 04). « Nouveau lien » invalide l'ancien immédiatement.</p>
     <div id="msgComptes"></div>
-    <div class="ligne" style="margin-top:8px"><select id="cCel" aria-label="Cellule"><option value="74">74 · DSDEN 74</option><option value="73">73 · DSDEN 73</option><option value="ACAD">ACAD · Rectorat</option><option value="ANIM">ANIM · animation</option></select><input id="cNom" placeholder="nom (ex. ANI 3)" style="width:150px" aria-label="Nom"><input id="cEmail" placeholder="e-mail de connexion (formateurs)" style="flex:1 1 240px" aria-label="E-mail"><button id="btnCompte">Ajouter</button></div>
+    <div class="ligne" style="margin-top:8px"><select id="cCel" aria-label="Cellule"><option value="ANIM">ANIM · animation</option></select><input id="cNom" placeholder="nom (ex. ANI 3)" style="width:150px" aria-label="Nom"><input id="cEmail" placeholder="e-mail de connexion (formateurs)" style="flex:1 1 240px" aria-label="E-mail"><button id="btnCompte">Ajouter</button></div>
     <h3 style="margin:18px 0 4px;font-size:15px">Réinitialiser la messagerie</h3>
     <p class="aide" style="margin-top:0">Supprime <b>tous les messages</b> de toutes les cellules, avec les pièces qu'ils citent, par exemple après l'essai à blanc. Les comptes, les liens, les documents de l'exercice et le chrono ne changent pas (les injects notés « Joué » pendant l'essai se remettent à zéro par la section 1). En cas d'erreur, Grist garde des instantanés du document (menu Historique du document).</p>
     <div class="ligne"><button id="btnVider">Vider la messagerie…</button>
@@ -121,6 +123,93 @@ const ENTETES = { "n°": "N", "n": "N", "heureprevue": "Heure_prevue", "h+": "H_
   "inject": "Inject", "attendus": "Attendus", "observations": "Observations", "repliquessilacelluledemande": "Repliques", "repliques": "Repliques",
   "relancesisilence": "Relance", "relance": "Relance", "type": "Type", "quandlejouer": "Quand" };
 const IGNORE = new Set(["heurereelle", "constateobservateur", "constate"]);
+
+// ---------- cellules et animateurs du scénario ----------
+// Définit : configDepuis(injects, direction), chargerConfigDoc(), ecrireConfig(cfg), majChoix(cfg), afficherConfig(),
+//           canoniser(plan, cfg), inconnus(plan).
+// Utilise : composants/cellules.js, lire(), agir(), colonnesDe(), log().
+// Le kit n'a pas de liste à tenir : les cellules sont les valeurs de la colonne Cellule des Injects, les animateurs
+// celles de la colonne Animateur. La page Admin les recopie dans Parametres (colonnes Cellules, Animateurs, Direction,
+// noms séparés par des virgules) : les cellules joueuses lisent Parametres, pas les Injects (cachés par les règles).
+// À l'import, chaque nom est réécrit avec l'orthographe de sa première apparition dans les Injects (Echeances,
+// Annuaire, Remontees), pour que les règles d'accès, qui comparent les textes exactement, s'y retrouvent.
+const COLS_CONFIG = ["Cellules", "Animateurs", "Direction"];
+function configDepuis(injects, direction) {
+  Cellules.charger({parametres: {Direction: direction || ""}, injects: injects || []});
+  return {cellules: Cellules.liste(), animateurs: Cellules.animateurs(), direction: Cellules.direction()};
+}
+async function chargerConfigDoc() {         // configuration actuelle du document (Parametres complété par les Injects)
+  const [par, inj] = await Promise.all([lire("Parametres"), lire("Injects")]);
+  Cellules.charger({parametres: par && par[0], injects: inj || []});
+  return {cellules: Cellules.liste(), animateurs: Cellules.animateurs(), direction: Cellules.direction(),
+    ecrite: !!(par && par[0] && String(par[0].Cellules || "").trim()), par: par && par[0]};
+}
+async function afficherConfig() {
+  const c = await chargerConfigDoc();
+  const ecrit = c.par ? String(c.par.Cellules || "").split(",").map(x => x.trim()).filter(Boolean) : [];
+  const aJour = c.ecrite && ecrit.join(",") === c.cellules.join(",") && String(c.par.Animateurs || "") === c.animateurs.join(", ") && String(c.par.Direction || "") === c.direction;
+  $("cellulesDoc").innerHTML = !c.cellules.length ? "Aucune cellule dans les Injects du document." :
+    `<b>Cellules</b> : ${c.cellules.map(esc).join(" · ")} &nbsp; <b>Animateurs</b> : ${c.animateurs.map(esc).join(" · ") || "aucun"} &nbsp; <b>Direction</b> : ${esc(c.direction) || "non trouvée (colonne Direction de Parametres)"}`
+    + (aJour ? ` &nbsp; <span class="ok">recopiés dans Parametres</span>` : ` &nbsp; <span class="afaire">à recopier dans Parametres</span> <button id="btnConfig" style="min-height:30px">Mettre à jour</button>`);
+  const cc = $("cCel"), v = cc.value;
+  cc.innerHTML = c.cellules.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join("") + `<option value="ANIM">ANIM · animation</option>`;
+  if ([...cc.options].some(o => o.value === v)) cc.value = v;
+  return c;
+}
+$("cellulesDoc").addEventListener("click", async e => {
+  if (!e.target.closest("#btnConfig")) return;
+  try { const c = await chargerConfigDoc(); await ecrireConfig(c); } catch (err) { log("ERREUR cellules : " + err.message); }
+  await afficherConfig();
+});
+async function ecrireConfig(cfg) {
+  const cols = await colonnesDe("Parametres");
+  if (!cols) { log("Parametres absente : liste des cellules non recopiée (importez d'abord Parametres)."); return; }
+  const manque = COLS_CONFIG.filter(c => !cols.has(c));
+  if (manque.length) await agir(manque.map(c => ["AddColumn", "Parametres", c, {type: "Text", isFormula: false}]));
+  const val = {Cellules: cfg.cellules.join(", "), Animateurs: cfg.animateurs.join(", "), Direction: cfg.direction || ""};
+  const par = await lire("Parametres") || [];
+  await agir([par[0] ? ["UpdateRecord", "Parametres", par[0].id, val] : ["AddRecord", "Parametres", null, val]]);
+  log(`Parametres : cellules (${cfg.cellules.join(", ") || "aucune"}), animateurs et direction (${cfg.direction || "non trouvée"}) recopiés.`);
+  await majChoix(cfg);
+}
+// choix proposés par Grist dans les colonnes Cellule (Comptes, Annuaire) et Visible_par (Annuaire)
+const ANCIENS_CODES = ["ACAD", "73", "74"];
+async function majChoix(cfg) {
+  const cols = await lire("_grist_Tables_column") || [], tabs = await lire("_grist_Tables") || [];
+  const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
+  const voulu = {Comptes: {Cellule: [...cfg.cellules, "ANIM"]}, Annuaire: {Cellule: ["ANIM", ...cfg.cellules], Visible_par: [...cfg.cellules, ...cfg.animateurs]}};
+  const act = [];
+  for (const [t, parCol] of Object.entries(voulu)) for (const [colId, choix] of Object.entries(parCol)) {
+    const col = cols.find(c => c.parentId === tRef[t] && c.colId === colId);
+    if (!col || !["Choice", "ChoiceList"].includes(col.type)) continue;
+    let opts = {}; try { opts = JSON.parse(col.widgetOptions || "{}") || {}; } catch (e) {}
+    // on garde les choix ajoutés à la main ; les trois codes de l'exercice neige (1.9.1) partent s'ils ne servent plus
+    const avant = opts.choices || [], apres = [...new Set([...choix, ...avant.filter(x => !ANCIENS_CODES.includes(x))])];
+    if (apres.join("|") !== avant.join("|")) act.push(["UpdateRecord", "_grist_Tables_column", col.id, {widgetOptions: JSON.stringify({...opts, choices: apres})}]);
+  }
+  if (act.length) await agir(act);
+}
+// réécrit les noms de cellule du fichier avec l'orthographe des Injects (majuscules, accents, espaces)
+function canoniser(plan, cfg) {
+  configDepuis(plan.tables.Injects ? plan.tables.Injects.lignes : cfg.injectsDoc, cfg.direction);
+  const un = v => { const c = Cellules.de(v); return c && c !== "TOUS" ? c : v; };
+  const liste = v => Array.isArray(v) ? ["L", ...v.slice(1).map(un)] : v;
+  for (const [t, cols] of Object.entries({Injects: ["Cellule"], Echeances: ["Cellule"], Remontees: ["Cellule"], Annuaire: ["Cellule", "Visible_par"]})) {
+    const tab = plan.tables[t]; if (!tab) continue;
+    tab.lignes.forEach(r => cols.forEach(c => { if (c in r && r[c] != null) r[c] = c === "Visible_par" ? liste(r[c]) : un(r[c]); }));
+  }
+}
+// noms de cellule du fichier absents des Injects (faute de frappe probable) ; Visible_par peut aussi citer un animateur
+function inconnus(plan) {
+  const vus = new Set();
+  const voir = (v, aniOk) => { const n = String(v ?? "").trim(); if (!n || Cellules.de(n)) return;
+    if (aniOk && Cellules.animateurs().some(a => Cellules.meme(a, n))) return; vus.add(n); };
+  for (const t of ["Echeances", "Remontees", "Annuaire"]) {
+    const tab = plan.tables[t]; if (!tab) continue;
+    tab.lignes.forEach(r => { voir(r.Cellule); if (Array.isArray(r.Visible_par)) r.Visible_par.slice(1).forEach(x => voir(x, true)); });
+  }
+  return [...vus];
+}
 
 // ---------- 1. import ----------
 let plan = null;          // { tables: {nom: {lignes, cols}} }
@@ -188,6 +277,11 @@ $("fichier").onchange = async e => {
     const tables = wb.SheetNames.some(n => norm(n) === "chronomaitre") ? depuisChrono(wb) : depuisKit(wb);
     if (!Object.keys(tables).length) throw new Error("aucun onglet reconnu (Injects, Publications, Echeances, Remontees, Parametres, Annuaire ou Chrono maître)");
     plan = {tables, choix: {}};
+    const parFichier = tables.Parametres && tables.Parametres.lignes[0], parDoc = ((await lire("Parametres")) || [])[0];
+    const injectsDoc = tables.Injects ? null : (await lire("Injects")) || [];
+    plan.cfg = {...configDepuis(tables.Injects ? tables.Injects.lignes : injectsDoc, (parFichier && parFichier.Direction) || (parDoc && parDoc.Direction)),
+      injectsDoc, directionFichier: (parFichier && parFichier.Direction) || (parDoc && parDoc.Direction) || ""};
+    plan.inconnus = inconnus(plan);
     for (const n of Object.keys(tables)) plan.choix[n] = DEFAUT[n] !== false || (await lire(n)) === null;   // table absente : on la crée
     await apercu();
   } catch (err) { $("apercu").innerHTML = `<p class="ko">Lecture impossible : ${esc(err.message)}</p>`; }
@@ -212,7 +306,11 @@ async function apercu() {
     rows.push(`<tr><td><label class="ligne" style="gap:6px"><input type="checkbox" data-table="${esc(nom)}" ${plan.choix[nom] ? "checked" : ""}><b>${esc(nom)}</b></label></td>
       <td class="num">${t.lignes.length}</td><td>${esc(quoi)}${e.manquantes.length ? `<br><span class="afaire">colonnes créées : ${esc(e.manquantes.join(", "))}</span>` : ""}${nom === "Parametres" ? `<br><span class="lbl">contient l'horloge (T0, pause) : à cocher seulement pour un document neuf</span>` : ""}</td></tr>`);
   }
-  $("apercu").innerHTML = `<table><tr><th>Table</th><th>Lignes</th><th>Effet</th></tr>${rows.join("")}</table>`;
+  const cfg = plan.cfg;
+  const cel = `<p style="margin:0 0 8px"><b>Cellules trouvées dans les Injects (${cfg.cellules.length})</b> : ${cfg.cellules.map(esc).join(" · ") || "aucune"}<br>
+    <b>Animateurs (${cfg.animateurs.length})</b> : ${cfg.animateurs.map(esc).join(" · ") || "aucun"} · <b>direction d'animation</b> : ${esc(cfg.direction) || "non trouvée (indiquez-la dans la colonne Direction de Parametres, ou mettez-lui les injects « Réserve »)"}</p>`
+    + (plan.inconnus.length ? `<p class="afaire" style="margin:0 0 8px">Noms absents des Injects (faute de frappe ?) : ${plan.inconnus.map(esc).join(" · ")}. Ils seront importés tels quels, mais aucune cellule ne les reconnaîtra.</p>` : "");
+  $("apercu").innerHTML = cel + `<table><tr><th>Table</th><th>Lignes</th><th>Effet</th></tr>${rows.join("")}</table>`;
   $("optionsImport").style.display = "flex";
 }
 $("apercu").addEventListener("change", e => { const n = e.target.dataset.table; if (n) plan.choix[n] = e.target.checked; });
@@ -264,6 +362,7 @@ $("btnImporter").onclick = async () => {
   const reset = $("chkReset").checked, suppr = $("chkSuppr").checked;
   $("btnImporter").disabled = true;
   try {
+    canoniser(plan, plan.cfg);
     for (const nom of Object.keys(plan.tables)) {
       if (!plan.choix[nom]) continue;
       const t = plan.tables[nom], e = await etatTable(nom), act = [];
@@ -297,8 +396,9 @@ $("btnImporter").onclick = async () => {
     }
     await memoriserEtatInitial(plan);
     await ajouterHeureScenario();
+    await ecrireConfig(configDepuis(plan.tables.Injects ? plan.tables.Injects.lignes : await lire("Injects"), plan.cfg.directionFichier));
     log("Import terminé.");
-    await apercu(); await etatAcl(); await etatPages();
+    await apercu(); await etatAcl(); await etatPages(); await afficherConfig();
   } catch (err) { log("ERREUR : " + err.message); }
   $("btnImporter").disabled = false;
 };
@@ -417,7 +517,10 @@ $("btnPagesMaj").onclick = etatPages;
 // un formateur par son e-mail de connexion (attribut « Membre ») ; un propriétaire est toujours de l'équipe.
 // Les règles « MAESTRO-MSG » s'ajoutent aux règles existantes sans les modifier, et ferment le document par défaut
 // à tout ce qui n'est pas l'équipe : seul le fil Nuée publié reste lisible par tous.
-const CELLULE_JOUEUSE = 'user.Compte.Cellule in ["ACAD", "73", "74"]';
+// Les règles ne citent aucun nom de cellule : une cellule joueuse est un compte (lien à clé) dont la Cellule est remplie
+// et n'est pas ANIM. Seuls les propriétaires créent les comptes. Changer de scénario ne demande donc pas de règles nouvelles.
+const CELLULE_JOUEUSE = 'user.Compte.Cellule and user.Compte.Cellule != "ANIM"';
+const SANS_CELLULE = 'not user.Compte.Cellule';
 const HORS_EQUIPE = 'user.Access != OWNER and user.Compte.Cellule != "ANIM" and user.Membre.Cellule != "ANIM"';
 // Pièces jointes (méthode reprise de PRISME) : le widget envoie le fichier par l'API, qui passe par une autre session
 // que celle du lien ; Grist refuserait alors de le placer dans une cellule. Le widget écrit donc « numéro:empreinte:nom »
@@ -455,7 +558,7 @@ const MSG_ATTRIBUTS = [
 ];
 // L'ordre compte : pour chaque table, Grist applique la première règle qui décide d'un droit.
 const MSG_REGLES = [
-  {table: "Messages", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ["ACAD", "73", "74"]', perms: "-CRUD", texte: "Messages : rien pour qui n'est ni de l'équipe ni d'une cellule"},
+  {table: "Messages", cols: "*", formule: HORS_EQUIPE + ' and ' + SANS_CELLULE, perms: "-CRUD", texte: "Messages : rien pour qui n'est ni de l'équipe ni d'une cellule"},
   {table: "Messages", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in [rec.De_cellule, rec.A_cellule]', perms: "-CRUD", texte: "Une cellule ne voit que les messages qu'elle envoie ou reçoit"},
   {table: "Messages", cols: "*", formule: HORS_EQUIPE + ' and newRec.De_cellule != user.Compte.Cellule', perms: "-C", texte: "Personne n'écrit au nom d'une autre cellule"},
   {table: "Messages", cols: "*", formule: HORS_EQUIPE, perms: "-UD", texte: "Un message envoyé ne se modifie pas et ne se supprime pas (sauf équipe)"},
@@ -463,21 +566,25 @@ const MSG_REGLES = [
   {table: "Comptes", cols: "*", formule: 'user.Access != OWNER', perms: "-CUD", texte: "Comptes : modifiables par les propriétaires seulement"},
   {table: "Comptes", cols: "*", formule: 'user.Access != OWNER and rec.id != user.Compte.id and rec.id != user.Membre.id', perms: "-R", texte: "Comptes : chacun ne voit que sa propre ligne"},
   {table: "Comptes", cols: "*", formule: 'user.Access != OWNER', perms: "+R", texte: "Comptes : sa propre ligne reste lisible (le widget y lit la cellule)"},
-  {table: "Parametres", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ["ACAD", "73", "74"]', perms: "-CRUD", texte: "Horloge : invisible hors équipe et cellules"},
+  {table: "Parametres", cols: "*", formule: HORS_EQUIPE + ' and ' + SANS_CELLULE, perms: "-CRUD", texte: "Horloge : invisible hors équipe et cellules"},
   {table: "Parametres", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Horloge : lisible par les cellules (heure scénario), pas modifiable"},
   {table: "Parametres", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Horloge : lecture accordée aux cellules"},
   {table: "Publications", cols: ["Notes_animation", "Inject_chrono", "Cible", "H_plus"], formule: HORS_EQUIPE, perms: "-RU", texte: "Nuée : colonnes d'animation masquées hors équipe"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE + ' and rec.Statut != "Publié"', perms: "-CRUD", texte: "Nuée : seuls les posts publiés sont visibles hors équipe"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Nuée : personne hors équipe ne modifie les posts"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "+R", texte: "Nuée : les posts publiés restent lisibles par tous (fil public)"},
-  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ["ACAD", "73", "74"]', perms: "-CRUD", texte: "Annuaire : rien pour qui n'est ni de l'équipe ni d'une cellule"},
+  {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and ' + SANS_CELLULE, perms: "-CRUD", texte: "Annuaire : rien pour qui n'est ni de l'équipe ni d'une cellule"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in rec.Visible_par', perms: "-CRUD", texte: "Annuaire : une cellule ne voit que les numéros où elle figure dans « Visible_par » (ceux qui l'animent)"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Annuaire : modifiable par l'équipe seulement"},
   {table: "Annuaire", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Annuaire : lecture de ses numéros accordée à chaque cellule"},
   {table: "*", cols: "*", formule: HORS_EQUIPE, perms: "-CRUDS", texte: "Tout le reste (chrono, échéances, remontées, structure, autres tables) : aucun accès hors équipe"},
 ];
 // règles d'une version précédente, retirées par « Installer ce qui manque »
+const LISTE_1_9 = '["ACAD", "73", "74"]';      // jusqu'à la 1.9.1, les règles citaient les trois cellules de l'exercice neige
 const MSG_OBSOLETES = [
+  ...["Messages", "Parametres", "Annuaire"].flatMap(t => [
+    {table: t, formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ' + LISTE_1_9, texte: `Ancienne règle ${t} (1.9.1 : liste fixe ACAD, 73, 74 ; remplacée par une règle sans liste de cellules)`},
+    {table: t, formule: 'user.Compte.Cellule in ' + LISTE_1_9, texte: `Ancienne lecture ${t} accordée aux cellules ACAD, 73, 74 (remplacée par une règle sans liste)`}]),
   {table: "Annuaire", formule: HORS_EQUIPE + ' and not rec.Visible_joueurs', texte: "Ancienne règle de l'annuaire (1.5.0 : tous les numéros « Visible_joueurs » pour toutes les cellules)"},
   // Première version de la messagerie : la clé du lien était cachée à son porteur. Le widget ne pouvait donc pas la
   // joindre au téléchargement d'une pièce, et Grist refusait toutes les pièces aux personnes entrées par lien.
@@ -530,7 +637,7 @@ async function etatComptes() {
   $("btnCompte").disabled = false;
   const doc = await adresseDoc(), page = msgEtat && msgEtat.pageMsg;
   const lien = r => r.Cle && doc && page ? `${doc}/p/${page}?cle_=${encodeURIComponent(r.Cle)}` : "";
-  const manque = ["ACAD", "73", "74"].filter(x => !c.some(r => String(r.Cellule) === x && r.Cle));
+  const manque = (await chargerConfigDoc()).cellules.filter(x => !c.some(r => String(r.Cellule) === x && r.Cle));
   $("msgComptes").innerHTML = `<table><tr><th>Cellule</th><th>Nom</th><th>E-mail</th><th>Lien personnel</th><th></th></tr>${c.map(r => `<tr>
       <td><b>${esc(r.Cellule)}</b></td><td>${esc(r.Nom)}</td><td>${esc(r.Email)}</td>
       <td>${lien(r) ? `<input readonly value="${esc(lien(r))}" style="width:100%;font-size:12px" aria-label="Lien de ${esc(r.Cellule)} ${esc(r.Nom)}">` : `<span class="lbl">${r.Cle ? "créez d'abord la page Messagerie" : "aucun"}</span>`}</td>
@@ -569,19 +676,8 @@ $("btnMsg").onclick = async () => {
     const tRef = Object.fromEntries(tabs.map(t => [t.tableId, t.id]));
     // pages créées d'office par AddTable : retirées (les données restent dans « Données brutes »), pour qu'une cellule ne voie que ses pages
     for (const t of tabs.filter(x => crees.includes(x.tableId) && !PAGES_GARDEES.includes(x.tableId) && x.primaryViewId)) await agir([["RemoveView", t.primaryViewId]]);
-    // choix de Visible_par : les cellules joueuses, puis les animateurs de la colonne Animateur des Injects
-    const colVis = cols.find(c => c.parentId === tRef.Annuaire && c.colId === "Visible_par");
-    if (colVis) {
-      const inj = await lire("Injects") || [];
-      const choix = ["ACAD", "73", "74", ...[...new Set(inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort()];
-      let avant = []; try { avant = JSON.parse(colVis.widgetOptions || "{}").choices || []; } catch (e) {}
-      if (choix.some(c => !avant.includes(c))) await agir([["UpdateRecord", "_grist_Tables_column", colVis.id, {widgetOptions: JSON.stringify({choices: [...new Set([...avant, ...choix])]})}]]);
-    }
-    for (const t of ["Comptes", "Annuaire"]) {
-      const colCel = cols.find(c => c.parentId === tRef[t] && c.colId === "Cellule");
-      if (colCel && colCel.type === "Choice" && !String(colCel.widgetOptions || "").includes("ANIM"))
-        await agir([["UpdateRecord", "_grist_Tables_column", colCel.id, {widgetOptions: JSON.stringify({choices: ["ACAD", "73", "74", "ANIM"]})}]]);
-    }
+    // choix proposés dans Comptes.Cellule, Annuaire.Cellule et Annuaire.Visible_par : cellules et animateurs du scénario
+    await majChoix(await chargerConfigDoc());
     // 2. page Messagerie
     if (!msgEtat.pageMsg) {
       const base = $("baseUrl").value.trim().replace(/\/?$/, "/");
@@ -738,7 +834,7 @@ async function etatDoc() {
   $("etatDoc").textContent = "Tables : " + (tables.join(", ") || "aucune");
 }
 grist.ready({requiredAccess: "full"});
-etatDoc(); etatAcl(); etatPages().then(etatMsg);
+etatDoc(); etatAcl(); afficherConfig().then(() => etatPages()).then(etatMsg);
 }
 </script>
 </body>

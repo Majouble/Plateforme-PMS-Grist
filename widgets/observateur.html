@@ -8,6 +8,7 @@
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
 <script src="composants/fin.js"></script>
+<script src="composants/cellules.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
   body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F6F7F9; }
@@ -60,19 +61,17 @@
 //           une seule zone de texte pour publier un commentaire. Pas de cotation ni de grille (décision du 03/12/2026).
 // Utilise : tables Injects (lecture), Parametres (heure scénario), Commentaires (Heure, Auteur, Inject, Cellule, Texte),
 //           créée par cette page au premier commentaire si elle n'existe pas. Accès requis : complet.
+//           Cellules du scénario : composants/cellules.js. Noms d'observateurs proposés : auteurs des commentaires déjà publiés.
 //           Les commentaires sont visibles en direct sur la feuille de route de l'animateur, et inversement.
 //           Les observateurs font partie de l'équipe : comme le chrono, la table est cachée aux cellules joueuses.
 {
 const T0_SCENARIO = 14 * 60, PERIODE_MS = 4000;
-const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74" };
-const OBSERVATEURS = ["OBS A", "OBS B", "OBS C"];
 const COLONNES = [["Heure", "DateTime:Europe/Paris"], ["Auteur", "Text"], ["Inject", "Numeric"], ["Cellule", "Text"], ["Texte", "Text"]];
 
 let D = { inj: [], P: null, com: null };
 let moi = { nom: "", cellule: "" }, sel = null, brouillon = "", sig = "";
 const params = new URLSearchParams(location.search);
 try { moi.nom = params.get("obs") || localStorage.getItem("obs-nom") || ""; moi.cellule = params.get("cellule") || localStorage.getItem("obs-cellule") || ""; } catch (e) {}
-if (!CEL[moi.cellule]) moi.cellule = "";
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -82,7 +81,8 @@ const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime(
 const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
 const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
 const joue = r => { const n = norm(r.Statut); return n.startsWith("jou") || n.startsWith("pas"); };
-const celInj = r => String(r.Cellule ?? "").trim().toUpperCase();
+const celInj = r => Cellules.de(r.Cellule);         // nom de la cellule de l'inject, ou « TOUS »
+const observateurs = () => [...new Set((D.com || []).map(c => String(c.Auteur ?? "").trim()).filter(Boolean))].sort();
 function minutesScenario() {
   const P = D.P; if (!P) return null; const debut = toSec(P.Debut); if (debut == null) return null;
   const pd = toSec(P.Pause_debut), ref = P.Pause && pd ? pd : Date.now() / 1000;
@@ -98,7 +98,7 @@ function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t 
 
 // commentaires d'un inject : la réaction notée par l'animateur, puis ceux des observateurs, par heure
 function commentaires(r) {
-  const l = (D.com || []).filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || String(c.Cellule).toUpperCase() === celInj(r)))
+  const l = (D.com || []).filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || Cellules.meme(c.Cellule, celInj(r))))
     .map(c => ({qui: String(c.Auteur || "Observateur"), h: heure(c.Heure), t: String(c.Texte || ""), anim: false, s: toSec(c.Heure) || 0}));
   if (String(r.Note_animateur || "").trim()) l.unshift({qui: String(r.Animateur || "Animateur"), h: r.Heure_reelle ? heure(r.Heure_reelle) : "", t: String(r.Note_animateur), anim: true, s: 0});
   return l;
@@ -106,7 +106,7 @@ function commentaires(r) {
 
 function rendre() {
   barre();
-  $("qui").textContent = moi.nom && moi.cellule ? `${moi.nom} · ${CEL[moi.cellule]}` : "Choisir";
+  $("qui").textContent = moi.nom && moi.cellule ? `${moi.nom} · ${Cellules.nom(moi.cellule)}` : "Choisir";
   if (!moi.nom || !moi.cellule) return rendreChoix();
   const r = D.inj.find(x => x.id === sel);
   return r ? rendreDetail(r) : rendreListe();
@@ -115,9 +115,9 @@ function rendreChoix() {
   const s = "choix|" + moi.nom + moi.cellule; if (sig === s) return; sig = s;
   $("corps").innerHTML = `<div class="carte"><h2 style="margin:0 0 8px;font-size:17px">Qui observe, et quelle cellule ?</h2>
     <label class="lbl" for="cNom">Observateur</label>
-    <input id="cNom" list="obsListe" value="${esc(moi.nom)}" placeholder="ex. OBS B" style="width:100%;margin:4px 0 12px"><datalist id="obsListe">${OBSERVATEURS.map(o => `<option value="${o}">`).join("")}</datalist>
+    <input id="cNom" list="obsListe" value="${esc(moi.nom)}" placeholder="ex. OBS B" style="width:100%;margin:4px 0 12px"><datalist id="obsListe">${observateurs().map(o => `<option value="${o}">`).join("")}</datalist>
     <span class="lbl">Cellule observée</span>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px">${Object.keys(CEL).map(c => `<button type="button" data-cel="${c}" aria-pressed="${moi.cellule === c}" ${moi.cellule === c ? 'class="noir"' : ""}>${CEL[c]}</button>`).join("")}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 14px">${Cellules.liste().map(c => `<button type="button" data-cel="${esc(c)}" aria-pressed="${moi.cellule === c}" ${moi.cellule === c ? 'class="noir"' : ""}>${esc(Cellules.nom(c))}</button>`).join("")}</div>
     <button type="button" class="noir" id="cOk" style="width:100%">Commencer</button></div>`;
 }
 function rendreListe() {
@@ -127,7 +127,7 @@ function rendreListe() {
   $("corps").innerHTML = `<p class="lbl" style="font-weight:500;margin:0">Injects joués vers la cellule, du plus récent au plus ancien. Touchez-en un pour commenter.</p>`
     + (l.map(r => { const n = commentaires(r).length;
       return `<button type="button" class="carte inj" data-sel="${r.id}"><span class="l1"><b class="num">${r.Heure_reelle ? heure(r.Heure_reelle) : hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span><b>${esc(r.Emetteur)}</b>${n ? `<span class="nb">${n} commentaire${n > 1 ? "s" : ""}</span>` : ""}</span>
-        <span class="extrait">${esc(r.Inject)}</span></button>`; }).join("") || `<div class="carte"><p class="vide">Aucun inject joué vers ${esc(CEL[moi.cellule])} pour l'instant.</p></div>`);
+        <span class="extrait">${esc(r.Inject)}</span></button>`; }).join("") || `<div class="carte"><p class="vide">Aucun inject joué vers ${esc(Cellules.nom(moi.cellule))} pour l'instant.</p></div>`);
 }
 function rendreDetail(r) {
   const cs = commentaires(r);
@@ -136,7 +136,7 @@ function rendreDetail(r) {
   const focus = document.activeElement && document.activeElement.id === "cTexte";
   $("corps").innerHTML = `<div><button type="button" class="lien" data-retour>‹ Retour aux injects</button></div>
     <div class="carte"><div class="lbl">n°${esc(r.N)} · ${r.Heure_reelle ? "joué à " + heure(r.Heure_reelle) : ""} · ${esc(r.Animateur || "")}</div>
-      <p style="margin:6px 0 0"><b>${esc(r.Emetteur)}</b> → <b>${esc(r.Destinataire || CEL[celInj(r)])}</b></p>
+      <p style="margin:6px 0 0"><b>${esc(r.Emetteur)}</b> → <b>${esc(r.Destinataire || Cellules.nom(celInj(r)))}</b></p>
       <p style="font-size:16px;font-weight:600;margin:6px 0 0">${esc(r.Inject)}</p>
       ${r.Attendus ? `<p class="lbl" style="margin:8px 0 0">Attendus : <span style="font-weight:500;color:#15181E">${esc(r.Attendus)}</span></p>` : ""}</div>
     <div class="carte"><div style="display:flex;gap:8px;align-items:baseline;flex-wrap:wrap"><b>Commentaires</b><span class="lbl" style="font-weight:500">animateur et observateurs, en direct</span></div>
@@ -185,6 +185,8 @@ async function charger() {
     const [inj, par, com] = await Promise.all([lire("Injects"), lire("Parametres"), lire("Commentaires")]);
     if (!inj) { erreur("Table « Injects » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
     D.inj = inj; D.P = par && par[0] || null; D.com = com;
+    Cellules.charger({parametres: D.P, injects: inj});
+    if (moi.cellule) { const c = Cellules.de(moi.cellule); moi.cellule = c && c !== "TOUS" && c !== "ANIM" ? c : ""; }
     rendre();
   } finally { occupe = false; }
 }

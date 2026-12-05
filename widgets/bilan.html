@@ -7,6 +7,7 @@
 <script src="https://grist.numerique.gouv.fr/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
+<script src="composants/cellules.js"></script>
 <script src="lib/xlsx.mini.min.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
@@ -106,10 +107,12 @@
 //   Commentaires et Parametres (lecture seule). Écrit uniquement dans la table Bilan_notes (créée au premier usage) :
 //   Archive (n° de ligne d'Archives, 0 = exercice en cours), Type (efficacite, proposition, epingle, forts, pistes),
 //   Cellule, Cle, Valeur, Modifie_le. Bibliothèque lib/xlsx.mini.min.js (hébergée avec le code) pour l'export.
+//   Cellules : celles de l'exercice affiché, lues dans ses Injects (composants/cellules.js).
 // Accès requis : accès complet au document (page de l'équipe d'animation, invisible pour les joueurs).
 {
 const T0_SCENARIO = 14 * 60, MARGE_AVANT_T0 = 30 * 60, PERIODE_MS = 15000;
-const CELLULES = ["73", "74", "ACAD"], NOMS = {"73": "DSDEN 73", "74": "DSDEN 74", ACAD: "Rectorat", TOUS: "Toutes", NUEE: "Fil Nuée"};
+let CELLULES = [];                                   // cellules de l'exercice affiché, établies par preparer()
+const nomDe = c => c === "NUEE" ? "Fil Nuée" : Cellules.nom(c);
 const NOTES = [["Archive", "Numeric"], ["Type", "Text"], ["Cellule", "Text"], ["Cle", "Text"], ["Valeur", "Text"], ["Modifie_le", "DateTime:Europe/Paris"]];
 const EFFICACITES = ["Atteint", "Partiel", "Sans effet"];
 
@@ -119,7 +122,7 @@ const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLow
 const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
 const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
 const court = (s, n = 120) => { s = String(s ?? "").replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
-const celDe = v => { const c = String(v ?? "").trim().toUpperCase(); return c === "RECTORAT" ? "ACAD" : c; };
+const celDe = v => Cellules.de(v) || String(v ?? "").trim().toUpperCase();   // nom de la cellule, « TOUS », « ANIM », ou valeur inconnue
 const mediane = l => { if (!l.length) return null; const s = [...l].sort((a, b) => a - b), m = Math.floor(s.length / 2); return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
 // ---------- état de la page ----------
@@ -148,6 +151,7 @@ async function charger() {
   else if (!J || J.archive !== Number(choix) || J.source !== (archives.find(a => String(a.id) === choix) || {}).Donnees) J = donneesArchive(archives.find(a => String(a.id) === choix));
   if (!J) { $("vue").innerHTML = `<div class="carte"><b>Rien à afficher.</b><p class="lbl" style="font-weight:500">Pas d'exercice archivé ni de T0 dans Parametres. À la fin d'un exercice, cliquez « Terminer l'exercice » dans la page Direction : l'état de jeu est archivé et apparaît ici.</p></div>`; return; }
   if (curseur == null || curseur > J.duree) curseur = J.duree;
+  remplirChoix();          // filtre par cellule : les cellules de l'exercice affiché ne sont connues qu'ici
   rendre();
 }
 function donneesArchive(a) {
@@ -170,6 +174,8 @@ async function donneesEnCours() {
 function preparer(j) {
   ["Injects", "Echeances", "Publications", "Messages", "Remontees", "Commentaires"].forEach(k => { j[k] = j[k] || []; });
   J = j;
+  Cellules.charger({parametres: j.P, injects: j.Injects}); CELLULES = Cellules.liste();
+  if (filtre !== "tous" && !CELLULES.includes(filtre)) filtre = "tous";
   j.duree = Math.max(60, Math.ceil(minutes(j.P.Fin) / 15) * 15);
   const ev = [];
   for (const r of j.Injects) {
@@ -183,7 +189,7 @@ function preparer(j) {
   for (const r of j.Messages) {
     const c = celDe(r.De_cellule); if (!CELLULES.includes(c)) continue;
     const env = r.Envoi ? "e" + r.Envoi : "m" + r.id; if (vus.has(env)) continue; vus.add(env);
-    ev.push({cle: "msg:" + r.id, cel: c, m: minutes(toSec(r.Heure)), k: "mel", r, qui: `${NOMS[c]} → ${r.A_liste || r.A_nom || NOMS[celDe(r.A_cellule)] || r.A_cellule || ""}`,
+    ev.push({cle: "msg:" + r.id, cel: c, m: minutes(toSec(r.Heure)), k: "mel", r, qui: `${nomDe(c)} → ${r.A_liste || r.A_nom || nomDe(celDe(r.A_cellule)) || r.A_cellule || ""}`,
       texte: court(r.Objet || r.Texte, 160), titre: "Message de la cellule"});
   }
   for (const r of j.Publications) {
@@ -247,7 +253,7 @@ function remplirChoix() {
   const opts = archives.map(a => [String(a.id), `${a.Nom || "Exercice"} (archivé)`]).concat([["cours", "Exercice en cours (non archivé)"]]);
   const h = opts.map(([v, l]) => `<option value="${v}"${v === choix ? " selected" : ""}>${esc(l)}</option>`).join("");
   if ($("choixArchive").innerHTML !== h) $("choixArchive").innerHTML = h;
-  const f = [["tous", "Toutes les cellules"], ...CELLULES.map(c => [c, NOMS[c]])].map(([v, l]) => `<button class="cel petit" data-cel="${v}" aria-pressed="${filtre === v}">${l}</button>`).join("");
+  const f = [["tous", "Toutes les cellules"], ...CELLULES.map(c => [c, nomDe(c)])].map(([v, l]) => `<button class="cel petit" data-cel="${esc(v)}" aria-pressed="${filtre === v}">${esc(l)}</button>`).join("");
   if ($("filtreCel").innerHTML !== f) $("filtreCel").innerHTML = f;
 }
 const cellulesVues = () => filtre === "tous" ? CELLULES : [filtre];
@@ -266,7 +272,7 @@ function rendre(force) {
 function vueChrono() {
   const cels = cellulesVues(), lanes = [...cels, "NUEE"], D = J.duree, pc = m => Math.max(0, Math.min(100, m / D * 100));
   const grad = []; for (let m = 0; m <= D; m += 15) grad.push(`<span class="num" style="left:${pc(m)}%">${heure(m)}</span>`);
-  const pistes = lanes.map(l => `<div class="ligne-chrono"><div class="nom">${NOMS[l]}</div><div class="piste"><span class="curseur" style="left:${pc(curseur)}%"></span>
+  const pistes = lanes.map(l => `<div class="ligne-chrono"><div class="nom">${esc(nomDe(l))}</div><div class="piste"><span class="curseur" style="left:${pc(curseur)}%"></span>
     ${J.evts.filter(e => e.cel === l).map(e => `<button class="pt ${e.k}${e.m > curseur ? " apres" : ""}${choisi === e.cle + "|" + l ? " choisi" : ""}" data-point="${esc(e.cle)}|${l}"
       style="left:${pc(e.m)}%" title="${esc(heure(e.m) + " · " + e.titre + " · " + e.qui + " : " + e.texte)}" aria-label="${esc(heure(e.m) + " · " + e.titre + " · " + e.qui)}"></button>`).join("")}</div></div>`).join("");
   const recents = J.evts.filter(e => lanes.includes(e.cel) && e.m <= curseur && e.m > curseur - 15)
@@ -287,7 +293,7 @@ function vueChrono() {
       <div class="carte"><b>Les 15 minutes avant ${heure(curseur)}</b>
         ${recents.length ? recents.map(e => `<button class="evt${choisi && choisi.startsWith(e.cle + "|") ? " choisi" : ""}" data-point="${esc(e.cle)}|${e.cel}">
           <span class="num" style="font-weight:800;width:48px;flex:none">${heure(e.m)}</span><span class="puce k-${e.k}">${e.k === "inj" ? "Inject" : e.k === "sans" ? "Sans réponse" : e.k === "mel" ? "Message" : e.k === "pub" ? "Nuée" : "Observateur"}</span>
-          <span style="flex:1">${esc((e.cel === "NUEE" ? "" : NOMS[e.cel] + " · ") + e.qui + " : " + e.texte)}</span></button>`).join("") : `<p class="vide">Rien dans cet intervalle.</p>`}</div>
+          <span style="flex:1">${esc((e.cel === "NUEE" ? "" : nomDe(e.cel) + " · ") + e.qui + " : " + e.texte)}</span></button>`).join("") : `<p class="vide">Rien dans cet intervalle.</p>`}</div>
       <div class="carte">${detailEvt()}</div>
     </div>`;
 }
@@ -297,19 +303,19 @@ function detailEvt() {
   if (!e) return `<b>Détail</b><p class="vide">Élément introuvable dans cet exercice.</p>`;
   const r = e.r, coms = e.k === "inj" || e.k === "sans" ? J.Commentaires.filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || pourCellule({Cellule: c.Cellule}, e.cel) || celDe(c.Cellule) === e.cel)) : [];
   const epingle = e.cel !== "NUEE" && noteDe("epingle", e.cel, cle);
-  return `<div class="lbl">${heure(e.m)} · ${e.cel === "NUEE" ? "Fil Nuée" : NOMS[e.cel]} · ${esc(e.titre)}</div>
+  return `<div class="lbl">${heure(e.m)} · ${e.cel === "NUEE" ? "Fil Nuée" : nomDe(e.cel)} · ${esc(e.titre)}</div>
     <div style="font-weight:800;font-size:17px;margin-top:2px">${esc(e.qui)}</div>
     <div style="margin-top:4px;white-space:pre-wrap">${esc(e.k === "com" ? r.Texte : e.k === "pub" ? r.Texte : e.k === "mel" ? (r.Objet ? r.Objet + "\n\n" : "") + court(r.Texte, 600) : r.Inject || r.Texte)}</div>
     ${r.Attendus ? `<div style="margin-top:8px;background:#EAF1FB;border-radius:8px;padding:8px 10px;font-size:14px"><b style="color:#1A3578">Attendus :</b> ${esc(r.Attendus)}</div>` : ""}
     ${r.Note_animateur ? `<div style="margin-top:8px;background:#F6F7F9;border-radius:8px;padding:8px 10px;font-size:14px"><b>Réaction notée par l'animateur :</b> ${esc(r.Note_animateur)}</div>` : ""}
     ${coms.map(c => `<div style="margin-top:6px;font-size:14px"><span class="puce k-com">${esc(c.Auteur || "Observateur")}</span> ${esc(c.Texte)}</div>`).join("")}
-    ${e.cel === "NUEE" ? "" : `<div style="margin-top:10px"><button data-epingler="${esc(cle)}|${e.cel}" data-retour="${epingle ? "Retiré du dossier" : "Moment épinglé au dossier"}" ${epingle ? 'aria-pressed="true" style="background:#E6F4EA;border-color:#1E7B34;color:#14532D"' : ""}>${epingle ? `✓ Épinglé au dossier ${NOMS[e.cel]} (retirer)` : `Épingler au dossier ${NOMS[e.cel]}`}</button></div>`}`;
+    ${e.cel === "NUEE" ? "" : `<div style="margin-top:10px"><button data-epingler="${esc(cle)}|${esc(e.cel)}" data-retour="${epingle ? "Retiré du dossier" : "Moment épinglé au dossier"}" ${epingle ? 'aria-pressed="true" style="background:#E6F4EA;border-color:#1E7B34;color:#14532D"' : ""}>${epingle ? `✓ Épinglé au dossier ${esc(nomDe(e.cel))} (retirer)` : `Épingler au dossier ${esc(nomDe(e.cel))}`}</button></div>`}`;
 }
 
 function vueIndicateurs() {
   return `<p class="lbl" style="font-weight:500;margin:0">Calculés depuis les tables de l'exercice, sans jugement : à lire avec les commentaires des observateurs. ${esc(J.nom)}.</p>
   <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:stretch">${cellulesVues().map(c => { const k = J.indic[c], max = Math.max(1, ...k.barres);
-    return `<div class="carte" style="flex:1 1 340px;display:flex;flex-direction:column;gap:10px"><b style="font-size:18px">${NOMS[c]}</b>
+    return `<div class="carte" style="flex:1 1 340px;display:flex;flex-direction:column;gap:10px"><b style="font-size:18px">${esc(nomDe(c))}</b>
       <div class="kpis">${k.chiffres.map(([v, l]) => `<div><b>${esc(v)}</b><span class="lbl" style="font-weight:500">${esc(l)}</span></div>`).join("")}</div>
       <span class="lbl">Messages envoyés par quart d'heure</span>
       <div class="barres">${k.barres.map((v, i) => `<div title="${heure(i * 15)} – ${heure(i * 15 + 15)} : ${v} message(s)">${v}<i style="height:${v / max * 70}px"></i></div>`).join("")}</div>
@@ -333,7 +339,7 @@ function vueInjects() {
     ${l.map(r => { const s = statut(r), t = toSec(r.Heure_reelle), m = t != null ? minutes(t) : null, ec = m != null ? Math.round(m - Number(r.H_plus || 0)) : null, cn = celNote(r);
       const eff = (noteDe("efficacite", cn, r.N) || {}).Valeur, prop = (noteDe("proposition", cn, r.N) || {}).Valeur || "";
       const nObs = J.Commentaires.filter(c => String(c.Inject) === String(r.N)).length;
-      return `<tr><td style="font-weight:800">${esc(r.N)}</td><td>${NOMS[cn]}</td><td class="num">${heure(Number(r.H_plus || 0))}</td>
+      return `<tr><td style="font-weight:800">${esc(r.N)}</td><td>${esc(nomDe(cn))}</td><td class="num">${heure(Number(r.H_plus || 0))}</td>
         <td class="num"${s !== "joue" || (ec != null && ec > 5) ? ' style="color:#A30D26;font-weight:700"' : ""}>${s === "joue" ? (m != null ? heure(m) + (ec ? ` (${ec > 0 ? "+" : ""}${ec} min)` : "") : "joué") : s === "sansrep" ? "sans réponse" : "non joué"}</td>
         <td style="max-width:280px"><b>${esc(r.Emetteur)}</b><br>${esc(court(r.Inject || r.Texte, 160))}</td>
         <td style="max-width:220px;color:#434955">${esc(r.Note_animateur || "")}</td><td style="text-align:center">${nObs || "–"}</td>
@@ -346,7 +352,7 @@ function vueInjects() {
 
 function vueDossier() {
   if (filtre === "tous") return `<div class="carte" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><b>Un dossier par cellule. Choisissez la cellule :</b>
-    ${CELLULES.map(c => `<button data-cel="${c}">${NOMS[c]}</button>`).join("")}</div>`;
+    ${CELLULES.map(c => `<button data-cel="${esc(c)}">${esc(nomDe(c))}</button>`).join("")}</div>`;
   const c = filtre, k = J.indic[c];
   const moments = notes.filter(n => Number(n.Archive || 0) === J.archive && n.Type === "epingle" && n.Cellule === c)
     .map(n => { const e = J.evts.find(x => x.cle === n.Cle && x.cel === c) || J.evts.find(x => x.cle === n.Cle); return {n, m: e ? e.m : 1e9, texte: e ? `${e.qui} : ${e.texte}${e.r && e.r.Note_animateur ? " (" + court(e.r.Note_animateur, 90) + ")" : ""}` : n.Valeur, h: e ? heure(e.m) : ""}; })
@@ -355,7 +361,7 @@ function vueDossier() {
   return `<div class="ne-pas-imprimer" style="display:flex;flex-wrap:wrap;gap:10px;align-items:center"><button class="noir" data-imprimer="1">Imprimer ou enregistrer en PDF</button>
     <span class="lbl" style="font-weight:500">« Points forts » et « Pistes de travail » sont enregistrés dans Grist et partagés entre formateurs.</span></div>
   <div id="dossier">
-    <div style="display:flex;align-items:center;gap:10px;border-bottom:2px solid #15181E;padding-bottom:10px"><span class="exo">EXERCICE</span><b>${esc(J.nom)}</b><span style="margin-left:auto;font-weight:800;font-size:20px">${NOMS[c]}</span></div>
+    <div style="display:flex;align-items:center;gap:10px;border-bottom:2px solid #15181E;padding-bottom:10px"><span class="exo">EXERCICE</span><b>${esc(J.nom)}</b><span style="margin-left:auto;font-weight:800;font-size:20px">${esc(nomDe(c))}</span></div>
     <div class="lbl" style="font-weight:500">Dossier de débriefing · la cellule est évaluée collectivement, aucune personne n'est nommée.</div>
     <div><h2>Chiffres clés</h2><div style="display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-top:6px">${k.chiffres.map(([v, l]) => `<span><b>${esc(v)}</b> ${esc(l)}</span>`).join("")}</div></div>
     <div><h2>Moments clés <span class="lbl" style="font-weight:500">(épinglés depuis la chronologie)</span></h2>

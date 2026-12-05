@@ -7,6 +7,7 @@
 <script src="https://grist.numerique.gouv.fr/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
+<script src="composants/cellules.js"></script>
 <script src="composants/annuaire.js"></script>
 <script src="composants/son.js"></script>
 <script src="composants/pieces-jointes.js"></script>
@@ -37,7 +38,6 @@
   .puce { min-height:32px; padding:0 10px; font-size:13px; border-radius:999px; }
   .puce[aria-pressed="true"] { background:#15181E; color:#fff; border-color:#15181E; }
   .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 7px; border-radius:999px; white-space:nowrap; }
-  .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-ANIM { background:#FDECEE; color:#8E0C21; }
   .tete { padding:12px 18px; border-bottom:1px solid #ECEEF1; flex:none; }
   .tete h2 { margin:0; font-size:18px; font-weight:800; }
   #filMsgs { flex:1 1 auto; overflow-y:auto; padding:4px 18px 16px; }
@@ -73,7 +73,6 @@
   .pied .ok { color:#14532D; font-weight:600; font-size:14px; }
   /* ===== Boîte mail d'une cellule joueuse (style Outlook / Thunderbird) ===== */
   .moi-pill { color:#fff; font-weight:800; font-size:15px; padding:6px 14px; border-radius:999px; background:#434955; }
-  .moi-pill.c-ACAD { background:#1B3A8A; } .moi-pill.c-73 { background:#0A5F54; } .moi-pill.c-74 { background:#6A3699; }
   .boite { flex:1 1 auto; display:flex; flex-direction:column; min-height:0; }
   .outils { flex:none; display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:8px 16px; background:#F7F8FA; border-bottom:1px solid #DADDE2; }
   .outils .sep { width:1px; height:28px; background:#DADDE2; }
@@ -189,14 +188,12 @@
 // Utilise : tables Messages (les échanges), Comptes (cellule de la personne : sa clé de lien ou son e-mail),
 //           Parametres (heure scénario), Annuaire (rôles simulés et adresses fictives) et, pour l'équipe seulement,
 //           Injects (animateur de chaque contact) et Remontees (consigne de relance).
-//           API grist-plugin-api.
+//           API grist-plugin-api. Cellules du scénario : composants/cellules.js (Parametres.Cellules écrit par la page Admin,
+//           complété par les Injects pour l'équipe et par les cellules vues dans les comptes et les messages).
 // L'étanchéité n'est PAS faite ici : ce sont les règles d'accès du document qui ne transmettent à un compte
 // que les messages de sa cellule. Le widget se contente d'afficher ce que Grist lui donne.
 {
 const T0_SCENARIO = 14 * 60, PERIODE_MS = 4000;
-const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74" };
-const ORDRE = ["ACAD", "73", "74"];          // les clés numériques passeraient avant ACAD avec Object.keys
-const NOM = { ...CEL, ANIM: "Animation" };
 const params = new URLSearchParams(location.search);
 
 let moi = null;                 // {cellule, nom, equipe, apercu}
@@ -210,8 +207,14 @@ const hhmm = m => { m = Math.floor(m); const h = Math.floor(m / 60), mm = ((m % 
 const toSec = v => v == null || v === "" ? null : v instanceof Date ? v.getTime() / 1000 : typeof v === "number" ? v : Array.isArray(v) ? v[1] : Date.parse(v) / 1000;
 const court = (s, n = 90) => { s = String(s ?? ""); return s.length > n ? s.slice(0, n).replace(/\s+\S*$/, "") + "…" : s; };
 const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k in t) o[k] = t[k][i]; return o; });
-const celDe = v => { const c = String(v ?? "").trim().toUpperCase(); return NOM[c] ? c : ""; };
-const pill = c => c ? `<span class="pill c-${c}">${esc(NOM[c])}</span>` : "";
+// cellule d'un message : nom du scénario ou « ANIM » (rôles joués par l'animation) ; "" si inconnue ou vide
+const celDe = v => { const c = Cellules.de(v); return c === "TOUS" ? "" : c; };
+const joueuse = c => !!c && c !== "ANIM";
+const pill = c => c ? `<span class="pill ${Cellules.classe(c)}">${esc(Cellules.nom(c))}</span>` : "";
+// établit la liste des cellules : Parametres, Injects (équipe), et les cellules vues dans les comptes et les messages
+function chargerCellules(autres) {
+  Cellules.charger({parametres: D.P, injects: D.inj.length ? D.inj : null, autres: [...(autres || []), moi && joueuse(moi.cellule) ? moi.cellule : ""]});
+}
 
 async function lire(nom) { try { const t = await grist.docApi.fetchTable(nom), l = lignes(t); l.cols = new Set(Object.keys(t)); return l; } catch (e) { return null; } }
 function erreur(t) { const m = $("msgErr"); m.textContent = t; m.style.display = t ? "block" : "none"; }
@@ -242,18 +245,21 @@ async function identifier() {
   const cpt = await lire("Comptes");
   if (!cpt) return {erreur: "La messagerie n'est pas installée dans ce document (table « Comptes » absente) : utilisez la page Admin, section Messagerie."};
   const regles = await lire("_grist_ACLRules"), proprio = !!(regles && regles.length);   // un non-propriétaire reçoit une table vide
+  const par = await lire("Parametres"); D.P = par && par[0] || null;
+  if (proprio) D.inj = (await lire("Injects")) || [];
+  chargerCellules(cpt.map(r => r.Cellule));
   if (proprio) {
     const c = celDe(params.get("cellule"));
-    if (c && c !== "ANIM") return {cellule: c, nom: CEL[c], equipe: false, apercu: true};
+    if (joueuse(c)) return {cellule: c, nom: c, equipe: false, apercu: true};
     let nom = params.get("ani"); try { nom = nom || localStorage.getItem("msg-ani"); } catch (e) {}
     return {cellule: "ANIM", nom: nom || "Direction", equipe: true, proprio: true};
   }
   // Lignes visibles : celle de la clé du lien (cellule) et/ou celle de l'e-mail de connexion (formateur).
-  const anim = cpt.find(r => celDe(r.Cellule) === "ANIM"), cel = cpt.find(r => CEL[celDe(r.Cellule)]);
+  const anim = cpt.find(r => celDe(r.Cellule) === "ANIM"), cel = cpt.find(r => joueuse(celDe(r.Cellule)));
   const r = anim || cel;
   if (!r) return {erreur: "Accès réservé : ouvrez la messagerie avec le lien personnel de votre cellule. Si le lien ne fonctionne plus, demandez-en un nouveau à l'animation."};
   const c = celDe(r.Cellule);
-  return {cellule: c, nom: String(r.Nom || "").trim() || NOM[c], equipe: c === "ANIM", cle: String(r.Cle || "")};
+  return {cellule: c, nom: String(r.Nom || "").trim() || Cellules.nom(c), equipe: c === "ANIM", cle: String(r.Cle || "")};
 }
 
 // ---------- fils de discussion ----------
@@ -267,7 +273,7 @@ function fils() {
     const cels = new Set(); ms.forEach(m => { cels.add(celDe(m.De_cellule)); cels.add(celDe(m.A_cellule)); }); cels.delete("");
     const coteAnim = ms.find(m => celDe(m.De_cellule) === "ANIM") ? (m => m.De_nom)(ms.find(m => celDe(m.De_cellule) === "ANIM"))
       : (ms.find(m => celDe(m.A_cellule) === "ANIM") || {}).A_nom;
-    const joueurs = [...cels].filter(c => CEL[c]);
+    const joueurs = [...cels].filter(joueuse);
     res.push({id: k, ms, racine: r, dernier, cels, joueurs, anim: cels.has("ANIM"), contact: String(coteAnim || "").trim(),
       objet: r.Objet || "(sans objet)", inject: (ms.find(m => m.Inject) || {}).Inject || null,
       aTraiter: ms.some(m => celDe(m.A_cellule) === "ANIM" && !m.Traite)});
@@ -300,7 +306,7 @@ function animateurDuFil(f) {
   const role = D.roles.find(x => norm(x.nom) === norm(f.contact)) || D.roles.find(x => proche(x.nom, f.contact));
   if (role) return role.joue_par.join(", ");
   const compte = {}; D.inj.filter(i => proche(i.Emetteur, f.contact)).forEach(i => { const a = String(i.Animateur || ""); if (a) compte[a] = (compte[a] || 0) + 1; });
-  return Object.keys(compte).sort((a, b) => compte[b] - compte[a])[0] || (D.roles.length ? "DIRANIM" : "");
+  return Object.keys(compte).sort((a, b) => compte[b] - compte[a])[0] || (D.roles.length ? Cellules.direction() || "la direction d'animation" : "");
 }
 // minutes d'attente : depuis le plus ancien message de cellule non traité de la conversation
 function attente(f) {
@@ -317,7 +323,7 @@ function nouvelle(f) {           // une cellule a écrit dans une conversation o
 function rendreSuivi() {
   barre();
   const tous = fils(), q = norm(S.recherche);
-  const correspond = f => !q || norm([f.contact, f.joueurs.map(c => CEL[c]).join(" "), f.objet, animateurDuFil(f), ...f.ms.map(m => m.Texte)].join(" ")).includes(q);
+  const correspond = f => !q || norm([f.contact, f.joueurs.map(c => Cellules.nom(c)).join(" "), f.objet, animateurDuFil(f), ...f.ms.map(m => m.Texte)].join(" ")).includes(q);
   $("filtres").innerHTML = Object.keys(TESTS).map(k => `<button type="button" class="puce" data-filtre="${k}" aria-pressed="${S.filtre === k}">${LIBELLES[k]} (${tous.filter(TESTS[k]).length})</button>`).join("");
   const duFiltre = tous.filter(TESTS[S.filtre]), famille = tous.filter(S.filtre === "inter" ? entreCellules : TESTS.tout);
   let l = duFiltre.filter(correspond);
@@ -341,14 +347,14 @@ function rendreSuivi() {
 function rendreConversation(f) {
   const inter = entreCellules(f), a = animateurDuFil(f);
   $("filTitre").textContent = f.objet;
-  $("filSous").textContent = inter ? `${f.joueurs.map(c => CEL[c]).join(" ↔ ")} (cellules de l'exercice) · ${f.ms.length} message(s)`
-    : `${f.joueurs.map(c => CEL[c]).join(", ")} ↔ ${f.contact || "?"}, joué par ${a || "?"} · ${f.ms.length} message(s)`;
+  $("filSous").textContent = inter ? `${f.joueurs.map(c => Cellules.nom(c)).join(" ↔ ")} (cellules de l'exercice) · ${f.ms.length} message(s)`
+    : `${f.joueurs.map(c => Cellules.nom(c)).join(", ")} ↔ ${f.contact || "?"}, joué par ${a || "?"} · ${f.ms.length} message(s)`;
   const bas = $("filMsgs"), enBas = bas.scrollHeight - bas.scrollTop - bas.clientHeight < 40, avant = bas.dataset.fil;
   const sig = f.id + "|" + f.ms.map(m => m.id + ":" + JSON.stringify(m.PJ || "")).join(",") + "|" + D.P?.Debut + "|" + D.P?.Decalage_min;
   if (bas.dataset.sig !== sig) {
     bas.dataset.sig = sig;
     bas.innerHTML = f.ms.map(m => { const de = celDe(m.De_cellule);
-      return `<div class="bulle${de === "ANIM" ? " anim" : ""}"><div class="lbl">${heure(m.Heure)} · <b style="color:#15181E">${esc(m.De_nom || NOM[de])}</b> → ${esc(m.A_nom || NOM[celDe(m.A_cellule)])}${m.Inject ? ` · <span style="color:#8A4500">inject n°${esc(m.Inject)}</span>` : ""}${m.Envoye_par && de === "ANIM" ? ` · envoyé par ${esc(m.Envoye_par)}` : ""}</div>
+      return `<div class="bulle${de === "ANIM" ? " anim" : ""}"><div class="lbl">${heure(m.Heure)} · <b style="color:#15181E">${esc(m.De_nom || Cellules.nom(de))}</b> → ${esc(m.A_nom || Cellules.nom(celDe(m.A_cellule)))}${m.Inject ? ` · <span style="color:#8A4500">inject n°${esc(m.Inject)}</span>` : ""}${m.Envoye_par && de === "ANIM" ? ` · envoyé par ${esc(m.Envoye_par)}` : ""}</div>
         <div class="txt">${esc(m.Texte)}</div><div class="pj" data-pj-msg="${m.id}"></div></div>`; }).join("");
     if (window.PiecesJointes) f.ms.forEach(m => { const z = bas.querySelector(`[data-pj-msg="${m.id}"]`); if (z) PiecesJointes.afficher(z, m, moi.cle); });
   }
@@ -362,7 +368,7 @@ function rendreConversation(f) {
 }
 async function relancer(f) {
   const cible = animateurDuFil(f).split(",")[0].trim(); if (!cible) return;
-  const texte = `Relance : ${f.joueurs.map(c => CEL[c]).join(", ")} attend une réponse de « ${f.contact || "?"} » depuis ${attente(f)} min (objet « ${court(f.objet, 60)} »).`;
+  const texte = `Relance : ${f.joueurs.map(c => Cellules.nom(c)).join(", ")} attend une réponse de « ${f.contact || "?"} » depuis ${attente(f)} min (objet « ${court(f.objet, 60)} »).`;
   const rec = {Heure: Date.now() / 1000, Auteur: moi.nom, Cellule: f.joueurs[0] || "", Texte: texte, Pour: cible};
   if (await envoyer([["AddRecord", "Remontees", null, rec]])) {
     S.relances[f.id] = Date.now(); S.retour = `✓ Consigne envoyée à ${cible} : elle s'affiche sur sa feuille de route.`;
@@ -424,17 +430,17 @@ const pjOccupee = zone => !!(zone && zone.occupee());
 const CITATION = "----- Message d'origine -----", TRANSFERT = "----- Message transféré -----";
 const B = { dossier: "recus", sel: null, groupe: false, recherche: "", mode: "lire", a: [], cc: [], contexte: null, autreOuvert: null };
 const SEP_LISTE = " ; ";
-const nomCel = c => CEL[c] || "";
-const celParNom = n => ORDRE.find(c => norm(CEL[c]) === norm(n)) || "";
-// destinataire = {cel: "ACAD" | "73" | "74" | "ANIM", nom}
-const dest = nom => { const c = celParNom(nom); return c ? {cel: c, nom: CEL[c]} : {cel: "ANIM", nom: String(nom).trim()}; };
+const nomCel = c => joueuse(c) ? Cellules.nom(c) : "";
+const celParNom = n => Cellules.liste().find(c => norm(c) === norm(n)) || "";
+// destinataire = {cel: nom de la cellule du scénario | "ANIM", nom}
+const dest = nom => { const c = celParNom(nom); return c ? {cel: c, nom: Cellules.nom(c)} : {cel: "ANIM", nom: String(nom).trim()}; };
 const listeDe = v => String(v ?? "").split(";").map(s => s.trim()).filter(Boolean);
 const memeDest = (x, y) => x.cel === y.cel && (x.cel !== "ANIM" || norm(x.nom) === norm(y.nom));
 const estMoiD = d => d.cel === moi.cellule;
 
 function expediteur(m) {                    // libellé De d'un message
   const c = celDe(m.De_cellule);
-  return c === "ANIM" ? String(m.De_nom || "Interlocuteur extérieur") : String(m.De_nom || NOM[c]);
+  return c === "ANIM" ? String(m.De_nom || "Interlocuteur extérieur") : String(m.De_nom || Cellules.nom(c));
 }
 // adresse fictive d'un rôle joué par l'animation (colonne Adresse_fictive de l'annuaire), affichée à côté de son nom
 function adresseDe(nom) {
@@ -445,7 +451,7 @@ function adresseDe(nom) {
 function destinatairesDe(m) {               // {a: [noms], cc: [noms]} tels qu'affichés
   const a = listeDe(m.A_liste), cc = listeDe(m.Cc_liste);
   if (a.length) return {a, cc};
-  return {a: [celDe(m.A_cellule) === "ANIM" ? String(m.A_nom || "Interlocuteur extérieur") : NOM[celDe(m.A_cellule)]], cc: []};
+  return {a: [celDe(m.A_cellule) === "ANIM" ? String(m.A_nom || "Interlocuteur extérieur") : Cellules.nom(celDe(m.A_cellule))], cc: []};
 }
 // Clé de conversation : la ligne d'origine du fil (Fil), ou à défaut le message lui-même ; un envoi groupé partage sa clé.
 function cleConversation(m) {
@@ -519,7 +525,7 @@ function rendreLecture(m) {
 
 // ---------- écrire ----------
 function repertoire() {                     // destinataires proposés : cellules de l'exercice, puis extérieurs
-  const cellules = ORDRE.filter(c => c !== moi.cellule).map(c => CEL[c]);
+  const cellules = Cellules.liste().filter(c => c !== moi.cellule);
   const ext = new Set();
   // annuaire : lignes de l'animation (rôles simulés) que la cellule a le droit de voir
   if (window.Annuaire) Annuaire.lignes().filter(l => String(l.Cellule || "").trim().toUpperCase() === "ANIM" && String(l.Joue_par || "").trim())
@@ -554,7 +560,7 @@ function ecrire(mode) {
   B.mode = "ecrire"; B.autreOuvert = null; B.a = []; B.cc = [];
   B.contexte = m ? {mode, id: m.id, fil: Number(m.Fil) || m.id, inject: m.Inject || null, pj: mode === "transferer" ? String(m.PJ_envoi || "") : ""} : {mode};
   if (m && mode !== "transferer") {
-    const de = celDe(m.De_cellule) === moi.cellule ? null : celDe(m.De_cellule) === "ANIM" ? {cel: "ANIM", nom: expediteur(m)} : {cel: celDe(m.De_cellule), nom: NOM[celDe(m.De_cellule)]};
+    const de = celDe(m.De_cellule) === moi.cellule ? null : celDe(m.De_cellule) === "ANIM" ? {cel: "ANIM", nom: expediteur(m)} : {cel: celDe(m.De_cellule), nom: Cellules.nom(celDe(m.De_cellule))};
     const d = destinatairesDe(m);
     // répondre à un message que j'ai envoyé : on écrit de nouveau à ses destinataires
     if (de) B.a.push(de); else d.a.forEach(n => B.a.push(dest(n)));
@@ -587,7 +593,7 @@ async function envoyerBoite() {
   const envoi = plusieurs ? Date.now().toString(36) + Math.random().toString(36).slice(2, 8) : "";
   const ctx = B.contexte || {}, suite = ctx.mode === "repondre" || ctx.mode === "tous";
   const act = tous.map(d => {
-    const m = nouveauMessage({de_cel: moi.cellule, de_nom: NOM[moi.cellule] + (sig ? " · " + sig : ""), a_cel: d.cel, a_nom: d.nom, objet: objet || court(texte, 60) || "Pièce jointe", texte,
+    const m = nouveauMessage({de_cel: moi.cellule, de_nom: Cellules.nom(moi.cellule) + (sig ? " · " + sig : ""), a_cel: d.cel, a_nom: d.nom, objet: objet || court(texte, 60) || "Pièce jointe", texte,
       inject: suite ? ctx.inject : null, fil: suite ? ctx.fil : null, pj});
     if (plusieurs) { m.Envoi = envoi; m.A_liste = B.a.map(x => x.nom).join(SEP_LISTE); m.Cc_liste = B.cc.map(x => x.nom).join(SEP_LISTE); }
     for (const k of Object.keys(m)) if (!D.msgCols.has(k)) delete m[k];
@@ -607,7 +613,7 @@ async function envoyerBoite() {
 function installerBoite() {
   $("boite").hidden = false;
   $("titre").textContent = "Messagerie";
-  $("sous").innerHTML = `<span class="moi-pill c-${moi.cellule}">Vous êtes : ${esc(NOM[moi.cellule])}</span>${moi.apercu ? ` <span class="lbl" style="display:inline">aperçu propriétaire : l'étanchéité ne s'applique pas à vous</span>` : ""}`;
+  $("sous").innerHTML = `<span class="moi-pill" style="background:${Cellules.couleur(moi.cellule).texte}">Vous êtes : ${esc(Cellules.nom(moi.cellule))}</span>${moi.apercu ? ` <span class="lbl" style="display:inline">aperçu propriétaire : l'étanchéité ne s'applique pas à vous</span>` : ""}`;
   try { B.groupe = localStorage.getItem("msg-groupe-" + moi.cellule) === "1"; } catch (e) {}
   $("bGrouper").checked = B.groupe;
   $("bNouveau").onclick = () => ecrire("nouveau");
@@ -664,11 +670,13 @@ async function chargerUneFois() {
     }
     const [msg, par] = await Promise.all([lire("Messages"), lire("Parametres")]);
     if (!msg) { erreur("Table « Messages » introuvable, ou accès du widget non accordé (Accès complet au document)."); return; }
-    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.msgCols = msg.cols; D.P = par && par[0] || null;
+    D.P = par && par[0] || null;
+    if (moi.equipe) { const [inj, ann] = await Promise.all([lire("Injects"), lire("Annuaire")]); D.inj = inj || []; D.roles = rolesDe(ann); }
+    chargerCellules(msg.flatMap(m => [m.De_cellule, m.A_cellule]));
+    D.msg = msg.filter(m => celDe(m.De_cellule) && celDe(m.A_cellule)); D.msgCols = msg.cols;
     // carillon à l'arrivée d'un message adressé à ma cellule (à l'animation pour l'équipe), composant composants/son.js
     const chezMoi = moi.equipe ? "ANIM" : moi.cellule;
     if (window.Son) Son.surveiller(D.msg.filter(m => celDe(m.A_cellule) === chezMoi && celDe(m.De_cellule) !== chezMoi).map(m => m.id), chezMoi);
-    if (moi.equipe) { const [inj, ann] = await Promise.all([lire("Injects"), lire("Annuaire")]); D.inj = inj || []; D.roles = rolesDe(ann); }
     zonesPJ();
     rendre();
   } catch (e) { erreur("Chargement impossible : " + e.message); }
