@@ -9,6 +9,7 @@
 <script src="composants/entete.js"></script>
 <script src="composants/etats.js"></script>
 <script src="composants/pieces-jointes.js"></script>
+<script src="composants/cellules.js"></script>
 <script src="composants/annuaire.js"></script>
 <script src="composants/son.js"></script>
 <script src="composants/fin.js"></script>
@@ -84,7 +85,7 @@
   /* ===== Charte claire : une couleur = un sens =====
      Rouge #C8102E : action requise maintenant (à répondre, en retard) et marquage EXERCICE.
      Encre #15181E : texte principal, action principale, inject à jouer. Gris : tout le reste.
-     Couleurs de cellule (Rectorat, 73, 74) : seulement sur leurs étiquettes.
+     Couleurs de cellule (composants/cellules.js) : seulement sur leurs étiquettes.
      Trois tailles : 24 (heures), 17 (texte de l'inject et messages), 14 (le reste). */
   body { font-size:14px; background:#F6F7F9; }
   button { font-size:14px; border-width:1px; }
@@ -127,7 +128,6 @@
   .ancien { background:#F6F7F9; border-left:3px solid #15181E; }
   .badge.on { background:#C8102E; } .etat { background:#F1F2F4; color:#15181E; }
   .pillc { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; }
-  .c-ACAD { background:#E7ECF8; color:#1B3A8A; } .c-73 { background:#E0F1EE; color:#0A5F54; } .c-74 { background:#F1E8F8; color:#6A3699; } .c-TOUS { background:#ECEEF1; color:#434955; }
   .consigne { background:#15181E; }
   /* Validation en un geste : la réaction de la cellule s'écrit au-dessus du bouton ; l'inject joué reste affiché en vert. */
   .reaction { margin-top:14px; padding-top:12px; border-top:1px dashed #DADDE2; display:flex; flex-direction:column; gap:6px; }
@@ -173,7 +173,7 @@
     <div class="carte" id="carteListe" style="padding:12px 12px 6px"><h2>Mes injects</h2><div id="vueListe" class="bascule" role="group" aria-label="Injects affichés" style="margin:2px 0 6px"></div><div id="liste"></div></div>
     <details class="carte" style="padding:8px 14px"><summary>Signaler à la direction</summary>
       <form id="formRem" style="display:flex;flex-direction:column;gap:8px;margin:6px 0 8px">
-        <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option><option value="ACAD">Rectorat</option><option value="73">DSDEN 73</option><option value="74">DSDEN 74</option><option value="TOUS">Toutes</option></select>
+        <select id="remCel" aria-label="Cellule"><option value="">Cellule…</option></select>
         <input id="remTexte" aria-label="Remontée" placeholder="Ex. : cellule saturée, réponse hors sujet…">
         <button class="noir" type="submit">Envoyer</button></form></details>
   </section>
@@ -206,22 +206,19 @@
 //           relais du moteur de publication Nuée.
 // Utilise : tables Injects (chrono), Parametres (horloge), Remontees (consignes et signalements), Publications (relais Nuée),
 //           Annuaire (rôles simulés : lignes ANIM avec Joue_par), Commentaires (observateurs, si la table existe),
-//           et si la messagerie est installée : Messages et Documents. Composant composants/pieces-jointes.js.
+//           et si la messagerie est installée : Messages et Documents. Composants composants/pieces-jointes.js et
+//           composants/cellules.js (cellules et animateurs du scénario, lus dans Injects et Parametres).
 //           Accès requis : complet. Code animateur par la liste, par ?ani=ANIM%2074 ou mémorisé sur le poste.
 // Rattachement d'un message de cellule à un inject : 1) son n° d'inject, 2) celui de son fil, 3) sinon le contact
 // à qui il est adressé (A_nom) comparé aux émetteurs de mes injects : dernier inject joué avec ce contact (« nouveau sujet »).
 {
 const T0_SCENARIO = 14 * 60, TOLERANCE = 2, PERIODE_MS = 4000;
-const CEL = { ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74", TOUS: "Toutes" };
-const JOUEURS = ["ACAD", "73", "74"];
-// Noms des animateurs (colonne Injects.Animateur). Les anciens codes ANI n restent reconnus tant que le kit n'est pas réimporté.
-const ROLES = { "DIRANIM": "Direction d'animation, national et presse", "ANIM 73": "Terrain Savoie", "ANIM 74": "Terrain Haute-Savoie",
-  "ANIM ACAD": "Environnement académique", "ANIM RENFORT": "Renfort terrain 73/74",
-  "ANI 1": "Direction d'animation, national et presse", "ANI 2": "Terrain Savoie", "ANI 3": "Terrain Haute-Savoie", "ANI 4": "Environnement académique", "ANI 6": "Renfort terrain 73/74" };
-const estDirection = c => ["diranim", "ani 1"].includes(String(c ?? "").trim().toLowerCase());
+// Cellules, animateurs et direction d'animation : ceux du scénario (composants/cellules.js), aucun nom écrit ici.
+const estDirection = c => !!Cellules.direction() && Cellules.meme(c, Cellules.direction());
+const JOUEURS = () => Cellules.liste();
 
 // ---------- état ----------
-let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [], roles: [], com: [] };
+let D = { inj: [], cols: new Set(), rem: [], remCols: new Set(), pub: [], P: null, msg: null, msgCols: new Set(), docs: [], roles: [], com: [], annuaire: [] };
 let ani = null, sel = null, ouvert = null, lus = new Set(), sigCorps = "";
 let justeJoue = null;             // inject validé à l'instant sur cette page : il reste affiché en vert, avec « Annuler »
 const brouillons = {}, notes = {}, mails = {};      // mails : {objet, texte} modifiés avant l'envoi, par inject                       // saisies en cours, conservées entre deux rafraîchissements
@@ -244,8 +241,8 @@ const lignes = t => (t.id || []).map((id, i) => { const o = {id}; for (const k i
 const memeAni = (a, b) => norm(a) === norm(b);
 // Nom court affiché sur la carte : « IEN circonscription de Thonon » devient « IEN Thonon ».
 const nomCourt = s => String(s ?? "").replace(/\s*circonscription\s+(de\s+la\s+|de\s+|d['’]\s*)/i, " ").trim();
-const cel = r => { const c = String(r.Cellule ?? "").trim().toUpperCase(); return CEL[c] ? c : "TOUS"; };
-const celMsg = v => String(v ?? "").trim().toUpperCase();
+const cel = r => Cellules.de(r.Cellule) || "TOUS";                         // cellule d'un inject ; inconnue = toutes
+const celMsg = v => Cellules.de(v) || String(v ?? "").trim();             // cellule d'un message : nom du kit, ANIM ou TOUS
 const echeance = r => Number(r.H_plus || 0) + Number(r.Report_min || 0);
 const moyen = r => { const n = norm(r.Moyen); return n.startsWith("mail") || n.startsWith("messag") ? "mail" : n.startsWith("tel") ? "tel" : "autre"; };
 const icone = r => { const m = moyen(r); return `<span class="ico ${m}" title="${esc(r.Moyen || "")}">${m === "mail" ? "✉" : m === "tel" ? "📞" : "🗣"}</span>`; };
@@ -300,7 +297,7 @@ function rattacher(mes) {
     return joues[0] || null; };
   // Hors inject : message d'une cellule adressé à un interlocuteur qu'aucun animateur n'a encore joué.
   // - Rôle de l'annuaire (ligne ANIM avec Joue_par) : il va aux animateurs qui jouent ce rôle.
-  // - Rôle non identifié (absent de l'annuaire, « Autre destinataire… » de la boîte mail) : il va à la direction (DIRANIM).
+  // - Rôle non identifié (absent de l'annuaire, « Autre destinataire… » de la boîte mail) : il va à la direction d'animation.
   // - Annuaire sans rôles (ancien kit) : il va à tous les animateurs de la cellule, comme avant.
   // Le premier qui répond ou classe le retire chez les autres.
   const suivies = cellulesSuivies(mes), libres = new Map(), avecRoles = D.roles.length > 0;
@@ -332,7 +329,7 @@ function bulles(r, ms) {
   const out = [];
   if (r.Heure_reelle && !sortants.length) out.push({moi: true, h: heure(r.Heure_reelle), de: r.Emetteur, canal: moyen(r) === "mail" ? " · noté joué" : " · 📞 par téléphone", txt: r.Inject});
   ms.forEach(m => { const moi = celMsg(m.De_cellule) === "ANIM";
-    out.push({moi, h: heure(m.Heure), de: m.De_nom || (moi ? r.Emetteur : CEL[celMsg(m.De_cellule)]), canal: moi ? " · ✉ par messagerie" : (m.nouveau ? " · nouveau sujet" : ""), txt: sansCitation(m.Texte), m}); });
+    out.push({moi, h: heure(m.Heure), de: m.De_nom || (moi ? r.Emetteur : Cellules.nom(celMsg(m.De_cellule))), canal: moi ? " · ✉ par messagerie" : (m.nouveau ? " · nouveau sujet" : ""), txt: sansCitation(m.Texte), m}); });
   out.sort((a, b) => (a.m ? toSec(a.m.Heure) : toSec(r.Heure_reelle)) - (b.m ? toSec(b.m.Heure) : toSec(r.Heure_reelle)));
   return out.map(b => `<div class="bulle${b.moi ? " moi" : ""}"><div class="lbl">${esc(b.h)} · <b style="color:#15181E">${b.moi ? "Vous · " : ""}${esc(b.de)}</b>${esc(b.canal)}</div>
     <div class="t">${esc(b.txt)}</div>${b.m && Array.isArray(b.m.PJ) && b.m.PJ.length > 1 ? `<div class="pj" data-pj-msg="${b.m.id}"></div>` : ""}</div>`).join("");
@@ -364,13 +361,13 @@ function choixRattachement(m, r) {
 function blocReponse(m, dernierJoue) {
   const r = m.inj;
   const contexte = r.libre
-    ? `<div class="ancien">${r.inconnu ? `<b>Rôle non identifié</b> : la cellule (${esc(CEL[r.Cellule] || "")}) cherche à joindre « ${esc(r.Emetteur)} », absent de l'annuaire. Répondez au nom de ce rôle, classez le message, ou rattachez-le à un inject.`
+    ? `<div class="ancien">${r.inconnu ? `<b>Rôle non identifié</b> : la cellule (${esc(Cellules.nom(r.Cellule) || "")}) cherche à joindre « ${esc(r.Emetteur)} », absent de l'annuaire. Répondez au nom de ce rôle, classez le message, ou rattachez-le à un inject.`
         : r.role ? `<b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} », rôle que vous jouez (annuaire${r.role.joue_par.length > 1 ? " : " + esc(r.role.joue_par.join(", ")) : ""}). Répondez au nom de ce rôle, classez le message, ou rattachez-le à un inject.`
-        : `<b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs qui suivent cette cellule (${esc(CEL[r.Cellule] || "")}) le voient : répondez au nom de cet interlocuteur, classez-le, ou rattachez-le à un inject.`}</div>${choixRattachement(m, r)}`
+        : `<b>Hors inject</b> : message adressé à « ${esc(r.Emetteur)} ». Tous les animateurs qui suivent cette cellule (${esc(Cellules.nom(r.Cellule) || "")}) le voient : répondez au nom de cet interlocuteur, classez-le, ou rattachez-le à un inject.`}</div>${choixRattachement(m, r)}`
     : m.nouveau
     ? `<div class="ancien"><b>Nouveau sujet</b> adressé à ${esc(m.A_nom)}. Rattaché à votre dernier échange avec ce contact : <b>n°${esc(r.N)}</b>, joué à ${heure(r.Heure_reelle)}.</div>`
     : dernierJoue && dernierJoue.id !== r.id && r.Heure_reelle ? `<div class="ancien"><b>Réponse à un inject précédent</b> : n°${esc(r.N)}, joué à ${heure(r.Heure_reelle)}. Vous jouiez ${esc(r.Emetteur)}.</div>` : "";
-  return `<div class="carte bloc repond"><div class="titre"><span style="font-size:17px;font-weight:800">✉ ${esc(CEL[celMsg(m.De_cellule)] || m.De_nom)} vous écrit</span><span class="lbl num">${heure(m.Heure)} · ${r.libre ? "hors inject" : "n°" + esc(r.N)}</span><span class="droite">${icone(r)}</span></div>
+  return `<div class="carte bloc repond"><div class="titre"><span style="font-size:17px;font-weight:800">✉ ${esc(Cellules.nom(celMsg(m.De_cellule)) || m.De_nom)} vous écrit</span><span class="lbl num">${heure(m.Heure)} · ${r.libre ? "hors inject" : "n°" + esc(r.N)}</span><span class="droite">${icone(r)}</span></div>
     ${contexte}${bulles(r, (rattache.parInj.get(r.id) || []))}
     ${r.Repliques ? `<div class="aide"><span><b>Réplique prévue :</b> ${esc(r.Repliques)}</span><button type="button" data-act="utiliser" data-id="${m.id}" style="min-height:34px">Utiliser</button></div>` : ""}
     <textarea rows="3" style="margin-top:10px" data-brouillon="${m.id}" data-cle="rep${m.id}" placeholder="Votre réponse en tant que ${esc(m.A_nom || r.Emetteur)}…" aria-label="Réponse">${esc(brouillons[m.id] || "")}</textarea>
@@ -389,7 +386,7 @@ function telCible(r) {
   const n = window.Annuaire && cel(r) !== "TOUS" ? Annuaire.numeroPour(cel(r), r.Destinataire) : null;
   if (n) return ` <a class="num" href="tel:${esc(n.lien)}" title="${esc([n.nom, n.fonction].filter(Boolean).join(" · "))}" style="margin-left:8px;font-weight:800;color:#0A5F54;text-decoration:none;white-space:nowrap">📞 ${esc(n.telephone)}</a>`;
   // pas de ligne qui corresponde clairement : on ouvre l'annuaire de la cellule plutôt que d'afficher un numéro au hasard
-  return window.Annuaire && cel(r) !== "TOUS" && Annuaire.lignes().length ? ` <button type="button" class="lien" data-ouvrir="annuaire" data-annuaire="${esc(CEL[cel(r)] || "")}" style="margin-left:8px">📞 Annuaire</button>` : "";
+  return window.Annuaire && cel(r) !== "TOUS" && Annuaire.lignes().length ? ` <button type="button" class="lien" data-ouvrir="annuaire" data-annuaire="${esc(Cellules.nom(cel(r)) || "")}" style="margin-left:8px">📞 Annuaire</button>` : "";
 }
 // commentaires des observateurs sur cet inject (page Observateur), visibles en direct
 const commentairesDe = r => D.com.filter(c => String(c.Inject) === String(r.N) && (!c.Cellule || celMsg(c.Cellule) === cel(r))).sort((a, b) => (toSec(a.Heure) || 0) - (toSec(b.Heure) || 0));
@@ -401,7 +398,7 @@ function blocObservateurs(r) {
 // Téléphone : « Vous jouez … / Vous appelez … » et le numéro en grand, à toucher pour appeler
 function appelMobile(r) {
   const n = window.Annuaire && cel(r) !== "TOUS" ? Annuaire.numeroPour(cel(r), r.Destinataire) : null;
-  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || CEL[cel(r)];
+  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || Cellules.nom(cel(r));
   return `<div class="appel-mobile"><span class="lbl">Vous jouez</span><b style="font-size:17px">${esc(r.Emetteur)}</b>
     <span class="lbl" style="margin-top:4px">${moyen(r) === "mail" ? "Vous écrivez à" : "Vous appelez"}</span><b style="font-size:17px">${esc(cible)}</b>
     ${moyen(r) === "tel" && n ? `<a class="tel-grand num" href="tel:${esc(n.lien)}">📞 ${esc(n.telephone)}</a>` : ""}</div>`;
@@ -409,7 +406,7 @@ function appelMobile(r) {
 function carteInject(r, H, titre, ms) {
   const s = statut(r, H), joue = fait(s), d = H == null ? null : Math.round(echeance(r) - H), m = moyen(r);
   const quand = joue ? (s === "annule" ? "Annulé" : r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
-  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || CEL[cel(r)];
+  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || Cellules.nom(cel(r));
   const envoiPossible = m === "mail" && messagerie();
   // boutons blancs tant que l'inject n'est pas joué ; une fois joué : pastille verte « ✓ Joué à … »
   const cercle = "";
@@ -422,7 +419,7 @@ function carteInject(r, H, titre, ms) {
   const avecNote = String(r.Note_animateur ?? "").trim() !== "";
   const bandeau = joue && s !== "annule" && justeJoue === r.id ? `<div class="bandeau-joue" role="status"><span aria-hidden="true">✓</span><b>Inject n°${esc(r.N)} noté joué${r.Heure_reelle ? " à " + heure(r.Heure_reelle) : ""}</b><span>${avecNote ? "avec la réaction de la cellule" : "sans commentaire pour l'instant"}</span><button type="button" data-act="annuler" data-id="${r.id}">Annuler</button></div>` : "";
   return `<div class="carte bloc ${joue ? (s === "annule" ? "histo" : "valide") : d != null && d < 0 ? "retard" : "prochain"}">${bandeau}<div class="titre"><span class="lbl">${titre}</span><span class="droite lbl" style="display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap">n°${esc(r.N)} · ${joue ? (m === "mail" ? '<b style="color:#2346A0">✉ Mail</b>' : m === "tel" ? '<b style="color:#0A5F54">📞 Téléphone</b>' : esc(r.Moyen))
-      : `<span class="bascule" role="group" aria-label="Moyen de l'inject">${[["Mail", "✉ Mail", "mail"], ["Téléphone", "📞 Téléphone", "tel"]].map(([v, l, k]) => `<button type="button" data-act="moyen" data-moyen="${v}" data-id="${r.id}" aria-pressed="${m === k}">${l}</button>`).join("")}</span>`} <span class="pillc c-${cel(r)}">${esc(CEL[cel(r)])}</span></span></div>
+      : `<span class="bascule" role="group" aria-label="Moyen de l'inject">${[["Mail", "✉ Mail", "mail"], ["Téléphone", "📞 Téléphone", "tel"]].map(([v, l, k]) => `<button type="button" data-act="moyen" data-moyen="${v}" data-id="${r.id}" aria-pressed="${m === k}">${l}</button>`).join("")}</span>`} <span class="pillc c-${cel(r)}">${esc(Cellules.nom(cel(r)))}</span></span></div>
     <div class="titre" style="margin-top:2px"><span class="grand num">${hhmm(T0_SCENARIO + echeance(r))}</span><span style="font-weight:700;color:${joue ? "#8A919C" : d != null && d < 0 ? "#C8102E" : "#5F6672"}">${quand}</span></div>
     ${joue ? "" : appelMobile(r)}
     <p class="ligne-qui${joue ? "" : " avec-mobile"}" style="margin:6px 0 0" title="Vous jouez ${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b>${joue ? "" : telCible(r)}</p>
@@ -439,9 +436,9 @@ function carteInject(r, H, titre, ms) {
 // Carte en lecture seule : inject d'un autre animateur de ma cellule, ou régulation en réserve.
 function carteLecture(r, H) {
   const regul = norm(r.Statut).startsWith("reserv"), s = statut(r, H), joue = !regul && fait(s);
-  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || CEL[cel(r)];
-  const titre = regul ? "Régulation en réserve : à jouer seulement sur consigne de la DIRANIM" : `Inject joué par ${esc(String(r.Animateur || ""))} (pour information)`;
-  return `<div class="carte bloc histo"><div class="titre"><span class="lbl">${titre}</span><span class="droite lbl">n°${esc(r.N)} · ${moyen(r) === "mail" ? "✉ Mail" : "📞 Téléphone"} <span class="pillc c-${esc(cel(r))}">${esc(CEL[cel(r)] || "Toutes")}</span></span></div>
+  const cible = cel(r) === "TOUS" ? "toutes les cellules" : r.Destinataire || Cellules.nom(cel(r));
+  const titre = regul ? "Régulation en réserve : à jouer seulement sur consigne de la direction d'animation" : `Inject joué par ${esc(String(r.Animateur || ""))} (pour information)`;
+  return `<div class="carte bloc histo"><div class="titre"><span class="lbl">${titre}</span><span class="droite lbl">n°${esc(r.N)} · ${moyen(r) === "mail" ? "✉ Mail" : "📞 Téléphone"} <span class="pillc ${Cellules.classe(cel(r))}">${esc(Cellules.nom(cel(r)) || "Toutes")}</span></span></div>
     <div class="titre" style="margin-top:2px"><span class="grand num" style="color:#8A919C">${hhmm(T0_SCENARIO + echeance(r))}</span><span class="lbl">${regul ? "vers cette heure, si la direction le décide" : joue ? (r.Heure_reelle ? `Joué à ${heure(r.Heure_reelle)}` : "Joué") : ""}</span></div>
     <p style="margin:6px 0 0" title="${esc(r.Emetteur)}"><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(cible)}</b></p>
     <p class="txt">${esc(r.Inject)}</p>
@@ -476,7 +473,7 @@ function rendre() {
   if (vueListe === "cellule" && !suivies.size) vueListe = "mes";
   const autres = vueListe === "tous" ? D.inj.filter(r => !memeAni(r.Animateur, ani)) : vueListe === "cellule" ? D.inj.filter(r => !memeAni(r.Animateur, ani) && suivies.has(cel(r))) : [];
   const reserve = D.reg.filter(r => suivies.has(cel(r)) || memeAni(r.Animateur, ani));
-  const libCel = [...suivies].map(c => CEL[c]).join(" · ");
+  const libCel = [...suivies].map(c => Cellules.nom(c)).join(" · ");
   $("vueListe").innerHTML = [["mes", "Mes injects", "Mes injects et la régulation de ma cellule"], ...(suivies.size ? [["cellule", "Ma cellule", "Ajoute les injects des autres animateurs : " + libCel]] : []),
     ["tous", "Tous les injects", "Ajoute les injects de tous les autres animateurs, toutes cellules (lecture seule)"]]
     .map(([v, l, tt]) => `<button type="button" data-vue="${v}" aria-pressed="${vueListe === v}" title="${esc(tt)}">${esc(l)}</button>`).join("");
@@ -485,10 +482,10 @@ function rendre() {
   const ligneMienne = r => { const s = enAttente.has(r.id) ? "repondre" : statut(r, H);
     const retard = s === "jouer" && H != null && H - echeance(r) >= TOLERANCE;
     const lib = {repondre: "À répondre", joue: "Joué", annule: "Annulé", jouer: retard ? "En retard" : "À jouer", venir: "À venir"}[s];
-    return `<button type="button" class="it ${s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${(notes[r.id] ?? r.Note_animateur) ? '<span title="réaction notée">💬</span>' : ""}<span class="st ${retard ? "retard" : s}">${lib}</span></span><span class="qui">${esc(r.Emetteur)}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(CEL[cel(r)])}` : ""}</span></button>`; };
+    return `<button type="button" class="it ${s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${(notes[r.id] ?? r.Note_animateur) ? '<span title="réaction notée">💬</span>' : ""}<span class="st ${retard ? "retard" : s}">${lib}</span></span><span class="qui">${esc(r.Emetteur)}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(Cellules.nom(cel(r)))}` : ""}</span></button>`; };
   const ligneLecture = (r, regul) => { const s = regul ? "reserve" : statut(r, H);
     const lib = regul ? "Réserve" : {joue: "Joué", annule: "Annulé"}[s] || "Prévu";
-    return `<button type="button" class="it ${regul ? "reserve" : "autre " + s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span><span class="st venir">${lib}</span></span><span class="qui">${esc(r.Emetteur)} · ${esc(String(r.Animateur || ""))}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(CEL[cel(r)])}` : ""}</span></button>`; };
+    return `<button type="button" class="it ${regul ? "reserve" : "autre " + s}${sel === r.id ? " sel" : ""}" data-sel="${r.id}"><span class="l1">${icone(r)}<b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span><span class="st venir">${lib}</span></span><span class="qui">${esc(r.Emetteur)} · ${esc(String(r.Animateur || ""))}${plusieurs && cel(r) !== "TOUS" ? ` · ${esc(Cellules.nom(cel(r)))}` : ""}</span></button>`; };
   const lignes = [...mes.map(r => [r, ligneMienne(r)]), ...autres.map(r => [r, ligneLecture(r, false)]), ...reserve.map(r => [r, ligneLecture(r, true)])]
     .sort((a, b) => echeance(a[0]) - echeance(b[0]) || Number(a[0].N || 0) - Number(b[0].N || 0));
   const defil = $("liste").scrollTop;
@@ -540,13 +537,13 @@ function bulle(r, sens, H) {
     const d = H == null ? null : Math.round(echeance(r) - H), delai = d == null ? "" : d > 0 ? `dans ${d} min` : d === 0 ? "maintenant" : `en retard de ${-d} min`;
     return `<button type="button" class="voisin apres suivant" data-sel="${r.id}" aria-label="Ouvrir le prochain inject, n°${esc(r.N)}">
       <span class="l1"><span class="sens">Prochain inject</span><b class="num" style="font-size:20px">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${icone(r)}<span class="lbl">${esc(delai)}</span><span class="ouvrir">Ouvrir ›</span></span>
-      <span><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(r.Destinataire || CEL[cel(r)] || "")}</b></span>
+      <span><b>${esc(nomCourt(r.Emetteur))}</b> → <b>${esc(r.Destinataire || Cellules.nom(cel(r)) || "")}</b></span>
       <span class="extrait">${esc(court(r.Inject, 160))}</span></button>`;
   }
   const etat = s === "joue" ? (r.Heure_reelle ? "joué à " + heure(r.Heure_reelle) : "joué") : s === "annule" ? "annulé" : "";
   const titre = sens === "avant" ? (s === "joue" ? "Dernier validé" : "Précédent") : "Ensuite";
   return `<button type="button" class="voisin ${sens}" data-sel="${r.id}" title="Afficher cet inject en grand">
-    <span class="l1"><span class="sens">${titre}</span><b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${icone(r)}<span>${esc(r.Emetteur)} → ${esc(r.Destinataire || CEL[cel(r)] || "")}</span>${etat ? `<span class="lbl">· ${esc(etat)}</span>` : ""}</span>
+    <span class="l1"><span class="sens">${titre}</span><b class="num">${hhmm(T0_SCENARIO + echeance(r))}</b><span class="lbl num">n°${esc(r.N)}</span>${icone(r)}<span>${esc(r.Emetteur)} → ${esc(r.Destinataire || Cellules.nom(cel(r)) || "")}</span>${etat ? `<span class="lbl">· ${esc(etat)}</span>` : ""}</span>
     <span class="extrait">${esc(court(r.Inject, 160))}</span></button>`;
 }
 // La liste de gauche se place sur l'inject en cours (choisi, ou prochain à jouer), avec un ou deux injects
@@ -602,7 +599,7 @@ async function agir(actions) {
 const ch = (r, o) => { for (const k of Object.keys(o)) if (!D.cols.has(k)) delete o[k]; return ["UpdateRecord", "Injects", r.id, o]; };
 function noteDe(r) { const v = notes[r.id]; return v === undefined ? {} : {Note_animateur: v}; }
 function message(o) {
-  const m = {Heure: Date.now() / 1000, De_cellule: "ANIM", De_nom: o.de, A_cellule: o.a, A_nom: CEL[o.a] || o.a, Objet: o.objet, Texte: o.texte,
+  const m = {Heure: Date.now() / 1000, De_cellule: "ANIM", De_nom: o.de, A_cellule: o.a, A_nom: Cellules.nom(o.a) || o.a, Objet: o.objet, Texte: o.texte,
     Inject: Number(o.n) || null, Fil: o.fil || null, Envoye_par: ani, Traite: true};
   if (o.pj) m.PJ_envoi = o.pj;
   for (const k of Object.keys(m)) if (!D.msgCols.has(k)) delete m[k];
@@ -640,7 +637,7 @@ document.addEventListener("click", async e => {
   if (d.act === "retablir" && r) { if (await agir([ch(r, {Statut: "", Heure_reelle: null})]) && justeJoue === r.id) { justeJoue = null; sigCorps = ""; rendre(); } return; }
   if (d.act === "envoyer" && r) {
     if (zEnvoi && zEnvoi.occupee()) { erreur("Une pièce jointe est encore en cours d'envoi."); return; }
-    const cibles = cel(r) === "TOUS" ? JOUEURS : [cel(r)], pj = zEnvoi ? zEnvoi.valeur() : "";
+    const cibles = cel(r) === "TOUS" ? JOUEURS() : [cel(r)], pj = zEnvoi ? zEnvoi.valeur() : "";
     const e = mails[r.id] || {}, objet = (e.objet ?? objetDe(r)).trim() || objetDe(r), texte = (e.texte ?? String(r.Inject || "")).trim();
     if (!texte) { erreur("Le mail est vide."); return; }
     const act = cibles.map(c => message({de: r.Emetteur, a: c, objet, texte, n: r.N, pj}));
@@ -692,7 +689,7 @@ function majFormNv() {
 }
 function ouvrirNv() {
   const H = minutesScenario();
-  $("nvCel").innerHTML = [...JOUEURS, "TOUS"].map((c, i) => `<label><input type="radio" name="nvCel" value="${c}"${i === 0 ? " checked" : ""}> ${CEL[c]}</label>`).join("");
+  $("nvCel").innerHTML = [...JOUEURS(), "TOUS"].map((c, i) => `<label><input type="radio" name="nvCel" value="${esc(c)}"${i === 0 ? " checked" : ""}> ${esc(Cellules.nom(c))}</label>`).join("");
   const mes = D.inj.filter(r => memeAni(r.Animateur, ani));
   const noms = [...new Set([...mes.map(r => String(r.Emetteur || "").trim()), ...D.roles.filter(x => x.joue_par.some(a => memeAni(a, ani))).map(x => x.nom)].filter(Boolean))].sort();
   $("contacts").innerHTML = noms.map(n => `<option value="${esc(n)}">`).join("");
@@ -721,13 +718,13 @@ $("formNv").addEventListener("submit", async e => {
   let n = Math.max(0, ...bas) + 1; if (nums.includes(n)) n = Math.max(0, ...nums) + 1;
   const avant = D.inj.filter(r => echeance(r) <= hplus && r.Phase).sort((a, b) => echeance(b) - echeance(a))[0];
   const rec = {N: n, H_plus: hplus, Heure_prevue: hhmm(T0_SCENARIO + hplus), Phase: avant ? avant.Phase : "", Animateur: ani, Emetteur: de, Moyen: moyenNv,
-    Destinataire: c === "TOUS" ? "Toutes cellules" : CEL[c], Cellule: c, Inject: texte, Statut: maintenant ? "Joué" : "", Heure_reelle: maintenant ? Date.now() / 1000 : null,
+    Destinataire: c === "TOUS" ? "Toutes cellules" : Cellules.nom(c), Cellule: c, Inject: texte, Statut: maintenant ? "Joué" : "", Heure_reelle: maintenant ? Date.now() / 1000 : null,
     Report_min: 0, Observations: `Inject ajouté en direct par ${ani}`};
   for (const k of Object.keys(rec)) if (!D.cols.has(k)) delete rec[k];
   const act = [["AddRecord", "Injects", null, rec]];
   if (maintenant && moyenNv === "Mail" && messagerie()) {
     const pj = zNv && !$("placePjNv").hidden ? zNv.valeur() : "";
-    (c === "TOUS" ? JOUEURS : [c]).forEach(x => act.push(message({de, a: x, objet: court(texte.split(/(?<=[.!?:])\s/)[0], 70), texte, n, pj})));
+    (c === "TOUS" ? JOUEURS() : [c]).forEach(x => act.push(message({de, a: x, objet: court(texte.split(/(?<=[.!?:])\s/)[0], 70), texte, n, pj})));
   }
   $("nvValider").disabled = true;
   if (await agir(act)) {
@@ -761,6 +758,13 @@ function documentsDe(l) {
     return id ? [{id, nom: String(r.Fichier_nom || r.Nom || `pièce ${id}`), inject: Number(r.Inject) || null}] : []; })
     .sort((a, b) => (a.inject || 1e9) - (b.inject || 1e9) || a.nom.localeCompare(b.nom));
 }
+// liste « Cellule » du signalement à la direction : cellules du scénario, reconstruite seulement si elle change
+let sigCellules = "";
+function remplirCellules() {
+  const html = `<option value="">Cellule…</option>${Cellules.liste().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}<option value="TOUS">Toutes</option>`;
+  if (html === sigCellules) return;
+  const s = $("remCel"), v = s.value; sigCellules = html; s.innerHTML = html; if ([...s.options].some(o => o.value === v)) s.value = v;
+}
 function remplirChoix() {
   const codes = [...new Set(D.inj.map(r => String(r.Animateur ?? "").trim()).filter(Boolean))].sort();
   if (!ani || !codes.some(c => memeAni(c, ani))) ani = codes.find(c => !estDirection(c)) || codes[0] || null;
@@ -768,7 +772,7 @@ function remplirChoix() {
   const s = $("choixAni");
   if (s.options.length !== codes.length) s.innerHTML = codes.map(c => `<option>${esc(c)}</option>`).join("");
   if (window.Annuaire) Annuaire.animateur(ani);
-  s.value = ani || ""; s.disabled = FIGE; s.title = FIGE ? "Page propre à cet animateur (lien dédié)" : ""; $("role").textContent = ROLES[ani] || "";
+  s.value = ani || ""; s.disabled = FIGE; s.title = FIGE ? "Page propre à cet animateur (lien dédié)" : ""; $("role").textContent = Cellules.role(ani, D.annuaire);
 }
 let occupe = false;
 async function charger() {
@@ -781,8 +785,9 @@ async function charger() {
     D.reg = inj.filter(r => norm(r.Statut).startsWith("reserv")).sort(ordre);       // régulation en réserve : lecture seule
     D.rem = (rem || []).sort((a, b) => (toSec(b.Heure) || 0) - (toSec(a.Heure) || 0)); D.remCols = rem ? rem.cols : new Set();
     D.P = par && par[0] || null;
-    D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs); D.roles = rolesDe(ann); D.com = com || [];
-    remplirChoix(); rendre();
+    D.msg = msg; D.msgCols = msg ? msg.cols : new Set(); D.docs = documentsDe(docs); D.roles = rolesDe(ann); D.com = com || []; D.annuaire = ann || [];
+    Cellules.charger({parametres: D.P, injects: inj});
+    remplirCellules(); remplirChoix(); rendre();
     const pub = await lire("Publications"); if (await moteurNuee(pub, D.P)) D.pub = pub;
   } finally { occupe = false; }
 }

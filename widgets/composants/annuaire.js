@@ -10,7 +10,8 @@
 //     animateur n'est montrée qu'aux animateurs cités ; sans animateur cité, tous les animateurs la voient.
 //     Ce tri est fait par le widget (tous les animateurs entrent avec le même accès « équipe ») : c'est un
 //     filtre d'affichage, pas une règle d'accès. Les pages Direction n'appellent pas animateur() et voient tout.
-// Utilise : grist.docApi.fetchTable("Annuaire") (lecture seule). Colonnes : Cellule, Nom, Fonction, Telephone, Remarque,
+// Utilise : grist.docApi.fetchTable("Annuaire") (lecture seule) ; composants/cellules.js s'il est chargé avant
+//   (noms des cellules du scénario : ordre des groupes, distinction cellule / animateur dans Visible_par). Colonnes : Cellule, Nom, Fonction, Telephone, Remarque,
 //   Visible_par. Ce que chacun voit est décidé par les règles d'accès de Grist (page Admin, section 4) :
 //   l'équipe d'animation voit tout ; une cellule joueuse ne voit que les lignes où elle figure dans « Visible_par »
 //   (les interlocuteurs simulés qui l'animent).
@@ -18,14 +19,17 @@
 // Le bouton n'apparaît que si la table existe et contient au moins une ligne visible. Relecture toutes les minutes.
 (function () {
   const PERIODE_MS = 60000;
-  const NOMS = {ANIM: "Animation (interlocuteurs simulés)", ACAD: "Rectorat", "73": "DSDEN 73", "74": "DSDEN 74"};
-  const ORDRE = ["ANIM", "ACAD", "73", "74"];
   let donnees = [], bouton = null, fenetre = null, monAni = "";
-  const CELLULES = new Set(["ACAD", "73", "74"]);
+  // cellules du scénario (composants/cellules.js) ; sans ce composant, toute valeur est prise telle quelle
+  const cellules = () => window.Cellules ? Cellules.liste() : [];
+  const estCellule = x => { if (!window.Cellules) return false; const c = Cellules.de(x); return !!c && c !== "TOUS" && c !== "ANIM"; };
+  const titre = c => c === "ANIM" ? "Animation (interlocuteurs simulés)" : c;
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
   const norm = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const celDe = c => { const x = String(c ?? "").trim().toUpperCase(); return x === "RECTORAT" ? "ACAD" : x; };
+  // cellule d'une ligne : nom du scénario tel qu'écrit dans le kit, ou « ANIM »
+  const celDe = c => { const x = String(c ?? "").trim(); if (!window.Cellules) return x.toUpperCase() === "ANIM" ? "ANIM" : x;
+    const d = Cellules.de(x); return d && d !== "TOUS" ? d : x; };
   const telLien = t => String(t ?? "").replace(/[^\d+]/g, "");
 
   const style = document.createElement("style");
@@ -77,7 +81,7 @@
   const memeCode = (a, b) => norm(a) === norm(b);
   function visible(r) {
     if (!monAni) return true;
-    const anis = r.Pour.filter(x => !CELLULES.has(x.toUpperCase()));
+    const anis = r.Pour.filter(x => !estCellule(x));
     return !anis.length || anis.some(x => memeCode(x, monAni));
   }
   function visibles() { return donnees.filter(visible); }
@@ -85,10 +89,10 @@
 
   function dessiner() {
     const q = norm(fenetre.querySelector("input").value);
-    const vues = visibles().filter(r => !q || norm([r.Nom, r.Fonction, r.Remarque, r.Telephone, NOMS[r.Cellule] || r.Cellule].join(" ")).includes(q));
-    const groupes = [...new Set([...ORDRE, ...vues.map(r => r.Cellule)])].filter(c => vues.some(r => r.Cellule === c));
+    const vues = visibles().filter(r => !q || norm([r.Nom, r.Fonction, r.Remarque, r.Telephone, titre(r.Cellule)].join(" ")).includes(q));
+    const groupes = [...new Set(["ANIM", ...cellules(), ...vues.map(r => r.Cellule)])].filter(c => vues.some(r => r.Cellule === c));
     fenetre.querySelector("#annuaireListe").innerHTML = !vues.length ? `<p class="vide">Aucun numéro${q ? " pour cette recherche" : ""}.</p>`
-      : groupes.map(c => `<h3>${esc(NOMS[c] || c || "Autres")}</h3>` + vues.filter(r => r.Cellule === c).map(r => `<div class="ligne-a">
+      : groupes.map(c => `<h3>${esc(titre(c) || "Autres")}</h3>` + vues.filter(r => r.Cellule === c).map(r => `<div class="ligne-a">
           <div class="qui"><b>${esc(r.Nom || r.Fonction)}</b>${r.Nom && r.Fonction ? `<span>${esc(r.Fonction)}</span>` : ""}${r.Remarque ? `<span>${esc(r.Remarque)}</span>` : ""}</div>
           ${r.Telephone ? `<a class="num" href="tel:${esc(telLien(r.Telephone))}">${esc(r.Telephone)}</a>` : `<span class="vide">—</span>`}</div>`).join("")).join("");
   }
@@ -116,16 +120,18 @@
   // désigne clairement une ligne de l'annuaire ; sinon, rien (la carte propose d'ouvrir l'annuaire).
   // 1.5.7 : avant, « A-DASEN 74 » trouvait la ligne « DASEN » (simple inclusion) et, faute de correspondance,
   // la première ligne de la cellule était affichée sans le dire : un numéro faux présenté comme sûr.
-  const MOTS_CELLULE = new Set(["dsden", "rectorat", "73", "74", "38"]);
+  // mots qui désignent la cellule plutôt que la personne : retirés de l'intitulé avant la comparaison
+  const motsCellule = () => new Set(["dsden", "rectorat", ...cellules().flatMap(c => norm(c).split(" "))]);
   const SIGLES = [[/\bsecretariat general\b/g, "sg"], [/\bdir(ecteur|ectrice)? (de )?cab(inet)?\b/g, "dircab"],
                   [/\bdirecteur adjoint de cabinet\b/g, "dircab adj"], [/\bcommunication\b/g, "dircom"]];
   const intitule = s => { let t = norm(s); SIGLES.forEach(([re, sigle]) => { t = t.replace(re, sigle); });
-    return t.replace(/\bdir cab\b/g, "dircab").split(" ").filter(m => m && !MOTS_CELLULE.has(m)).join(" "); };
+    const mots = motsCellule();
+    return t.replace(/\bdir cab\b/g, "dircab").split(" ").filter(m => m && !mots.has(m)).join(" "); };
   const contientMots = (texte, mots) => !!mots && (" " + texte + " ").includes(" " + mots + " ");
   function numeroPour(cellule, destinataire) {
     const c = celDe(cellule), d = intitule(destinataire);
     if (!d) return null;
-    const parmi = visibles().filter(r => r.Cellule === c && r.Telephone);
+    const parmi = visibles().filter(r => norm(r.Cellule) === norm(c) && r.Telephone);
     // 1. intitulé identique au nom ou à la fonction ; 2. nom ou fonction contenu mot pour mot, le plus long l'emporte
     const exact = parmi.find(r => intitule(r.Nom) === d) || parmi.find(r => intitule(r.Fonction) === d);
     const proches = parmi.map(r => ({r, l: Math.max(contientMots(d, intitule(r.Nom)) ? intitule(r.Nom).length : 0,

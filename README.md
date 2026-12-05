@@ -20,6 +20,7 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/composants/annuaire.js` | Bouton « 📞 Annuaire » en haut des pages (Direction, Feuille de route, Messagerie) : liste des numéros avec recherche ; sur la feuille de route, numéro de la cellule destinataire à côté du destinataire de l'inject. Lit la table `Annuaire`. |
 | `widgets/composants/son.js` | Carillon (son synthétisé dans le navigateur, sans fichier) à l'arrivée d'un message : messagerie (messages reçus par la cellule, ou par l'animation) et feuille de route (nouveau message à répondre). Bouton « 🔔 Son » dans la barre pour couper ou remettre ; le navigateur exige un premier clic dans la page (bouton orange tant que ce n'est pas fait). |
 | `widgets/bilan.html` | MAESTRO, la page Bilan des formateurs (sans IA) : chronologie rejouable par cellule, indicateurs, efficacité des injects avec export du chrono corrigé, dossier de débriefing imprimable par cellule. Voir « Fin de l'exercice et bilan ». |
+| `widgets/composants/cellules.js` | Cellules et animateurs du scénario (depuis la 1.10.0) : lus dans les colonnes Cellule et Animateur des Injects, recopiés par la page Admin dans `Parametres` (colonnes Cellules, Animateurs, Direction). Aucun nom de cellule n'est écrit dans le code ; leur nombre est libre. Donne aussi les couleurs des étiquettes. |
 | `widgets/composants/fin.js` | Fin de l'exercice : bandeau « Exercice terminé » et lecture seule des pages de jeu (feuille de route, messagerie, observateur) quand `Parametres.Termine` est coché. |
 | `widgets/composants/retours.js` | Retour visuel des boutons : effet d'appui, bouton atténué pendant l'enregistrement, bandeau « ✓ … » de confirmation (rouge en cas d'échec). Ne change pas le comportement des widgets. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
@@ -63,7 +64,7 @@ Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, lic
 | Type_compte | Choix | Média, Particulier, Parent, Témoin, Élu, Syndicat, Rumeur, Institution, Sponsorisé (affiché comme une publicité), **Note** (note de la communauté) |
 | Certifie | Booléen (case) | affiche le ✔ bleu |
 | Likes, Partages, Reponses | Numérique | |
-| Cible | Choix | TOUS, ACAD, 73, 74 (pour l'animation, non affiché aux joueurs) |
+| Cible | Choix | TOUS ou nom d'une cellule (pour l'animation, non affiché aux joueurs) |
 | Statut | Choix | **Brouillon, Prêt, Publié, Retenu** (orthographe exacte) |
 | **Publie_le** | **Date et heure** (Europe/Paris) | colonne à **ajouter**, vide au départ |
 | Heure_scenario | Formule (texte) | créée par la page Admin à l'import de Publications : heure du scénario (14h00 + temps écoulé depuis T0) affichée sous un post ouvert sur le fil, au lieu de l'heure réelle |
@@ -87,20 +88,28 @@ Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, lic
 3. Accès du widget : **Lecture de la table**.
 4. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
 
+### Cellules et animateurs du scénario (1.10.0)
+Le kit n'a pas de liste à tenir. **Les cellules sont les valeurs de la colonne `Cellule` des Injects, les animateurs celles de la colonne `Animateur`.** Le nom écrit dans le kit (« DSDEN 04 », « Rectorat ») sert à la fois d'identifiant et de libellé ; majuscules, accents et espaces en trop ne comptent pas. Leur nombre est libre. Codes réservés : `TOUS` (toutes les cellules joueuses) et `ANIM` (rôles joués par l'animation, dans l'annuaire et la messagerie). Pas de virgule dans un nom (Visible_par sépare les noms par des virgules).
+- **Direction d'animation** (régulation, messages adressés à un rôle inconnu) : colonne `Direction` de l'onglet Parametres, sinon l'animateur des injects en Statut « Réserve ».
+- **Rôle affiché** sur la feuille de route : colonne Fonction de la ligne `ANIM` de l'annuaire dont le Nom est l'animateur.
+- **Import (page Admin, section 1)** : l'aperçu liste les cellules et les animateurs trouvés, et signale les noms des Echeances et de l'Annuaire absents des Injects (faute de frappe probable). Chaque nom est réécrit avec l'orthographe de sa première apparition dans les Injects, puis la liste est recopiée dans `Parametres` (colonnes Cellules, Animateurs, Direction) : les cellules joueuses, qui ne voient pas les Injects, la lisent là. Le bouton « Mettre à jour » de la section 1 refait cette recopie sans import (après une modification des Injects à la main).
+- **Règles d'accès** : elles ne citent plus aucun nom de cellule. Une cellule joueuse est un compte (lien à clé) dont la Cellule est remplie et n'est pas `ANIM`. Un document installé avant la 1.10.0 garde les anciennes règles (liste ACAD, 73, 74) : **Installer ce qui manque** (section 4) les remplace.
+- **Documents existants** (exercice neige, codes ACAD, 73, 74) : ils continuent de marcher et affichent ces noms courts. Modèle d'exemple à 4 cellules : `Modele_scenario_MAESTRO_exemple_cellules.xlsx` (dossier modèles du projet).
+
 ### 3 bis. Page « Direction » (directeur d'animation)
 Tables utilisées (onglets du kit) :
 
 | Table | Colonnes | Remarque |
 |---|---|---|
-| `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (ACAD, 73, 74, TOUS), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé, Réserve ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate**, **Repliques**, **Relance** | copie du « Chrono maître », plus les injects de régulation (n°101 et suivants, Statut « Réserve ») |
+| `Injects` | N, Heure_prevue, H_plus (numérique), Phase, Animateur, Emetteur, Moyen, Destinataire, Cellule (nom de la cellule, ex. DSDEN 04, Rectorat ; TOUS = toutes), Inject, Attendus, Observations, **Statut** (Choix : Joué, Pas de réponse, Annulé, Réserve ; vide = automatique), **Heure_reelle** (Date et heure), **Report_min** (numérique), **Note_animateur**, **Constate**, **Repliques**, **Relance** | copie du « Chrono maître », plus les injects de régulation (n°101 et suivants, Statut « Réserve ») |
 | `Echeances` | Heure, H_plus, Libelle, Cellule, Source, Etat (Choix : Tenue, Manquée ; vide = automatique), Commentaire | points de situation, audioconférence, points presse |
-| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (ANIM 73… ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
+| `Remontees` | Heure (Date et heure), Auteur, Cellule, Texte, **Pour** | ce que les animateurs et observateurs signalent. `Pour` rempli (nom d'un animateur ou Tous) = consigne de la direction, affichée en tête de la feuille de route. Supprimer la ligne de test |
 
 1. Nouvelle page, widget personnalisé (sur la table `Injects`), URL `https://majouble.github.io/Plateforme-PMS-Grist/widgets/direction-v2.html`, accès **Accès complet au document**.
 2. Cinq onglets :
    - **Tour de contrôle** : horloge scénario, frise des injects par cellule avec le trait « maintenant », ce qui part dans les 10 minutes, échéances, charge des cellules (injects reçus en 15 min), remontées, état du fil Nuée ;
    - **Par animateur** : une ligne par animateur sur une heure glissante, pour voir qui est en retard ;
-   - **Par cellule** : Rectorat, DSDEN 73 et DSDEN 74 côte à côte ;
+   - **Par cellule** : les cellules du scénario côte à côte ;
    - **Régulation** : les injects en réserve (Statut « Réserve »), par cellule, avec l'état de chaque cellule (charge, retards, échéances non tenues). **Accélérer** si une cellule est trop à l'aise, **alléger** si elle est noyée. « Jouer maintenant » le place à l'heure actuelle et envoie une consigne à l'animateur concerné. Un inject déclenché par erreur se remet en réserve depuis son détail ;
    - **Presse Nuée** : les posts à venir et les derniers publiés. **Publier maintenant** envoie un post sur le fil des joueurs, **Reporter +5** le décale de 5 minutes avec ses réponses (un post déjà dû repart de maintenant + 5), **Retenir** / **Rétablir**, **Dépublier**. Les 3 prochains posts sont aussi dans la carte « Presse » du tour de contrôle. La page Direction publie aussi elle-même les posts « Prêt » à leur heure (bouton **Nuée : auto / manuel** dans la barre du haut) et fait monter l'engagement. Si elle est fermée, les feuilles de route des animateurs prennent le relais pour la publication (pas pour l'engagement).
 3. Un clic sur un inject ouvre son détail : répliques et relance prévues, **Joué** (horodate l'heure réelle), **Pas de réponse**, **Reporter +5**, **Annuler**, **Rétablir**, note.
@@ -159,7 +168,7 @@ Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules o
 
 Installation :
 1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages`, `Comptes` et `Documents`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 16 règles, page Messagerie). Grist recharge la page.
-2. Ajouter une ligne par cellule (74, 73, ACAD : un lien est créé) et une par formateur non propriétaire (ANIM, nom `ANIM 74`, e-mail de connexion).
+2. Ajouter une ligne par cellule (la liste propose les cellules du scénario : un lien est créé) et une par formateur non propriétaire (ANIM, nom d'animateur, e-mail de connexion).
 3. Passer l'accès public à **Éditeur**, puis ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.
 
 Un propriétaire peut prévisualiser l'écran d'une cellule avec `messagerie.html?cellule=74` dans l'URL du widget (l'étanchéité ne s'applique pas à lui). Dans la vue animation, `?ani=ANIM%2074` fixe le code de l'animateur pour un propriétaire.
@@ -244,5 +253,5 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 
 **Rôles simulés (1.6.1).** Une ligne `ANIM` de l'annuaire dont la colonne `Joue_par` est remplie décrit un rôle joué par l'animation (Nom = le rôle, ex. « Mairie de Cluses » ; `Joue_par` = l'animateur, ex. « ANIM 74 », ou plusieurs séparés par une virgule ; `Adresse_fictive` facultative, affichée dans la boîte mail des cellules). Les cellules qui figurent dans `Visible_par` le trouvent dans leurs destinataires. Un message adressé à ce rôle, hors inject, arrive dans « À répondre » chez les animateurs de `Joue_par`. Un message adressé à un rôle absent de l'annuaire (« Autre destinataire… ») arrive chez la direction (DIRANIM), marqué « Rôle non identifié ». Un annuaire sans aucun `Joue_par` garde l'ancien comportement : le message va à tous les animateurs qui suivent la cellule. Les deux colonnes sont ajoutées par **Installer ce qui manque** ou par l'import du modèle de scénario.
 2. Remplir la table : directement dans la page « Annuaire », ou en important un classeur qui a un onglet « Annuaire » (page Admin, section 1 ; l'import remplace tout l'annuaire).
-3. Cellule `ANIM` : équipe d'animation et interlocuteurs qu'elle simule (préfecture, mairie, IEN…), avec le numéro de l'animateur qui les joue ; `ACAD`, `73`, `74` : cellules joueuses.
+3. Cellule `ANIM` : équipe d'animation et interlocuteurs qu'elle simule (préfecture, mairie, IEN…), avec le numéro de l'animateur qui les joue ; autres valeurs : les cellules joueuses, écrites comme dans les Injects. La ligne `ANIM` dont le Nom est un animateur donne, par sa Fonction, le rôle affiché sur sa feuille de route.
 4. Sur la feuille de route, le numéro affiché est celui de la ligne de la cellule destinataire dont la Fonction (ou le Nom) ressemble au destinataire de l'inject, sinon la première ligne de cette cellule.
