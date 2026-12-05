@@ -315,6 +315,8 @@ const REGLES = [
   {table: "Echeances", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Échéances : invisibles pour les joueurs"},
   {table: "Remontees", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Remontées et consignes : invisibles pour les joueurs"},
   {table: "Etat_initial", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "État initial du kit (remise à zéro) : invisible pour les joueurs"},
+  {table: "Archives", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Archives des exercices terminés : invisibles pour les joueurs"},
+  {table: "Bilan_notes", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Notes du bilan (efficacité, dossiers) : invisibles pour les joueurs"},
   {table: "Commentaires", cols: "*", formule: VIEWER, perms: "-CRUD", texte: "Commentaires des observateurs : invisibles pour les joueurs"},
 ];
 let aclEtat = [];
@@ -364,6 +366,7 @@ const PAGES = [
   {nom: "Fil Nuée", fichier: "fil.html", table: "Publications", acces: "read table", texte: "Le fil vu par les joueurs (lien public)"},
   {nom: "Direction", fichier: "direction-v2.html", table: "Injects", acces: "full", texte: "MAESTRO · DIRANIM : chronogramme, régulation, Nuée"},
   {nom: "Observateur", fichier: "observateur.html", table: "Injects", acces: "full", texte: "MAESTRO · observateurs, sur téléphone : commentaires sur les injects joués"},
+  {nom: "Bilan", fichier: "bilan.html", table: "Injects", acces: "full", texte: "MAESTRO · bilan : chronologie, indicateurs, efficacité des injects, dossiers de débriefing"},
 ];
 // Une page « Feuille de route » par animateur (codes lus dans la colonne Animateur des Injects) : chaque page a son
 // propre lien (feuille-de-route.html?ani=…), et deux pages ouvertes sur le même poste ne se gênent pas.

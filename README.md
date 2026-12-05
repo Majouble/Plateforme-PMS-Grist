@@ -19,6 +19,8 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 | `widgets/composants/etats.js` | Code couleur commun des états d'inject (couleur + symbole) : à venir bleu ○, à lancer orange ▶, en retard rouge !, joué vert ✓, pas de réponse cerclé rouge ?, annulé gris ×. |
 | `widgets/composants/annuaire.js` | Bouton « 📞 Annuaire » en haut des pages (Direction, Feuille de route, Messagerie) : liste des numéros avec recherche ; sur la feuille de route, numéro de la cellule destinataire à côté du destinataire de l'inject. Lit la table `Annuaire`. |
 | `widgets/composants/son.js` | Carillon (son synthétisé dans le navigateur, sans fichier) à l'arrivée d'un message : messagerie (messages reçus par la cellule, ou par l'animation) et feuille de route (nouveau message à répondre). Bouton « 🔔 Son » dans la barre pour couper ou remettre ; le navigateur exige un premier clic dans la page (bouton orange tant que ce n'est pas fait). |
+| `widgets/bilan.html` | MAESTRO, la page Bilan des formateurs (sans IA) : chronologie rejouable par cellule, indicateurs, efficacité des injects avec export du chrono corrigé, dossier de débriefing imprimable par cellule. Voir « Fin de l'exercice et bilan ». |
+| `widgets/composants/fin.js` | Fin de l'exercice : bandeau « Exercice terminé » et lecture seule des pages de jeu (feuille de route, messagerie, observateur) quand `Parametres.Termine` est coché. |
 | `widgets/composants/retours.js` | Retour visuel des boutons : effet d'appui, bouton atténué pendant l'enregistrement, bandeau « ✓ … » de confirmation (rouge en cas d'échec). Ne change pas le comportement des widgets. |
 | `data/Parametres.csv` | Une ligne de réglages : début réel (T0), décalage, pause, mode auto. |
 
@@ -36,7 +38,7 @@ Le widget `widgets/admin.html` fait l'installation à ta place. Il faut être **
 1. Créer un document Grist vide. **Ajouter → Ajouter une page → Widget personnalisé** (sur n'importe quelle table), choisir **URL personnalisée** : `https://majouble.github.io/Plateforme-PMS-Grist/widgets/admin.html`, accès **Accès complet au document**. Renommer la page « Admin ».
 2. **Importer** : choisir `Kit_Grist_Nuee.xlsx` (document neuf : toutes les tables sont créées, colonnes typées) ou, plus tard, une nouvelle version du chronogramme (`Chrono … v4.xlsx`, onglets « Chrono maître » et « Régulation »). L'aperçu indique ce qui sera créé, mis à jour (par n° pour les injects, par Code pour les posts), ajouté. **L'état de jeu est conservé** (statuts, heures réelles, notes, reports, publications, engagement), sauf si on coche « Remettre l'état de jeu à zéro ». Les lignes absentes du fichier ne sont supprimées que si on le coche. La table `Parametres` (horloge) n'est importée que si elle n'existe pas encore.
 3. **Règles d'accès** : « Créer les règles manquantes » ajoute les règles de la section 4 ci-dessous (Grist recharge alors la page). Vérifier ensuite avec **Règles d'accès → Voir en tant que** un lecteur.
-4. **Pages** : « Créer les pages cochées » crée Fil Nuée (lecture de la table), Direction, Feuille de route et Observateur (accès complet), widgets déjà configurés. L'adresse des widgets est reprise de celle de la page Admin.
+4. **Pages** : « Créer les pages cochées » crée Fil Nuée (lecture de la table), Direction, Feuille de route, Observateur et Bilan (accès complet), widgets déjà configurés. L'adresse des widgets est reprise de celle de la page Admin.
 5. Reste à faire à la main : **Partage** (section 5) et le test à blanc. La page Admin peut rester dans le document : elle est inutile aux joueurs, qui n'ont qu'un accès lecteur.
 
 Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, licence Apache 2.0) : il n'est envoyé nulle part ailleurs que dans le document Grist.
@@ -176,7 +178,7 @@ Limites de cette version : l'état « lu » d'une cellule est gardé sur chaque 
 
 ## Le jour J
 1. **Avant le début** : toutes les publications en « Prêt » (ou « Brouillon » pour celles qu'on ne veut pas lancer automatiquement), `Publie_le` vide, `Auto` coché, `Pause` décoché, `Pause_debut` vide. Dans `Injects` : `Statut`, `Heure_reelle` et `Report_min` vides, sauf les injects de régulation qui restent en « Réserve » (et gardent leur `H_plus`) ; `Echeances.Etat` vide.
-2. **À T0 (14h00 scénario)** : cliquer **Remise à zéro** dans la page Direction (deux clics). L'horloge affiche l'heure scénario.
+2. **À T0 (14h00 scénario)** : cliquer **Remise à zéro** dans la page Direction, puis confirmer. L'horloge affiche l'heure scénario. Si l'exercice précédent n'a pas été archivé, la page le signale (voir « Fin de l'exercice et bilan »).
 3. **Pendant le jeu**, la page Direction publie chaque ligne « Prêt » dès que `T0 + H_plus + décalage` est atteint. Le directeur peut :
    - **⏸ Pause** : plus rien ne part, le fil reste figé ;
    - **Horloge scénario ±1 / ±5 min** : +5 fait avancer l'horloge scénario de 5 minutes (les injects et posts suivants arrivent plus tôt), −5 la fait reculer (tout arrive plus tard). Une pause fait aussi reculer l'horloge de la durée de la pause ;
@@ -186,9 +188,28 @@ Limites de cette version : l'état « lu » d'une cellule est gardé sur chaque 
 4. **Engagement auto** (si coché) : chaque minute, les likes, partages et réponses des publications de moins de 30 minutes augmentent de quelques pourcents, pour donner l'impression d'un emballement.
 5. **La page Direction doit rester ouverte** sur le poste du directeur pendant tout l'exercice : c'est elle qui publie (les feuilles de route ouvertes prennent le relais si elle se ferme). Mettre le poste sur secteur et désactiver la veille.
 
+6. **À la fin** : **Terminer l'exercice** dans la page Direction (voir ci-dessous), avant toute remise à zéro.
+
 Au clic sur **Remise à zéro**, tout le bruit ambiant antérieur (H_plus négatif) part d'un coup, horodaté à son heure prévue : les joueurs découvrent un fil déjà vivant (« il y a 2 h », « il y a 45 min »). Pendant l'exercice, le bruit continue de tomber entre les injects.
 
 Côté joueurs, le fil reprend la mise en page d'un fil social classique (menu à gauche, onglets « Pour vous » / « Abonnements », tendances calculées à partir des hashtags publiés). Il se met à jour seul, sans recharger. Les nouveaux posts s'affichent en surbrillance, avec une pastille « Voir N nouveaux posts » si le joueur a défilé vers le bas. Le bouton **Activer les alertes sonores** fait sonner chaque arrivée (le navigateur exige ce premier clic).
+
+## Fin de l'exercice et bilan
+
+**Terminer l'exercice** (page Direction, à côté de « Remise à zéro ») :
+1. arrête l'horloge (comme une pause) et coche `Parametres.Termine` : les feuilles de route, la messagerie et la page Observateur affichent « Exercice terminé » et passent en lecture seule en quelques secondes (composant `fin.js`) ;
+2. copie l'état de jeu dans la table `Archives` (créée au premier usage, sans page) : une ligne par exercice, avec Nom, Termine_le, Debut, Resume et Donnees (JSON : injects, échéances, posts, et les messages, remontées et commentaires à partir de 30 minutes avant T0) ;
+3. rend la remise à zéro sans risque : la page Bilan relit l'archive. « Rouvrir l'exercice » décoche `Termine` et relance l'horloge ; terminer à nouveau met la même archive à jour.
+
+**Remise à zéro** d'un exercice joué mais non archivé : la page propose « Archiver d'abord » ou « C'était un essai : remettre à zéro sans archiver ». La remise à zéro décoche `Termine` ; l'archive reste dans `Archives`.
+
+**Page Bilan** (`bilan.html`, créée par la page Admin, section 3, accès complet ; équipe d'animation seulement). En haut, le choix de l'exercice (archives, ou « Exercice en cours » lu en direct dans les tables) et le filtre par cellule. Quatre onglets :
+- **Chronologie** : une ligne par cellule et une pour le fil Nuée, en heures scénario : injects joués (vert) ou sans réponse (rouge), messages envoyés par la cellule, posts publiés, commentaires des observateurs. Le curseur rejoue le temps ; un clic sur un point affiche le détail (attendus, réaction notée, commentaires) et « Épingler au dossier ».
+- **Indicateurs** par cellule, calculés sans jugement : injects joués sur injects dus, sans réponse, délai médian de réponse aux mails de l'animation, messages envoyés, échéances notées tenues, commentaires d'observateurs, messages par quart d'heure.
+- **Injects** : efficacité (Atteint, Partiel, Sans effet) et proposition pour la suite, par inject. **Exporter le chrono corrigé** télécharge un classeur Excel (onglet `Injects`) : le chrono remis à l'état « à jouer », avec les colonnes Bilan_joue, Bilan_reaction, Bilan_efficacite et Bilan_proposition, base de la version suivante. Le chrono du document n'est pas modifié.
+- **Dossier de débriefing** : une page par cellule, à imprimer ou enregistrer en PDF : chiffres clés, moments épinglés, points forts et pistes de travail écrits par les formateurs. Aucune personne n'est nommée.
+
+Ce que les formateurs saisissent va dans la table `Bilan_notes` (Archive, Type, Cellule, Cle, Valeur, Modifie_le), créée au premier usage. Une note saisie pendant le jeu (exercice en cours) est rattachée à l'archive au moment de « Terminer l'exercice ». `Archives` et `Bilan_notes` sont invisibles pour les joueurs (règles de la section 2 de la page Admin, ou règle « toutes les tables » de la messagerie).
 
 ## Commentaires
 

@@ -9,6 +9,7 @@
 <script src="composants/entete.js"></script>
 <script src="composants/annuaire.js"></script>
 <script src="composants/etats.js"></script>
+<script src="composants/fin.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -25,7 +26,17 @@
   .barre { position:sticky; top:0; z-index:10; background:#fff; border-bottom:1px solid #DADDE2; padding:10px 18px; display:flex; flex-wrap:wrap; gap:10px 22px; align-items:center; }
   .barre .groupe { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
   .etat { font-size:12px; font-weight:800; padding:3px 9px; border-radius:999px; background:#E0F1EE; color:#0A5F54; }
-  .etat.pause { background:#FFE2BD; color:#8A4500; } .etat.off { background:#C8102E; color:#fff; }
+  .etat.pause { background:#FFE2BD; color:#8A4500; } .etat.off { background:#C8102E; color:#fff; } .etat.fin { background:#E6F4EA; color:#14532D; }
+  /* fin de l'exercice : panneau de confirmation (terminer, remise à zéro) et bandeau « terminé » */
+  #panneau:empty { display:none; } #panneau { margin:14px 18px 0; }
+  .panneau { border:2px solid #15181E; border-radius:12px; padding:18px 20px; background:#fff; max-width:900px; display:flex; flex-direction:column; gap:12px; }
+  .panneau.alerte { border-color:#C8102E; } .panneau h2 { margin:0; font-size:20px; }
+  .panneau .chiffres { display:flex; gap:10px; flex-wrap:wrap; } .panneau .chiffres div { background:#F6F7F9; border-radius:8px; padding:8px 12px; }
+  .panneau .chiffres b { display:block; font-size:22px; } .panneau ol { margin:0; padding-left:20px; display:flex; flex-direction:column; gap:6px; }
+  .panneau .boutons { display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; } .panneau button { min-height:44px; }
+  .bandeau-fin { background:#E6F4EA; border:1px solid #1E7B34; color:#14532D; border-radius:10px; padding:10px 14px; display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; }
+  /* le bandeau du composant fin.js fait doublon sur cette page : la direction a son propre bandeau */
+  .fin-bandeau { display:none; }
   .onglets { display:flex; gap:4px; padding:10px 18px 0; border-bottom:1px solid #DADDE2; flex-wrap:wrap; }
   .onglets button { border:0; border-bottom:3px solid transparent; border-radius:0; background:none; font-size:15px; }
   .onglets button[aria-selected="true"] { border-bottom-color:#15181E; }
@@ -93,7 +104,8 @@
   <span class="lbl num" id="infoReel"></span>
   <div class="groupe"><button id="btnPause" class="rouge">Pause générale</button><button id="btnAuto" title="Publication automatique des posts Nuée à leur heure">Nuée : auto</button></div>
   <div class="groupe"><span class="lbl" title="+5 : l’horloge scénario avance de 5 min, les injects et posts suivants arrivent 5 min plus tôt. −5 : elle recule, tout arrive 5 min plus tard.">Horloge scénario</span><button data-d="-5">−5</button><button data-d="-1">−1</button><b class="num" id="decalage">0 min</b><button data-d="1">+1</button><button data-d="5">+5</button></div>
-  <button id="btnT0" title="Remet le filage à zéro (posts, injects, échéances) et fixe le début de l'exercice (14h00 scénario) à maintenant. La messagerie et les remontées ne sont pas touchées.">Remise à zéro</button>
+  <div class="groupe"><button id="btnT0" title="Remet le filage à zéro (posts, injects, échéances) et fixe le début de l'exercice (14h00 scénario) à maintenant. La messagerie et les remontées ne sont pas touchées.">Remise à zéro</button>
+  <button id="btnFin" class="noir" title="Arrête l'horloge, archive l'état de jeu dans le document et passe les pages de jeu en lecture seule">Terminer l'exercice</button></div>
 </div>
 <div class="onglets" role="tablist">
   <button role="tab" data-vue="tour" aria-selected="true">Tour de contrôle</button>
@@ -104,6 +116,7 @@
   
 </div>
 <div class="msg" id="msg"></div>
+<div id="panneau"></div>
 <main id="vue"></main>
 <section style="padding:0 18px 24px">
   <div class="card" style="max-width:900px">
@@ -259,8 +272,10 @@ function barre() {
   $("hPlus").textContent = H == null ? "" : (H < 0 ? "H" + Math.ceil(H) : "H+" + Math.floor(H));
   const e = $("etat");
   if (!P || toSec(P.Debut) == null) { e.className = "etat off"; e.textContent = "PAS DE T0"; }
+  else if (P.Termine) { e.className = "etat fin"; e.textContent = "TERMINÉ"; }
   else if (P.Pause) { e.className = "etat pause"; e.textContent = "PAUSE"; }
   else { e.className = "etat"; e.textContent = "EN COURS"; }
+  $("btnFin").hidden = !!P?.Termine; $("btnPause").hidden = !!P?.Termine;
   const dec = Number(P?.Decalage_min || 0);
   { const av = -Math.round(dec * 10) / 10; $("decalage").textContent = (av > 0 ? "+" : "") + av + " min"; }   // + : horloge scénario en avance
   $("infoReel").textContent = "Heure réelle " + new Date().toLocaleTimeString("fr-FR", {hour: "2-digit", minute: "2-digit"});
@@ -480,6 +495,7 @@ function rendre() {
   const html = vue === "ani" ? vueAni(H) : vue === "cel" ? vueCel(H) : vue === "reg" ? vueReg(H) : vue === "presse" ? vuePresse(H) : vueTour(H);
   if (html !== vueAffichee) { const y = window.scrollY; $("vue").innerHTML = html; vueAffichee = html; window.scrollTo(0, y); }
   detail(H);
+  rendrePanneau();
 }
 
 // ---------- actions ----------
@@ -518,11 +534,114 @@ async function remiseAZero() {
   if (enDirect.length) act.push(["BulkRemoveRecord", T.inj, enDirect.map(r => r.id)]);
   if (D.ech.length && "Etat" in D.ech[0]) act.push(["BulkUpdateRecord", T.ech, D.ech.map(e => e.id), {Etat: D.ech.map(() => "")}]);
   const par = {Debut: Math.floor(Date.now() / 60000) * 60, Decalage_min: 0, Pause: false}; if (D.cols.par.has("Pause_debut")) par.Pause_debut = null;
+  if (D.cols.par.has("Termine")) par.Termine = false;
+  if (D.cols.par.has("Archive")) par.Archive = 0;          // l'archive reste dans la table Archives ; la prochaine fin en créera une autre
   act.push(["UpdateRecord", T.par, P.id, par]);
   await agir(act);
   if (!pubs.length || Object.keys(init.Publications || {}).length) return;
   erreur("Remise à zéro faite. Pour retrouver aussi l'engagement et les heures d'origine des posts, réimporter une fois le kit depuis la page Admin.");
 }
+// ---------- fin de l'exercice : terminer, archiver, rouvrir ----------
+// Définit : rendrePanneau(), terminer(), rouvrir(), demanderRaz(). Utilise : lire(), agir(), creerTable(), D, PAR().
+// « Terminer l'exercice » fige l'horloge (comme une pause), coche Parametres.Termine (lu par composants/fin.js :
+// feuilles de route, messagerie et page Observateur passent en lecture seule) et copie l'état de jeu dans la table
+// Archives (une ligne par exercice, colonne Donnees en JSON). La page Bilan relit cette archive : la remise à zéro
+// ne fait donc plus rien perdre. Rien ne sort du document Grist.
+const ARCHIVES = [["Nom", "Text"], ["Termine_le", "DateTime:Europe/Paris"], ["Debut", "DateTime:Europe/Paris"], ["Resume", "Text"], ["Donnees", "Text"]];
+const MARGE_AVANT_T0 = 30 * 60;      // messages, remontées et commentaires gardés à partir de 30 min avant T0 (essais exclus)
+let panneau = "", panneauAffiche = null, nomArchive = "";
+const dateCourte = s => new Date(s * 1000).toLocaleDateString("fr-FR", {day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Paris"});
+function chiffresJeu() {
+  const H = minutesScenario(), dus = D.inj.filter(r => statut(r, H) !== "annule" && (statut(r, H) !== "avenir" || norm(r.Statut).startsWith("jou")));
+  return {
+    joues: D.inj.filter(r => statut(r, H) === "joue").length, dus: dus.length,
+    publies: D.pub.filter(p => norm(p.Statut).startsWith("publi")).length,
+    rien: !D.inj.some(r => ["joue", "sansrep"].includes(statut(r, H))) && !D.pub.some(p => norm(p.Statut).startsWith("publi"))
+  };
+}
+async function creerTable(nom, colonnes) {           // crée la table si elle manque, sans la page créée d'office par Grist
+  if (await lire(nom)) return;
+  await grist.docApi.applyUserActions([["AddTable", nom, colonnes.map(([id, type]) => ({id, type, isFormula: false}))]]);
+  try { const tb = (await lire("_grist_Tables") || []).find(x => x.tableId === nom);
+    if (tb && tb.primaryViewId) await grist.docApi.applyUserActions([["RemoveView", tb.primaryViewId]]); } catch (e) {}
+}
+async function colonnesParametres() {               // Termine (case) et Archive (n° de la ligne d'archive) dans Parametres
+  const manque = [["Termine", "Bool"], ["Archive", "Numeric"], ["Pause_debut", "DateTime:Europe/Paris"]].filter(([c]) => !D.cols.par.has(c));
+  if (manque.length) await grist.docApi.applyUserActions(manque.map(([c, type]) => ["AddColumn", T.par, c, {type, isFormula: false}]));
+}
+const propre = l => (l || []).map(r => { const o = {}; for (const k in r) if (k !== "manualSort" && !k.startsWith("gristHelper_")) o[k] = r[k]; return o; });
+async function terminer() {
+  const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; }
+  const debut = toSec(P.Debut); if (debut == null) { erreur("Pas de T0 : rien à archiver."); return; }
+  try {
+    await colonnesParametres();
+    await creerTable("Archives", ARCHIVES);
+    const maintenant = Date.now() / 1000, fin = P.Pause && toSec(P.Pause_debut) ? toSec(P.Pause_debut) : maintenant;
+    const [inj, ech, pub, msg, rem, com] = await Promise.all([lire(T.inj), lire(T.ech), lire(T.pub), lire("Messages"), lire(T.rem), lire("Commentaires")]);
+    const depuis = l => propre((l || []).filter(r => (toSec(r.Heure) || 0) >= debut - MARGE_AVANT_T0));
+    const donnees = {format: 1, version: window.MAESTRO_VERSION || "",
+      Parametres: {Debut: debut, Fin: fin, Decalage_min: Number(P.Decalage_min || 0)},
+      Injects: propre(inj), Echeances: propre(ech), Publications: propre(pub), Messages: depuis(msg), Remontees: depuis(rem), Commentaires: depuis(com)};
+    const c = chiffresJeu();
+    const resume = `${c.joues} / ${c.dus} injects joués · ${donnees.Messages.length} messages · ${c.publies} posts publiés · ${donnees.Commentaires.length} commentaires d'observateurs`;
+    const ligne = {Nom: nomArchive.trim() || `Exercice du ${dateCourte(debut)}`, Termine_le: fin, Debut: debut, Resume: resume, Donnees: JSON.stringify(donnees)};
+    const archives = await lire("Archives") || [];
+    let id = Number(P.Archive || 0);
+    if (id && archives.some(a => a.id === id)) await grist.docApi.applyUserActions([["UpdateRecord", "Archives", id, ligne]]);
+    else {
+      const r = await grist.docApi.applyUserActions([["AddRecord", "Archives", null, ligne]]);
+      id = r && r.retValues && r.retValues[0] || Math.max(0, ...((await lire("Archives")) || []).map(a => a.id));
+    }
+    // notes du bilan saisies pendant le jeu (exercice en cours, Archive = 0) : rattachées à cette archive
+    const notes = await lire("Bilan_notes");
+    const enCours = (notes || []).filter(n => !Number(n.Archive));
+    if (enCours.length) await grist.docApi.applyUserActions([["BulkUpdateRecord", "Bilan_notes", enCours.map(n => n.id), {Archive: enCours.map(() => id)}]]);
+    panneau = "";
+    await agir([["UpdateRecord", T.par, P.id, {Termine: true, Archive: id, Pause: true, Pause_debut: fin}]]);
+    barre();
+  } catch (e) { erreur("Archivage impossible : " + e.message); }
+}
+async function rouvrir() {
+  const P = PAR(); if (!P) return;
+  const pd = toSec(P.Pause_debut), ajout = pd ? Math.round((Date.now() / 1000 - pd) / 6) / 10 : 0;   // le temps passé « terminé » ne compte pas
+  await agir([["UpdateRecord", T.par, P.id, {Termine: false, Pause: false, Pause_debut: null, Decalage_min: Number(P.Decalage_min || 0) + ajout}]]);
+  barre();
+}
+function demanderRaz() { const P = PAR(); panneau = P && P.Termine ? "razArchive" : chiffresJeu().rien ? "razVide" : "raz"; rendrePanneau(); }
+function rendrePanneau() {
+  const P = PAR(), c = chiffresJeu();
+  let h = "";
+  if (P && P.Termine && !panneau) {
+    const H = minutesScenario();
+    h = `<div class="bandeau-fin"><b>✓ Exercice terminé${H == null ? "" : " à " + hhmm(T0_SCENARIO + H).replace(":", "h")} et archivé.</b>
+      <span>Feuilles de route, messagerie et page Observateur sont en lecture seule. Le bilan est dans la page Bilan.</span>
+      <button data-fin="rouvrir" style="margin-left:auto">Rouvrir l'exercice</button></div>`;
+  } else if (panneau === "fin") {
+    const debut = toSec(P && P.Debut);
+    if (!nomArchive) nomArchive = debut ? `Exercice du ${dateCourte(debut)}` : "Exercice";
+    h = `<div class="panneau"><h2>Terminer l'exercice et l'archiver</h2>
+      <div class="chiffres"><div><b>${c.joues} / ${c.dus}</b><span class="lbl">injects joués</span></div><div><b>${c.publies}</b><span class="lbl">posts Nuée publiés</span></div></div>
+      <label class="lbl" for="nomArchive">Nom de l'archive</label><input id="nomArchive" value="${esc(nomArchive)}" style="min-height:44px;font-size:16px">
+      <b>Ce qui va se passer</b>
+      <ol><li>L'horloge s'arrête. Les injects non joués restent « non joués » : ils comptent dans le bilan.</li>
+      <li>Feuilles de route, messagerie et page Observateur passent en lecture seule, avec le bandeau « Exercice terminé ».</li>
+      <li>L'état de jeu est copié dans la table <b>Archives</b> de ce document : injects (états, heures réelles, réactions), échéances, posts, messages, remontées et commentaires des observateurs. Rien ne sort de Grist.</li>
+      <li>Ensuite, « Remise à zéro » ne fait plus rien perdre : la page Bilan relit l'archive. Les formateurs y complètent le bilan (efficacité des injects, dossier de chaque cellule).</li></ol>
+      <p class="lbl" style="font-weight:500">Pour une copie hors de ce document, Grist propose aussi « Enregistrer une copie » et « Télécharger en Excel » dans son menu.</p>
+      <div class="boutons"><button data-fin="annuler">Annuler</button><button class="noir" data-fin="terminer">Terminer et archiver</button></div></div>`;
+  } else if (panneau === "raz") {
+    h = `<div class="panneau alerte"><h2>Cet exercice n'est pas archivé</h2>
+      <p style="margin:0">La remise à zéro efface l'état de jeu : injects joués, heures réelles, réactions des cellules, posts publiés. Sans archive, la page Bilan n'aura plus rien à montrer pour cet exercice.</p>
+      <div class="boutons"><button data-fin="annuler">Annuler</button><button data-fin="raz">C'était un essai : remettre à zéro sans archiver</button><button class="noir" data-fin="demander">Archiver d'abord</button></div></div>`;
+  } else if (panneau === "razArchive" || panneau === "razVide") {
+    h = `<div class="panneau"><h2>Remettre à zéro pour rejouer ?</h2>
+      <p style="margin:0">${panneau === "razArchive" ? "L'exercice est archivé : la remise à zéro ne fait rien perdre, le bilan reste dans la page Bilan." : "Aucun inject joué ni post publié : rien à archiver."} Le début de l'exercice (14h00 scénario) sera fixé à maintenant.</p>
+      <div class="boutons"><button data-fin="annuler">Annuler</button><button class="rouge" data-fin="raz">Remettre à zéro</button></div></div>`;
+  }
+  if (h !== panneauAffiche) { $("panneau").innerHTML = h; panneauAffiche = h; }
+}
+document.addEventListener("input", ev => { if (ev.target.id === "nomArchive") nomArchive = ev.target.value; });
+
 function majParam(champs) { const P = PAR(); if (!P) { erreur("Table « Parametres » vide : ajouter une ligne."); return; } return agir([["UpdateRecord", T.par, P.id, champs]]); }
 document.addEventListener("click", async ev => {
   const li = !ev.target.closest("button") && ev.target.closest("[data-inj]");     // ligne de tableau ou de liste
@@ -561,11 +680,13 @@ document.addEventListener("click", async ev => {
     return majParam(avecPd ? {Pause: false, Pause_debut: null, Decalage_min: Number(P.Decalage_min || 0) + ajout} : {Pause: false});
   }
   if (b.id === "btnAuto" && P) return majParam({Auto: !P.Auto});
-  if (b.id === "btnT0") {
-    if (arme !== "t0") { arme = "t0"; b.textContent = "Tout remettre à zéro ? Confirmer"; b.className = "arme"; setTimeout(() => { arme = null; b.textContent = "Remise à zéro"; b.className = ""; }, 5000); return; }
-    arme = null; b.textContent = "Remise à zéro"; b.className = "";
-    return remiseAZero();
-  }
+  if (b.id === "btnT0") return demanderRaz();
+  if (b.id === "btnFin") { panneau = "fin"; rendrePanneau(); return; }
+  if (b.dataset.fin === "annuler") { panneau = ""; rendrePanneau(); return; }
+  if (b.dataset.fin === "demander") { panneau = "fin"; rendrePanneau(); return; }
+  if (b.dataset.fin === "terminer") return terminer();
+  if (b.dataset.fin === "rouvrir") return rouvrir();
+  if (b.dataset.fin === "raz") { panneau = ""; nomArchive = ""; rendrePanneau(); return remiseAZero(); }
   const r = D.inj.find(x => x.id === (b.dataset.id ? Number(b.dataset.id) : sel));
   if (r && b.dataset.act !== undefined) {
     const ch = {Statut: b.dataset.act};

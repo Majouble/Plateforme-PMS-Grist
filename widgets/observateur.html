@@ -7,6 +7,7 @@
 <script src="https://docs.getgrist.com/grist-plugin-api.js"></script>
 <script src="composants/retours.js"></script>
 <script src="composants/entete.js"></script>
+<script src="composants/fin.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
   body { margin:0; font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F6F7F9; }
@@ -35,6 +36,8 @@
   .pill { display:inline-block; font-size:12px; font-weight:700; padding:1px 8px; border-radius:999px; background:#4B2A86; color:#fff; }
   .pill.anim { background:#15181E; }
   .vide { color:#5F6672; margin:4px 0; }
+  /* exercice terminé (composants/fin.js) : commentaires lisibles, plus de saisie */
+  .exercice-termine #cTexte, .exercice-termine #cPublier, .exercice-termine label[for="cTexte"] { display:none !important; }
 </style>
 </head>
 <body>
@@ -151,6 +154,7 @@ async function creerTable() {
     if (t && t.primaryViewId) await grist.docApi.applyUserActions([["RemoveView", t.primaryViewId]]); } catch (e) {}
 }
 async function publier(r) {
+  if (window.Fin && Fin.refuser()) return;
   const texte = brouillon.trim(); if (!texte) { $("cTexte").focus(); return; }
   $("cPublier").disabled = true;
   try {

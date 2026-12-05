@@ -11,6 +11,7 @@
 <script src="composants/pieces-jointes.js"></script>
 <script src="composants/annuaire.js"></script>
 <script src="composants/son.js"></script>
+<script src="composants/fin.js"></script>
 <style>
   * { box-sizing:border-box; min-width:0; }
   body { margin:0; overflow-x:clip; font:15px/1.45 "Public Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:#15181E; background:#F4F5F7; }
@@ -151,6 +152,8 @@
     .ligne-qui.avec-mobile { display:none; }
     .actions .d { width:100%; } .actions .d button { flex:1 1 auto; min-height:52px; }
   }
+  /* exercice terminé (composants/fin.js) : plus de bouton d'écriture, la feuille de route reste lisible */
+  .exercice-termine #corps .actions, .exercice-termine #corps .reaction button, .exercice-termine #btnNouveau, .exercice-termine #formRem, .exercice-termine #formNv { display:none !important; }
 </style>
 </head>
 <body>
@@ -591,6 +594,7 @@ function barre(H) {
 // ---------- écriture ----------
 function erreur(t) { const m = $("msg"); m.textContent = t; m.style.display = t ? "block" : "none"; m.style.background = m.style.color = ""; }
 async function agir(actions) {
+  if (window.Fin && Fin.refuser()) return false;      // exercice terminé : lecture seule
   try { await grist.docApi.applyUserActions(actions); erreur(""); return true; }
   catch (e) { erreur("Erreur d'écriture : " + e.message); return false; }
   finally { sigCorps = ""; await charger(); }
