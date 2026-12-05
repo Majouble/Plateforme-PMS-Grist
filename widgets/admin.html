@@ -54,7 +54,7 @@
 
   <div class="card">
     <h2>2. Règles d'accès</h2>
-    <p class="aide">Les joueurs ont l'accès public en lecture : ils ne doivent voir que les posts publiés, jamais le chronogramme. Il faut être propriétaire du document. Contrôle conseillé ensuite : Règles d'accès → « Voir en tant que » un lecteur.</p>
+    <p class="aide">Règles de base : une personne invitée en <b>Lecteur</b> ne voit jamais le chronogramme ni les posts à venir. Les cellules, elles, entrent par leur lien personnel (section 4) : c'est ce lien, et lui seul, qui ouvre le fil Nuée (le fil n'est plus public depuis la 1.11.0). Il faut être propriétaire du document. Contrôle conseillé ensuite : Règles d'accès → « Voir en tant que ».</p>
     <div id="acl"></div>
     <div class="ligne" style="margin-top:10px"><button class="noir" id="btnAcl">Créer les règles manquantes</button><button id="btnAclMaj">Actualiser</button></div>
   </div>
@@ -64,12 +64,16 @@
     <p class="aide">Crée les pages qui manquent, avec leur widget déjà configuré. Les adresses sont celles du dossier d'où est servie cette page d'administration.</p>
     <div class="ligne" style="margin-bottom:10px"><label class="lbl" for="baseUrl">Adresse des widgets</label><input id="baseUrl" style="flex:1 1 380px"></div>
     <div id="pages"></div>
-    <div class="ligne" style="margin-top:10px"><button class="noir" id="btnPages">Créer les pages cochées</button><button id="btnPagesMaj">Actualiser</button></div>
+    <div class="ligne" style="margin-top:10px"><button class="noir" id="btnPages">Créer ou mettre à jour les pages cochées</button><button id="btnPagesMaj">Actualiser</button></div>
+    <h3 style="margin:16px 0 4px;font-size:15px">Pages vues par les cellules</h3>
+    <p class="aide" style="margin-top:0">Une cellule ne doit voir que ses pages : Messagerie et Fil Nuée. Grist lui montre aussi toute page posée sur une table qu'elle lit (Publications, Parametres, Annuaire…). Retirer une page ne supprime aucune donnée : la table reste dans <b>Données brutes</b>, où les propriétaires la consultent et la modifient.</p>
+    <div id="pagesCellules"></div>
+    <div class="ligne" style="margin-top:10px"><button id="btnPagesCel">Retirer les pages cochées</button></div>
   </div>
 
-  <div class="card" style="border-style:dashed">
-    <h2>4. Messagerie entre cellules (facultatif)</h2>
-    <p class="aide">Ajoute une messagerie par cellule (les cellules du scénario, plus l'animation). Rien ne change tant que vous ne cliquez pas sur « Installer ». Chaque cellule entre par <b>son lien personnel</b> (link key), que vous pouvez régénérer à tout moment. Les règles d'accès ferment alors le document par défaut : hors équipe, aucun accès, sauf le fil Nuée publié et, pour une cellule, ses propres messages.</p>
+  <div class="card">
+    <h2>4. Cellules : liens personnels, messagerie et fil Nuée</h2>
+    <p class="aide">Chaque cellule entre par <b>son lien personnel</b> (link key), que vous pouvez régénérer à tout moment : ce lien ouvre sa messagerie et le fil Nuée (on passe de l'un à l'autre par la liste des pages, le lien reste valable). Rien ne change tant que vous ne cliquez pas sur « Installer ». Les règles d'accès ferment alors le document par défaut : hors équipe, aucun accès ; une cellule voit ses messages, les posts publiés du fil, l'horloge et ses numéros de l'annuaire. Quelqu'un qui ouvre le document sans lien ne voit rien.</p>
     <p class="aide"><b>Avant de donner les liens :</b> (1) déclarer ci-dessous chaque formateur non propriétaire en ANIM avec son e-mail de connexion, sinon il perd l'accès au chrono ; (2) passer l'accès public du document à <b>Éditeur</b> (un lecteur ne peut rien écrire, même avec un lien) ; (3) ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre ; (4) si l'animation doit joindre des documents fictifs (tableaux, fiches, photos), les déposer dans la page <b>Documents</b>, une ligne par fichier avec le n° de l'inject : l'animation les joint ensuite depuis la messagerie, sans fichier sur son poste. Les cellules ne voient pas cette page.</p>
     <div id="msgEtat"></div>
     <div class="ligne" style="margin-top:10px"><button class="noir" id="btnMsg">Installer ce qui manque</button><button id="btnMsgMaj">Actualiser</button></div>
@@ -461,7 +465,7 @@ $("btnAclMaj").onclick = etatAcl;
 
 // ---------- 3. pages ----------
 const PAGES = [
-  {nom: "Fil Nuée", fichier: "fil.html", table: "Publications", acces: "read table", texte: "Le fil vu par les joueurs (lien public)"},
+  {nom: "Fil Nuée", fichier: "fil.html", table: "Publications", acces: "full", texte: "Le fil vu par les cellules, par leur lien personnel (accès complet : nécessaire pour afficher les images)"},
   {nom: "Direction", fichier: "direction-v2.html", table: "Injects", acces: "full", texte: "MAESTRO · DIRANIM : chronogramme, régulation, Nuée"},
   {nom: "Observateur", fichier: "observateur.html", table: "Injects", acces: "full", texte: "MAESTRO · observateurs, sur téléphone : commentaires sur les injects joués"},
   {nom: "Bilan", fichier: "bilan.html", table: "Injects", acces: "full", texte: "MAESTRO · bilan : chronologie, indicateurs, efficacité des injects, dossiers de débriefing"},
@@ -478,17 +482,52 @@ let pagesEtat = [];
 $("baseUrl").value = location.href.replace(/[?#].*$/, "").replace(/[^/]*$/, "");
 async function etatPages() {
   const vues = await lire("_grist_Views") || [], secs = await lire("_grist_Views_section") || [], tables = await lire("_grist_Tables") || [];
-  const urlDe = s => { try { return JSON.parse(JSON.parse(s.options || "{}").customView || "{}").url || ""; } catch (e) { return ""; } };
+  const vueDe = s => { try { return JSON.parse(JSON.parse(s.options || "{}").customView || "{}"); } catch (e) { return {}; } };
+  const urlDe = s => vueDe(s).url || "";
   pagesEtat = [...PAGES, ...await pagesAnimateurs()].map(p => {
     const t = tables.find(x => x.tableId === p.table);
     const sec = secs.find(s => s.parentKey === "custom" && urlDe(s).endsWith("/" + p.fichier));
     const vue = sec && vues.find(v => v.id === sec.parentId);
-    return {...p, tableRef: t && t.id, existe: !!vue, nomActuel: vue && vue.name};
+    // page existante dont l'accès n'est plus le bon (ex. fil Nuée en « lecture de la table » avant la 1.11.0)
+    const aMettreAJour = !!(vue && vueDe(sec).access !== p.acces);
+    return {...p, tableRef: t && t.id, existe: !!vue, nomActuel: vue && vue.name, sec, aMettreAJour};
   });
-  $("pages").innerHTML = `<table><tr><th></th><th>Page</th><th>Widget</th><th>État</th></tr>${pagesEtat.map((p, i) => `<tr><td><input type="checkbox" data-page="${i}" ${!p.existe && p.tableRef ? "checked" : ""} ${!p.tableRef ? "disabled" : ""}></td>
+  $("pages").innerHTML = `<table><tr><th></th><th>Page</th><th>Widget</th><th>État</th></tr>${pagesEtat.map((p, i) => `<tr><td><input type="checkbox" data-page="${i}" ${(!p.existe && p.tableRef) || p.aMettreAJour ? "checked" : ""} ${!p.tableRef ? "disabled" : ""}></td>
     <td><b>${esc(p.nom)}</b><br><span class="lbl">${esc(p.texte)}</span></td><td><code>${esc(p.fichier)}</code><br><span class="lbl">table ${esc(p.table)} · accès ${p.acces === "full" ? "complet" : "lecture de la table"}</span></td>
-    <td>${p.existe ? `<span class="ok">existe (« ${esc(p.nomActuel)} »)</span>` : p.tableRef ? `<span class="afaire">à créer</span>` : `<span class="ko">importer d'abord la table ${esc(p.table)}</span>`}</td></tr>`).join("")}</table>`;
+    <td>${p.aMettreAJour ? `<span class="afaire">accès à mettre à jour (« ${esc(p.nomActuel)} »)</span>` : p.existe ? `<span class="ok">existe (« ${esc(p.nomActuel)} »)</span>` : p.tableRef ? `<span class="afaire">à créer</span>` : `<span class="ko">importer d'abord la table ${esc(p.table)}</span>`}</td></tr>`).join("")}</table>`;
+  await etatPagesCellules(vues, secs, tables, urlDe);
 }
+// Pages vues par les cellules. Grist montre une page dès qu'une de ses vues porte sur une table que la personne peut
+// lire. Une cellule lit Messages, Publications, Parametres, Annuaire et sa ligne de Comptes : les pages créées par
+// l'import ou à la main sur ces tables lui apparaissent donc, filtrées par les règles. Le socle veut qu'elle ne voie que
+// ses pages (Messagerie, Fil Nuée). Retirer une page ne supprime aucune donnée : la table reste dans « Données brutes »,
+// où les propriétaires la consultent et la modifient (ex. Annuaire), et « Ajouter une page » la remet si besoin.
+const TABLES_CELLULES = ["Messages", "Publications", "Parametres", "Annuaire", "Comptes"];
+const PAGES_CELLULES = ["messagerie.html", "fil.html"];
+let pagesCellules = [];
+async function etatPagesCellules(vues, secs, tables, urlDe) {
+  const nomTable = Object.fromEntries(tables.map(t => [t.id, t.tableId]));
+  pagesCellules = vues.map(v => {
+    const s = secs.filter(x => x.parentId === v.id);
+    const lues = [...new Set(s.map(x => nomTable[x.tableRef]).filter(t => TABLES_CELLULES.includes(t)))];
+    const widgets = s.filter(x => x.parentKey === "custom").map(x => urlDe(x).replace(/[?#].*$/, "").split("/").pop()).filter(Boolean);
+    return {id: v.id, nom: v.name, lues, widgets};
+  }).filter(p => p.lues.length && !p.widgets.some(w => PAGES_CELLULES.includes(w)));
+  $("pagesCellules").innerHTML = !pagesCellules.length ? `<p class="ok" style="margin:0">Aucune page de trop : une cellule ne voit que la Messagerie et le Fil Nuée.</p>`
+    : `<table><tr><th></th><th>Page vue par les cellules</th><th>Pourquoi</th></tr>${pagesCellules.map((p, i) => `<tr><td><input type="checkbox" data-pagecel="${i}" ${p.widgets.length ? "" : "checked"}></td>
+      <td><b>${esc(p.nom)}</b>${p.widgets.length ? `<br><span class="lbl">contient un widget (${esc(p.widgets.join(", "))}) : plutôt le reposer sur une table cachée aux cellules, par exemple Injects</span>` : ""}</td>
+      <td><span class="lbl">porte sur ${esc(p.lues.join(", "))}, que les cellules lisent</span></td></tr>`).join("")}</table>`;
+  $("btnPagesCel").disabled = !pagesCellules.length;
+}
+$("btnPagesCel").onclick = async () => {
+  const choisies = [...document.querySelectorAll("[data-pagecel]:checked")].map(c => pagesCellules[Number(c.dataset.pagecel)]);
+  if (!choisies.length) { log("Pages : rien de coché."); return; }
+  try {
+    await agir(choisies.map(p => ["RemoveView", p.id]));
+    log(`Pages retirées aux cellules : ${choisies.map(p => "« " + p.nom + " »").join(", ")}. Les données restent dans « Données brutes ».`);
+  } catch (err) { log("ERREUR pages : " + err.message); }
+  await etatPages();
+};
 $("btnPages").onclick = async () => {
   const base = $("baseUrl").value.trim().replace(/\/?$/, "/");
   const choisies = [...document.querySelectorAll("[data-page]:checked")].map(c => pagesEtat[Number(c.dataset.page)]);
@@ -496,6 +535,12 @@ $("btnPages").onclick = async () => {
   $("btnPages").disabled = true;
   for (const p of choisies) {
     try {
+      if (p.existe) {      // page en place : seul l'accès du widget change
+        const o = JSON.parse(p.sec.options || "{}"), cv = JSON.parse(o.customView || "{}");
+        await agir([["UpdateRecord", "_grist_Views_section", p.sec.id, {options: JSON.stringify({...o, customView: JSON.stringify({...cv, access: p.acces})})}]]);
+        log(`Page « ${p.nomActuel} » : accès du widget passé à « ${p.acces === "full" ? "complet" : "lecture de la table"} ».`);
+        continue;
+      }
       const r = await agir([["CreateViewSection", p.tableRef, 0, "custom", null, null]]);
       const {viewRef, sectionRef} = r.retValues[0];
       const customView = JSON.stringify({mode: "url", url: base + p.fichier, access: p.acces, widgetDef: null, widgetId: null, pluginId: "", sectionId: "", renderAfterReady: false});
@@ -516,7 +561,8 @@ $("btnPagesMaj").onclick = etatPages;
 // Modèle d'accès : une cellule joueuse est reconnue par la clé de son lien (?cle_=…, attribut utilisateur « Compte ») ;
 // un formateur par son e-mail de connexion (attribut « Membre ») ; un propriétaire est toujours de l'équipe.
 // Les règles « MAESTRO-MSG » s'ajoutent aux règles existantes sans les modifier, et ferment le document par défaut
-// à tout ce qui n'est pas l'équipe : seul le fil Nuée publié reste lisible par tous.
+// à tout ce qui n'est pas l'équipe. Une cellule lit ses messages, le fil Nuée publié, l'horloge et ses numéros ;
+// quelqu'un qui ouvre le document sans lien ni compte ne voit rien (le fil n'est plus public depuis la 1.11.0).
 // Les règles ne citent aucun nom de cellule : une cellule joueuse est un compte (lien à clé) dont la Cellule est remplie
 // et n'est pas ANIM. Seuls les propriétaires créent les comptes. Changer de scénario ne demande donc pas de règles nouvelles.
 const CELLULE_JOUEUSE = 'user.Compte.Cellule and user.Compte.Cellule != "ANIM"';
@@ -551,7 +597,7 @@ const MSG_TABLES = {
   // (La page Observateur crée aussi cette table au premier commentaire si elle manque.)
   Commentaires: [["Heure", "DateTime:Europe/Paris"], ["Auteur", "Text"], ["Inject", "Numeric"], ["Cellule", "Text"], ["Texte", "Text"]],
 };
-const PAGES_GARDEES = ["Documents", "Annuaire"];        // tables créées dont la page reste (dépôt des fichiers par un propriétaire)
+const PAGES_GARDEES = ["Documents"];        // table créée dont la page reste (dépôt des fichiers par un propriétaire ; cachée aux cellules)
 const MSG_ATTRIBUTS = [
   {name: "Compte", tableId: "Comptes", lookupColId: "Cle", charId: "LinkKey.cle"},
   {name: "Membre", tableId: "Comptes", lookupColId: "Email", charId: "Email"},
@@ -570,9 +616,10 @@ const MSG_REGLES = [
   {table: "Parametres", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Horloge : lisible par les cellules (heure scénario), pas modifiable"},
   {table: "Parametres", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Horloge : lecture accordée aux cellules"},
   {table: "Publications", cols: ["Notes_animation", "Inject_chrono", "Cible", "H_plus"], formule: HORS_EQUIPE, perms: "-RU", texte: "Nuée : colonnes d'animation masquées hors équipe"},
+  {table: "Publications", cols: "*", formule: HORS_EQUIPE + ' and ' + SANS_CELLULE, perms: "-CRUD", texte: "Nuée : rien pour qui n'est ni de l'équipe ni d'une cellule (le fil n'est plus public)"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE + ' and rec.Statut != "Publié"', perms: "-CRUD", texte: "Nuée : seuls les posts publiés sont visibles hors équipe"},
   {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Nuée : personne hors équipe ne modifie les posts"},
-  {table: "Publications", cols: "*", formule: HORS_EQUIPE, perms: "+R", texte: "Nuée : les posts publiés restent lisibles par tous (fil public)"},
+  {table: "Publications", cols: "*", formule: CELLULE_JOUEUSE, perms: "+R", texte: "Nuée : lecture des posts publiés accordée aux cellules (par leur lien)"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and ' + SANS_CELLULE, perms: "-CRUD", texte: "Annuaire : rien pour qui n'est ni de l'équipe ni d'une cellule"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE + ' and user.Compte.Cellule not in rec.Visible_par', perms: "-CRUD", texte: "Annuaire : une cellule ne voit que les numéros où elle figure dans « Visible_par » (ceux qui l'animent)"},
   {table: "Annuaire", cols: "*", formule: HORS_EQUIPE, perms: "-CUD", texte: "Annuaire : modifiable par l'équipe seulement"},
@@ -585,6 +632,8 @@ const MSG_OBSOLETES = [
   ...["Messages", "Parametres", "Annuaire"].flatMap(t => [
     {table: t, formule: HORS_EQUIPE + ' and user.Compte.Cellule not in ' + LISTE_1_9, texte: `Ancienne règle ${t} (1.9.1 : liste fixe ACAD, 73, 74 ; remplacée par une règle sans liste de cellules)`},
     {table: t, formule: 'user.Compte.Cellule in ' + LISTE_1_9, texte: `Ancienne lecture ${t} accordée aux cellules ACAD, 73, 74 (remplacée par une règle sans liste)`}]),
+  // Jusqu'à la 1.10.0, le fil Nuée était public : lisible par quiconque ouvrait le document, sans lien à clé.
+  {table: "Publications", formule: HORS_EQUIPE, perms: "+R", texte: "Ancienne lecture publique du fil Nuée (1.10.0 : lisible sans lien ; remplacée par une lecture réservée aux cellules)"},
   {table: "Annuaire", formule: HORS_EQUIPE + ' and not rec.Visible_joueurs', texte: "Ancienne règle de l'annuaire (1.5.0 : tous les numéros « Visible_joueurs » pour toutes les cellules)"},
   // Première version de la messagerie : la clé du lien était cachée à son porteur. Le widget ne pouvait donc pas la
   // joindre au téléchargement d'une pièce, et Grist refusait toutes les pièces aux personnes entrées par lien.
@@ -614,7 +663,7 @@ async function etatMsg() {
     regles.push({...r, colIds, existe, possible});
   }
   const obsoletes = proprio ? MSG_OBSOLETES.map(o => ({...o, ids: rules.filter(x => { const r = res.find(y => y.id === x.resource) || {};
-    return memeFormule(x.aclFormula, o.formule) && r.tableId === o.table && (!o.cols || String(r.colIds) === o.cols); }).map(x => x.id)})).filter(o => o.ids.length) : [];
+    return memeFormule(x.aclFormula, o.formule) && r.tableId === o.table && (!o.cols || String(r.colIds) === o.cols) && (!o.perms || x.permissionsText === o.perms); }).map(x => x.id)})).filter(o => o.ids.length) : [];
   const attributs = MSG_ATTRIBUTS.map(a => ({...a, existe: !!(proprio && rules.some(x => nomAttribut(x) === a.name))}));
   await etatPages();
   const secs = await lire("_grist_Views_section") || [];
