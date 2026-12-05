@@ -8,12 +8,12 @@ Les pages Direction et Feuille de route forment **MAESTRO** (Module d'Animation 
 
 | Fichier | Rôle |
 |---|---|
-| `widgets/fil.html` | Le fil d'actualité vu par les joueurs. |
+| `widgets/fil.html` | Le fil d'actualité vu par les cellules, ouvert par leur lien personnel (depuis la 1.11.0, il n'est plus public). |
 | `widgets/admin.html` | MAESTRO, la page d'administration : import d'une nouvelle version du chrono ou du kit, règles d'accès, création des pages. |
 | `widgets/direction-v2.html` | La page de la DIRANIM (direction d'animation) : MAESTRO, pilotage du chronogramme, de la régulation et du fil Nuée. Vue d'ensemble avec les échéances en losanges dans la frise (clic : tenue, manquée, à venir) et le tableau des injects en pleine largeur (filtres « À traiter et 30 min / Tous / Joués » et par cellule, Reporter +5 par ligne ; l'état reste pointé par les animateurs). Grandes étapes de la frise : par défaut la colonne Phase des injects ; pour les changer sans toucher au chrono, ajouter une table `Phases` (colonnes Nom en texte, H_plus en numérique = minutes après T0, une ligne par étape). Le nom « v2 » est gardé pour ne pas changer l'adresse du widget dans les documents existants. |
 | `widgets/feuille-de-route.html` | MAESTRO, la feuille de route de chaque animateur (une page par animateur, `?ani=…`), avec la messagerie intégrée : injects mail et téléphone distingués, envoi par la messagerie avec les documents de l'inject, réponses des cellules à traiter sur place (même sur un inject ancien), réaction de la cellule, consignes de la direction. |
 | `widgets/observateur.html` | MAESTRO, la page des observateurs, pensée pour le téléphone : injects joués vers la cellule observée et une zone de commentaire, partagée en direct avec l'animateur (table `Commentaires`). Voir « 3 quater. Page « Observateur » ». |
-| `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie. Une cellule joueuse y a sa boîte mail façon Outlook ; l'équipe d'animation y suit les échanges en lecture seule (les animateurs répondent depuis leur feuille de route). Accès par lien personnel, étanche par règles d'accès. Voir « Messagerie entre cellules ». |
+| `widgets/messagerie.html` | Facultatif : MAESTRO, la messagerie. Une cellule joueuse y a sa boîte mail façon Outlook ; l'équipe d'animation y suit les échanges en lecture seule (les animateurs répondent depuis leur feuille de route). Accès par lien personnel, étanche par règles d'accès. Voir « Cellules : liens personnels, messagerie et fil Nuée ». |
 | `widgets/composants/pieces-jointes.js` | Composant pièces jointes de la messagerie (envoi, empreinte, lecture avec la clé du lien). |
 | `widgets/composants/entete.js` | Ligne d'en-tête : nom développé de MAESTRO et numéro de version (constante `VERSION`, à incrémenter à chaque mise à jour publiée). |
 | `widgets/composants/etats.js` | Code couleur commun des états d'inject (couleur + symbole) : à venir bleu ○, à lancer orange ▶, en retard rouge !, joué vert ✓, pas de réponse cerclé rouge ?, annulé gris ×. |
@@ -85,8 +85,9 @@ Le fichier est lu dans le navigateur (bibliothèque SheetJS, `widgets/lib/`, lic
    **Recommandé** : utiliser la version hébergée sur GitHub Pages. Dans le panneau du widget, choisir « Saisir une URL personnalisée » et coller :
    `https://majouble.github.io/Plateforme-PMS-Grist/widgets/fil.html`
    Une mise à jour du code sur `main` est alors prise en compte au prochain rechargement de Grist.
-3. Accès du widget : **Lecture de la table**.
-4. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
+3. Accès du widget : **Accès complet au document** (depuis la 1.11.0 : Grist le demande pour afficher les images ; les règles d'accès limitent toujours ce que la personne voit). La page Admin, section 3, crée la page avec ce réglage, ou met à jour une page existante (« accès à mettre à jour »).
+4. Les cellules ouvrent le fil **par leur lien personnel** (voir « Fil Nuée réservé aux cellules » ci-dessous) : il n'est plus public.
+5. Pour changer le nom du réseau, modifier `NOM_RESEAU` en haut du script.
 
 ### Cellules et animateurs du scénario (1.10.0)
 Le kit n'a pas de liste à tenir. **Les cellules sont les valeurs de la colonne `Cellule` des Injects, les animateurs celles de la colonne `Animateur`.** Le nom écrit dans le kit (« DSDEN 04 », « Rectorat ») sert à la fois d'identifiant et de libellé ; majuscules, accents et espaces en trop ne comptent pas. Leur nombre est libre. Codes réservés : `TOUS` (toutes les cellules joueuses) et `ANIM` (rôles joués par l'animation, dans l'annuaire et la messagerie). Pas de virgule dans un nom (Visible_par sépare les noms par des virgules).
@@ -95,6 +96,14 @@ Le kit n'a pas de liste à tenir. **Les cellules sont les valeurs de la colonne 
 - **Import (page Admin, section 1)** : l'aperçu liste les cellules et les animateurs trouvés, et signale les noms des Echeances et de l'Annuaire absents des Injects (faute de frappe probable). Chaque nom est réécrit avec l'orthographe de sa première apparition dans les Injects, puis la liste est recopiée dans `Parametres` (colonnes Cellules, Animateurs, Direction) : les cellules joueuses, qui ne voient pas les Injects, la lisent là. Le bouton « Mettre à jour » de la section 1 refait cette recopie sans import (après une modification des Injects à la main).
 - **Règles d'accès** : elles ne citent plus aucun nom de cellule. Une cellule joueuse est un compte (lien à clé) dont la Cellule est remplie et n'est pas `ANIM`. Un document installé avant la 1.10.0 garde les anciennes règles (liste ACAD, 73, 74) : **Installer ce qui manque** (section 4) les remplace.
 - **Documents existants** (exercice neige, codes ACAD, 73, 74) : ils continuent de marcher et affichent ces noms courts. Modèle d'exemple à 4 cellules : `Modele_scenario_MAESTRO_exemple_cellules.xlsx` (dossier modèles du projet).
+
+### Fil Nuée réservé aux cellules (1.11.0)
+Jusqu'à la 1.10.0, les posts publiés étaient lisibles par quiconque ouvrait le document. Le socle demande que chaque cellule entre par son lien à clé : c'est désormais ce lien, et lui seul, qui ouvre le fil.
+- **Règles d'accès** (page Admin, section 4, **Installer ce qui manque**) : la lecture publique du fil est retirée ; une cellule joueuse lit les posts publiés, sans les colonnes d'animation ; une personne sans lien ni compte ne voit rien.
+- **Lien** : la cellule utilise le lien de sa messagerie et passe au fil par la liste des pages ; la clé suit la personne d'une page à l'autre.
+- **Images** : le jeton du widget ne porte pas la clé du lien. Le fil la lit dans la seule ligne de `Comptes` que la cellule voit et la joint au téléchargement (`&cle_=…`), comme les pièces jointes de la messagerie.
+- **Pages vues par les cellules** (page Admin, section 3) : Grist montre une page à quiconque peut lire une de ses tables. Les pages posées sur Publications, Parametres, Annuaire, Messages ou Comptes, autres que Messagerie et Fil Nuée, sont listées et se retirent en un clic. Aucune donnée n'est supprimée : la table reste dans **Données brutes**, où les propriétaires la consultent et la modifient (ex. l'annuaire). Une page qui contient un widget (ex. Admin) n'est pas cochée d'office : mieux vaut la reposer sur une table cachée aux cellules, comme Injects.
+- **À vérifier sur une copie du document** avant l'exercice : Règles d'accès → « Voir en tant que » une cellule, puis sans lien.
 
 ### 3 bis. Page « Direction » (directeur d'animation)
 Tables utilisées (onglets du kit) :
@@ -134,7 +143,7 @@ Tables utilisées (onglets du kit) :
 4. Table `Commentaires` (Heure, Auteur, Inject, Cellule, Texte) : créée par « Installer ce qui manque » (section messagerie de la page Admin), ou à défaut par la page Observateur au premier commentaire. Elle est invisible pour les joueurs (règle « Commentaires des observateurs », section 2 de la page Admin, ou règle « toutes les tables » de la messagerie).
 
 ### 4. Règles d'accès (indispensable)
-Le lien public donne accès à tout le document. Sans ces règles, les joueurs verraient les publications à venir.
+Règles de base (page Admin, section 2) : une personne invitée en Lecteur ne voit jamais le chronogramme ni les posts à venir. Les cellules, elles, passent par leur lien personnel et les règles `MAESTRO-MSG` (section 4 de la page Admin, voir « Cellules : liens personnels, messagerie et fil Nuée »).
 
 Menu **Règles d'accès** :
 
@@ -145,13 +154,14 @@ Menu **Règles d'accès** :
    - Condition : `user.Access == VIEWER` → refuser la **lecture**
 3. **Tables `Parametres`, `Injects`, `Echeances` et `Remontees`** → Condition : `user.Access == VIEWER` → tout refuser. Les joueurs ne doivent jamais voir le chronogramme.
 
-Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… » un lecteur** (ou ouvrir le lien public en navigation privée). Seules les lignes « Publié » doivent apparaître, page Fil comme page de données brutes.
+Contrôle : dans les Règles d'accès, utiliser **« Voir en tant que… »** un lecteur, puis une cellule (ou ouvrir son lien en navigation privée). Une cellule ne doit voir que les lignes « Publié », page Fil comme page de données brutes ; un lecteur sans lien, rien du fil.
 
 ### 5. Partage
-- **Partager → Accès public : Lecteur.** Les animateurs sont invités nommément en **Éditeur**.
-- Donner aux cellules le lien direct de la page Fil (`…/p/N`), en mode intégré (`?embed=true`) ou avec ton paramètre de page unique habituel.
+- Les animateurs sont invités nommément en **Éditeur**, ou déclarés en `ANIM` dans `Comptes` (page Admin, section 4).
+- Chaque cellule reçoit **son lien personnel** (page Admin, section 4, « Copier ») : il ouvre sa messagerie et le fil Nuée. Le fil n'a plus de lien public (1.11.0).
+- **Accès public : Éditeur** (une cellule entrée par lien doit pouvoir écrire ses messages) ; les règles rendent cet accès inoffensif.
 
-## Messagerie entre cellules (facultatif)
+## Cellules : liens personnels, messagerie et fil Nuée
 
 Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules ou à des interlocuteurs extérieurs (préfecture, mairie, établissement…), joués par l'animation. Les animateurs écrivent et répondent **uniquement depuis leur feuille de route** (injects mail, réponses « en tant que » le contact simulé, injects en direct). Pour l'équipe, la page Messagerie devient le **Suivi des échanges** (1.7.0), en lecture seule : filtres « En attente », « Tout » et « Entre cellules » avec leur nombre ; en attente, la plus longue attente en premier, en rouge au-delà de 5 minutes ; pour chaque conversation, l'animateur qui joue le contact (inject lié, sinon `Joue_par` de l'annuaire, sinon DIRANIM pour un rôle non identifié) ; « Nouvelle réponse » quand une cellule relance une conversation déjà ouverte ; recherche avec le nombre de conversations masquées. Un seul bouton, **Relancer**, qui écrit une consigne (table `Remontees`, colonne `Pour`) affichée en tête de la feuille de route de l'animateur. Rien n'est installé tant qu'on ne clique pas sur « Installer » dans la page Admin (section 4).
 
@@ -159,15 +169,15 @@ Une messagerie par cellule : chaque cellule joueuse écrit aux autres cellules o
 
 **Accès par lien personnel (link key).** Chaque cellule joueuse entre par un lien qui porte sa clé (`…/p/N?cle_=…`), sans compte Grist. La clé suit la personne d'une page à l'autre du document. « Nouveau lien » dans la page Admin régénère la clé : l'ancien lien cesse aussitôt de fonctionner. Pièces jointes : Grist ne sert un fichier qu'avec la clé du lien ; les widgets la retrouvent seuls (ligne `Comptes` de la personne), y compris sur la feuille de route. Les formateurs se connectent avec leur compte et sont déclarés en `ANIM` avec leur e-mail ; les propriétaires sont toujours de l'équipe.
 
-**Étanchéité.** Elle ne dépend pas du widget : les règles d'accès (mémo `MAESTRO-MSG`) ne transmettent à une cellule que ses messages. Elles s'ajoutent aux règles existantes sans les modifier et ferment le document par défaut : **hors équipe, aucun accès**, sauf le fil Nuée publié (lisible par tous, comme avant). Une cellule voit en plus ses messages et leurs pièces jointes, l'heure scénario et sa propre ligne de `Comptes` (dont la clé de son lien). Elle ne voit ni les injects, ni les échéances, ni les remontées ; elle ne modifie ni ne supprime un message, n'écrit pas au nom d'une autre cellule, ne touche ni à la structure ni aux autres tables.
+**Étanchéité.** Elle ne dépend pas du widget : les règles d'accès (mémo `MAESTRO-MSG`) ne transmettent à une cellule que ses messages. Elles s'ajoutent aux règles existantes sans les modifier et ferment le document par défaut : **hors équipe, aucun accès** (depuis la 1.11.0, le fil Nuée n'est plus lisible sans lien). Une cellule voit les posts publiés du fil, ses messages et leurs pièces jointes, l'heure scénario et sa propre ligne de `Comptes` (dont la clé de son lien). Elle ne voit ni les injects, ni les échéances, ni les remontées ; elle ne modifie ni ne supprime un message, n'écrit pas au nom d'une autre cellule, ne touche ni à la structure ni aux autres tables.
 
 **Conséquences à connaître.**
-- Grist ne laisse rien écrire à un lecteur, même avec un lien : **l'accès public du document doit passer à Éditeur**. Les règles ci-dessus rendent cet accès inoffensif (testé : un visiteur sans clé ou avec une fausse clé ne voit que le fil Nuée).
+- Grist ne laisse rien écrire à un lecteur, même avec un lien : **l'accès public du document doit passer à Éditeur**. Les règles ci-dessus rendent cet accès inoffensif (un visiteur sans clé ou avec une fausse clé ne voit rien ; à vérifier avec « Voir en tant que » sur une copie).
 - Un formateur invité mais **non déclaré** dans `Comptes` perd l'accès au chrono. Déclarer tous les formateurs non propriétaires avant de passer l'accès public à Éditeur.
-- Les pages créées par l'import (Publications, Parametres) restent visibles des cellules, en lecture et filtrées. On peut les retirer (les données restent dans « Données brutes »).
+- Les pages créées par l'import (Publications, Parametres, Annuaire) sont visibles des cellules, en lecture et filtrées : page Admin, section 3, « Pages vues par les cellules », pour les retirer (les données restent dans « Données brutes »).
 
 Installation :
-1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages`, `Comptes` et `Documents`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 16 règles, page Messagerie). Grist recharge la page.
+1. Page Admin, section 4 : **Installer ce qui manque** (tables `Messages`, `Comptes` et `Documents`, colonnes de pièces jointes, attributs utilisateur `Compte` et `Membre`, 21 règles, page Messagerie). Grist recharge la page.
 2. Ajouter une ligne par cellule (la liste propose les cellules du scénario : un lien est créé) et une par formateur non propriétaire (ANIM, nom d'animateur, e-mail de connexion).
 3. Passer l'accès public à **Éditeur**, puis ouvrir chaque lien dans une fenêtre de navigation privée pour vérifier ce qu'il montre.
 
@@ -237,7 +247,7 @@ Un commentaire est une ligne comme les autres de `Publications`, avec dans `Repo
 
 ## Dépannage
 
-- **Le fil joueur reste vide alors que la Direction publie** : presque toujours, l'accès du widget n'a pas été accordé. Panneau de droite du widget → **Accès** → « Lecture de la table » → **Accepter** (Direction : « Accès complet au document »). Après 5 secondes sans données, le fil affiche lui-même ce rappel. Vérifier aussi que la source du widget est bien la table `Publications`, sans filtre ni « Sélectionner par ».
+- **Le fil joueur reste vide alors que la Direction publie** : presque toujours, l'accès du widget n'a pas été accordé. Panneau de droite du widget → **Accès** → « Accès complet au document » → **Accepter** (ou page Admin, section 3, « accès à mettre à jour »). Une cellule doit aussi être entrée par son lien personnel : sans clé, le fil ne reçoit rien. Après 5 secondes sans données, le fil affiche lui-même ce rappel. Vérifier aussi que la source du widget est bien la table `Publications`, sans filtre ni « Sélectionner par ».
 - **Diagnostic** : ajouter `?debug=1` à l'URL du widget (`…/widgets/fil.html?debug=1`). Le fil affiche le nombre de lignes reçues, les statuts trouvés et les noms de colonnes.
 - **Accents cassés** : réimporter depuis le fichier `.xlsx`. Les widgets tolèrent un statut abîmé (« PubliÃ© » est reconnu comme « Publié »).
 

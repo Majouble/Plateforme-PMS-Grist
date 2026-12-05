@@ -157,14 +157,17 @@
 //
 // Définit : l'affichage du fil (onglets Pour vous / Abonnements, post ouvert avec ses réponses, tendances, son des nouveaux posts).
 //   Rien n'est écrit dans Grist : la page est en lecture seule.
-// Utilise : grist.onRecords (table Publications, « Lecture de la table » à accorder : panneau du widget → Accès → Accepter),
-//   grist.docApi.getAccessToken (jeton de lecture pour afficher les pièces jointes de la colonne Image).
-//   Seules les lignes au Statut « Publié » sont affichées. Le masquage des autres lignes pour les joueurs
-//   est assuré par la règle d'accès Grist (voir README), pas par cette page.
+// Utilise : grist.onRecords (table Publications) ; accès complet, posé par la page Admin (section 3), car Grist le
+//   demande pour grist.docApi.getAccessToken (jeton de lecture pour afficher les pièces jointes de la colonne Image) ;
+//   grist.docApi.fetchTable("Comptes") : la seule ligne visible par une cellule entrée par son lien, pour y lire la clé.
+//   Accès (depuis la 1.11.0) : le fil n'est plus public. Une cellule l'ouvre par son lien personnel (?cle_=…), depuis
+//   la page Messagerie ou directement ; les règles d'accès « MAESTRO-MSG » ne montrent que les posts publiés, et à elle
+//   seule. Seules les lignes au Statut « Publié » sont affichées ; le masquage des autres est assuré par ces règles,
+//   pas par cette page.
 // Heures : heure du scénario (colonne formule Heure_scenario) si elle existe, sinon heure réelle, toujours à l'heure de Paris.
 // Ajouter ?debug=1 à l'URL pour un diagnostic.
 const PARIS = "Europe/Paris";
-const VERSION_MAESTRO = "1.10.0 (05/12/2026)";   // même numéro que composants/entete.js
+const VERSION_MAESTRO = "1.11.0 (05/12/2026)";   // même numéro que composants/entete.js
 const COL = { statut:"Statut", publieLe:"Publie_le", auteur:"Auteur", identifiant:"Identifiant", type:"Type_compte",
   certifie:"Certifie", couleur:"Couleur", texte:"Texte", media:"Media", image:"Image",
   likes:"Likes", partages:"Partages", reponses:"Reponses", vues:"Vues",
@@ -221,7 +224,22 @@ const SVG = {
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3v13M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>',
 };
 
-// URL de téléchargement d'une pièce jointe Grist (jeton de lecture renouvelé avant expiration).
+// Clé du lien de la cellule (?cle_=…) : le jeton du widget ne la porte pas, et Grist refuse alors l'image à une personne
+// entrée par lien. On la lit dans la seule ligne de « Comptes » qu'elle voit ; plusieurs lignes visibles = propriétaire,
+// aucune ligne = formateur connecté : pas besoin de clé.
+let clePromesse = null;
+function cleDuLien() {
+  if (!clePromesse) clePromesse = (async () => {
+    try {
+      const t = await grist.docApi.fetchTable("Comptes");
+      const cles = (t.Cle || []).map(c => String(c || "").trim()).filter(Boolean);
+      return cles.length === 1 ? cles[0] : "";
+    } catch (e) { return ""; }
+  })();
+  return clePromesse;
+}
+
+// URL de téléchargement d'une pièce jointe Grist (jeton de lecture renouvelé avant expiration, clé du lien jointe).
 const typesPJ = {};   // id de pièce jointe -> true si vidéo (déterminé à la première lecture)
 async function urlImage(att) {
   try {
@@ -231,7 +249,8 @@ async function urlImage(att) {
       jeton = await grist.docApi.getAccessToken({readOnly: true});
       jetonExp = Date.now() + (jeton.ttlMsecs || 60000) - 5000;
     }
-    const url = `${jeton.baseUrl}/attachments/${id}/download?auth=${jeton.token}`;
+    const cle = await cleDuLien();
+    const url = `${jeton.baseUrl}/attachments/${id}/download?auth=${encodeURIComponent(jeton.token)}${cle ? "&cle_=" + encodeURIComponent(cle) : ""}`;
     if (!(id in typesPJ)) {
       typesPJ[id] = false;
       try {
@@ -414,12 +433,12 @@ setInterval(() => document.querySelectorAll("[data-t]").forEach(s => s.textConte
 setTimeout(() => {
   if (!recu) $("diag").innerHTML = `<div class="diag"><b>Le fil ne reçoit aucune donnée de Grist.</b><br>
     Dans Grist, ouvrez le panneau de droite du widget (Créateur ou propriétaire du document) :<br>
-    1. <b>Accès</b> : choisir « Lecture de la table » puis cliquer sur <b>Accepter</b> ;<br>
+    1. <b>Accès</b> : choisir « Accès complet » puis cliquer sur <b>Accepter</b> (ou page Admin, section 3, « Mettre à jour ») ;<br>
     2. <b>Données source</b> : la table doit être <code>Publications</code>, sans filtre ni lien (« Sélectionner par » vide).</div>`;
 }, 5000);
 
 $("version").textContent = "MAESTRO " + VERSION_MAESTRO;
-grist.ready({requiredAccess: "read table"});
+grist.ready({requiredAccess: "full"});
 grist.onRecords(recs => { recu = true; if (!DEBUG) $("diag").innerHTML = ""; afficher(recs); });
 </script>
 </body>
